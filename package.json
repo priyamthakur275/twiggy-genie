@@ -13,6 +13,12 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "build:shared": "npm --workspace=shared run build",
+    "predev": "npm run build:shared",
+    "pretypecheck": "npm run build:shared",
+    "pretest": "npm run build:shared",
+    "predb:migrate": "npm run build:shared",
+    "predb:seed": "npm run build:shared",
     "dev": "npm --workspace=server run dev",
     "dev:client": "npm --workspace=client run dev",
     "build": "npm --workspace=shared run build && npm --workspace=server run build && npm --workspace=client run build",

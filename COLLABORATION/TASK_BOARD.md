@@ -8,7 +8,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-01 | Phase 0 and 1: schema, seed, auth, eval token | Antigravity | VERIFIED | `server/`, `shared/` | none | Tests pass on a clean database | Claude, `8da7ff0`: 16 passed. Follow-ups in T-04 |
 | T-02 | Save the "Read full brief" text as `docs/BRIEF.md` | Priyam | READY | `docs/BRIEF.md` | none | Mandatory items, tool arguments and bonus list are in the repo | |
 | T-03 | Ask the organisers whether the deadline is 26 or 27 Dec | Priyam | READY | none | none | Written answer | |
-| T-04 | Apply the Phase 1 fixes (H-01) | Antigravity | READY | see patch | none | 26 server tests pass | Claude, on a copy: 26 passed with the patch. Without it, 7 of the 10 new tests fail |
+| T-04 | Apply the Phase 1 fixes (H-01) | Antigravity | REVIEW_REQUIRED | see patch | none | 26 server tests pass | `npm test`: `Test Files 2 passed (2) / Tests 26 passed (26)` (phase1-regressions 10, phase1 16) |
 | T-05 | Phase 2: commerce layer (H-02) | Antigravity | READY | `server/src/commerce/` | T-04 | REST tests cover every rule in H-02 | |
 | T-06 | Phase 3: MCP server (H-03) | Antigravity | BACKLOG | `server/src/mcp/` | T-05 | Contract suite: 65 passed | |
 | T-07 | Phase 4: Genie, plus a scriptable chat endpoint (H-04, H-05) | Antigravity | BACKLOG | `server/src/agent/` | T-06 | H-04 filled in | |

@@ -451,7 +451,8 @@ export async function updateUserProfile(
 
     if (hasExplicitCoords) {
       nextEstimated = false;
-    } else if (cityChanged) {
+    } else if (cityChanged || input.address !== undefined) {
+      // The old coordinates belong to the old address, so the ETA would be wrong.
       const fallback = CITY_TEST_LOCATIONS[nextCity];
       nextAddress = input.address ?? fallback.address;
       nextLat = fallback.lat;

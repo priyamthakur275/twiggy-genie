@@ -13,9 +13,15 @@ import { createAuthRouter } from "./routes/auth.js";
 import { createEvalRouter } from "./routes/eval.js";
 import { parseOriginList, type AppEnv } from "./config/env.js";
 
+function hostOf(origin: string): string | null {
+  return URL.canParse(origin) ? new URL(origin).host : null;
+}
+
 export function createApp(db: DbClient, appEnv: AppEnv) {
   const app = express();
   app.disable("x-powered-by");
+  // One hosting proxy sits in front of us, so rate limits must use the forwarded client IP.
+  if (appEnv.NODE_ENV === "production") app.set("trust proxy", 1);
 
   const allowedOrigins = parseOriginList(appEnv.CORS_ORIGINS);
 
@@ -25,15 +31,19 @@ export function createApp(db: DbClient, appEnv: AppEnv) {
     })
   );
 
+  const allowedMcpOrigins = parseOriginList(appEnv.MCP_ALLOWED_ORIGINS);
   app.use(
-    cors({
-      origin(origin, callback) {
-        // Allow server-to-server / CLI / MCP Inspector requests with no Origin header
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.includes(origin)) return callback(null, true);
-        return callback(new Error("Origin not allowed by CORS policy"));
-      },
-      credentials: true,
+    cors((req, callback) => {
+      const origin = req.headers.origin;
+      // /mcp has its own list, so browser tools such as MCP Inspector can connect.
+      const allowed = req.url?.startsWith("/mcp") ? allowedMcpOrigins : allowedOrigins;
+      const sameHost = origin !== undefined && hostOf(origin) === req.headers.host;
+      // No Origin header means a server, a CLI or a desktop MCP client.
+      if (!origin || sameHost || allowed.includes(origin)) {
+        callback(null, { origin: true, credentials: true, exposedHeaders: ["Mcp-Session-Id"] });
+      } else {
+        callback(new Error("Origin not allowed by CORS policy"));
+      }
     })
   );
 

@@ -31,6 +31,12 @@ export function createDbConnection(connectionString: string): DbConnection {
     connectionTimeoutMillis: 10_000,
   });
 
+  // Hosted Postgres closes idle connections. Without a listener, Node treats
+  // that as an uncaught error and the whole server exits. The pool reconnects itself.
+  pool.on("error", (err) => {
+    console.error("Idle database connection lost:", err.message);
+  });
+
   const db = drizzle(pool, { schema });
 
   return {

@@ -9,3 +9,5 @@ coverage/
 *.log
 npm-debug.log*
 .vite/
+.venv/
+__pycache__/

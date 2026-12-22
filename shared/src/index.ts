@@ -118,8 +118,6 @@ const ALLERGEN_ALIAS_MAP: Record<string, Allergen> = {
   treenut: "tree_nut",
   "tree nut": "tree_nut",
   "tree nuts": "tree_nut",
-  nuts: "tree_nut",
-  nut: "tree_nut",
   almond: "tree_nut",
   almonds: "tree_nut",
   cashew: "tree_nut",
@@ -163,6 +161,23 @@ export function normalizeAllergenAlias(raw: string): Allergen | null {
 }
 
 /**
+ * Everyday words that cover more than one category. Someone who says "nuts"
+ * may mean peanuts, tree nuts or both, so we block both.
+ */
+const ALLERGEN_GROUPS: Record<string, Allergen[]> = {
+  nut: ["peanut", "tree_nut"],
+  nuts: ["peanut", "tree_nut"],
+};
+
+/** All categories covered by one free-text word. Empty if it is not recognized. */
+export function expandAllergen(raw: string): Allergen[] {
+  const group = ALLERGEN_GROUPS[raw.trim().toLowerCase()];
+  if (group) return group;
+  const single = normalizeAllergenAlias(raw);
+  return single ? [single] : [];
+}
+
+/**
  * Normalizes a list of allergen strings, deduplicating canonical values.
  * Throws if an unknown allergen string is supplied in strict mode.
  */
@@ -173,12 +188,9 @@ export function normalizeAllergens(
   const result = new Set<Allergen>();
   const unknown: string[] = [];
   for (const raw of input) {
-    const normalized = normalizeAllergenAlias(raw);
-    if (normalized) {
-      result.add(normalized);
-    } else {
-      unknown.push(raw);
-    }
+    const matches = expandAllergen(raw);
+    if (matches.length === 0) unknown.push(raw);
+    for (const allergen of matches) result.add(allergen);
   }
   if (options.strict && unknown.length > 0) {
     throw new Error(
@@ -195,12 +207,9 @@ export const AllergenListInputSchema = z
     const result = new Set<Allergen>();
     const unknown: string[] = [];
     for (const item of items) {
-      const normalized = normalizeAllergenAlias(item);
-      if (normalized) {
-        result.add(normalized);
-      } else {
-        unknown.push(item);
-      }
+      const matches = expandAllergen(item);
+      if (matches.length === 0) unknown.push(item);
+      for (const allergen of matches) result.add(allergen);
     }
     if (unknown.length > 0) {
       ctx.addIssue({
@@ -251,9 +260,9 @@ export const UpdateProfileSchema = z
         const result = new Set<Allergen>();
         const unknown: string[] = [];
         for (const item of items) {
-          const normalized = normalizeAllergenAlias(item);
-          if (normalized) result.add(normalized);
-          else unknown.push(item);
+          const matches = expandAllergen(item);
+          if (matches.length === 0) unknown.push(item);
+          for (const allergen of matches) result.add(allergen);
         }
         if (unknown.length > 0) {
           ctx.addIssue({
