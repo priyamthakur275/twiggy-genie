@@ -418,7 +418,8 @@ export async function addToCart(
   auth: AuthContext,
   input: AddToCartInput,
   config: CommerceConfig,
-  source: AuditSource = "rest"
+  source: AuditSource = "rest",
+  mode: "add" | "set" = "add"
 ): Promise<CartView> {
   return withRefusalAudit(
     db,
@@ -428,7 +429,7 @@ export async function addToCart(
       source,
       details: { dishId: input.dish_id, quantity: input.quantity },
     },
-    () => addToCartTx(db, auth, input, config, source)
+    () => addToCartTx(db, auth, input, config, source, mode)
   );
 }
 
@@ -437,7 +438,8 @@ async function addToCartTx(
   auth: AuthContext,
   input: AddToCartInput,
   config: CommerceConfig,
-  source: AuditSource
+  source: AuditSource,
+  mode: "add" | "set"
 ): Promise<CartView> {
   const dishId = input.dish_id.trim();
 
@@ -522,7 +524,9 @@ async function addToCartTx(
       ? undefined
       : existingItems.find((i) => i.dishId === dishId);
 
-    const newQuantity = (currentItem?.quantity ?? 0) + input.quantity;
+    // Decided while the cart row is locked, so repeated "set" calls cannot add up.
+    const newQuantity =
+      mode === "set" ? input.quantity : (currentItem?.quantity ?? 0) + input.quantity;
     if (newQuantity > MAX_ITEM_QUANTITY) {
       throw new CommerceError(
         `Combined quantity for ${dishRow.dish.name} cannot exceed ${MAX_ITEM_QUANTITY} (currently ${currentItem?.quantity ?? 0} in cart).`,
@@ -782,33 +786,6 @@ export async function setCartItemQuantity(
     );
   }
 
-  const [cart] = await db
-    .select({ id: carts.id })
-    .from(carts)
-    .where(eq(carts.userId, auth.userId))
-    .limit(1);
-
-  if (cart) {
-    const [existing] = await db
-      .select({ id: cartItems.id })
-      .from(cartItems)
-      .where(and(eq(cartItems.cartId, cart.id), eq(cartItems.dishId, dishId)))
-      .limit(1);
-
-    if (existing) {
-      return withRefusalAudit(
-        db,
-        {
-          userId: auth.userId,
-          eventType: "cart_update_blocked",
-          source,
-          details: { dishId, quantity: input.quantity },
-        },
-        () => updateCartItem(db, auth, dishId, { quantity: input.quantity }, config)
-      );
-    }
-  }
-
   return addToCart(
     db,
     auth,
@@ -818,6 +795,7 @@ export async function setCartItemQuantity(
       replace_cart: input.replace_cart ?? false,
     },
     config,
-    source
+    source,
+    "set"
   );
 }

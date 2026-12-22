@@ -12,7 +12,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-05 | Phase 2: commerce layer (H-02) | Antigravity | VERIFIED | `server/src/commerce/` | T-04 | REST tests cover every rule in H-02 | Claude, `a39027d`: 107 passed, core flow held under attack. Follow-ups in T-14 |
 | T-14 | Apply the Phase 2 fixes (H-06) | Antigravity | VERIFIED | see patch | T-05 | 117 tests pass, three runs in a row | Claude, `6ad746c`: passes on a clean copy |
 | T-06 | Phase 3: MCP server (H-03) | Antigravity | VERIFIED | `server/src/mcp/` | T-14 | Contract suite: 65 passed | Claude, `6ad746c`: 125 tests, 65 passed twice, Inspector lists 8 tools. Follow-ups in T-15 |
-| T-15 | Apply the Phase 3 fixes (H-09) | Antigravity | READY | see patch | T-06 | 130 tests pass, contract suite 65 | Claude, on a copy: 130 passed three times, 65 passed twice. On the old code, 4 of the 5 new tests fail |
+| T-15 | Apply the Phase 3 fixes (H-09) | Antigravity | REVIEW_REQUIRED | see patch | T-06 | 130 tests pass, contract suite 65 | `npm test`: `Test Files 10 passed (10) / Tests 130 passed (130)` (`5.53s`). Contract suite: `65 passed in 4.83s`. `npm run typecheck` & `npm run build`: exit 0. |
 | T-16 | Approve the public repo, create Neon and hosting accounts, get a model key | Priyam | READY | none | none | Repo is public, keys are in the host and in local `.env` only | |
 | T-17 | Connect one real assistant (Claude Desktop or Cursor) and save a screenshot in `docs/` | Priyam | READY | `docs/` | T-15 | Screenshot shows a preview and an order | |
 | T-07 | Phase 4: Genie agent and `/api/chat` (H-10, H-05) | Antigravity | READY | `server/src/agent/` | T-09 | See H-10 | |

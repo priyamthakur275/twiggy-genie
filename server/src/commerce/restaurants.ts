@@ -227,6 +227,13 @@ export async function searchRestaurants(
     else dishesByRestaurant.set(d.restaurantId, [d]);
   }
 
+  // Restaurant names mislead: "Dosa Junction 7" sells desserts. A name only counts
+  // when no dish or cuisine in the city matches the search.
+  const cuisineOf = new Map(filteredByRestaurantMeta.map((r) => [r.id, r.cuisine]));
+  const someDishMatches = allDishes.some((d) =>
+    matchesWords(queryWords, `${d.name} ${cuisineOf.get(d.restaurantId)}`)
+  );
+
   const results: RestaurantSearchItem[] = [];
   let hadSafeDietAllergenDishes = false;
   let blockedByAllergenOrDiet = 0;
@@ -242,7 +249,8 @@ export async function searchRestaurants(
     const rDishes = dishesByRestaurant.get(r.id) ?? [];
     const travel = calculateTravelMinutes(r, auth.profile, config);
     const restaurantMatchesQuery =
-      matchesWords(queryWords, r.name) || matchesWords(queryWords, r.cuisine);
+      matchesWords(queryWords, r.cuisine) ||
+      (!someDishMatches && matchesWords(queryWords, r.name));
 
     const matching: PublicDish[] = [];
     for (const d of rDishes) {

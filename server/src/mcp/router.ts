@@ -30,7 +30,7 @@ export function createMcpRouter(
   ): Promise<AuthContext | null> => {
     const token = extractBearerToken(req.headers.authorization);
     if (!token) {
-      res.status(401).json({
+      res.status(401).set("WWW-Authenticate", "Bearer").json({
         error: "UNAUTHORIZED",
         message: "Missing or malformed Authorization: Bearer token header.",
       });
@@ -39,7 +39,7 @@ export function createMcpRouter(
 
     const auth = await authenticateBearerToken(db, token);
     if (!auth) {
-      res.status(401).json({
+      res.status(401).set("WWW-Authenticate", "Bearer").json({
         error: "UNAUTHORIZED",
         message: "Invalid, expired, or revoked bearer token.",
       });
@@ -101,17 +101,9 @@ export function createMcpRouter(
     });
   };
 
-  router.get("/", (req, res) => {
-    void methodNotAllowed(req, res);
-  });
-
-  router.delete("/", (req, res) => {
-    void methodNotAllowed(req, res);
-  });
-
-  router.all("/", (req, res) => {
-    void methodNotAllowed(req, res);
-  });
+  // Express 5 sends a rejected async handler to the error handler. Calling it with `void`
+  // would leave the rejection unhandled, and Node would shut the whole server down.
+  router.all("/", methodNotAllowed);
 
   return router;
 }
