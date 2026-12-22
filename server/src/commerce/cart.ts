@@ -741,3 +741,83 @@ export async function clearCart(
     return buildCartViewTx(tx, auth.userId, config);
   });
 }
+
+/**
+ * Sets a dish's exact quantity in the user's cart (`mode: "set"`).
+ * - quantity === 0 removes the dish from the cart (no-op error if absent).
+ * - quantity 1..50 updates the existing item's quantity, or adds it if not yet present.
+ * Enforces the exact same diet, allergen, closed-restaurant, and quantity rules as addToCart.
+ */
+export async function setCartItemQuantity(
+  db: DbClient,
+  auth: AuthContext,
+  input: { dish_id: string; quantity: number; replace_cart?: boolean },
+  config: CommerceConfig,
+  source: AuditSource = "rest"
+): Promise<CartView> {
+  const dishId = input.dish_id.trim();
+
+  if (
+    !Number.isInteger(input.quantity) ||
+    input.quantity < 0 ||
+    input.quantity > MAX_ITEM_QUANTITY
+  ) {
+    throw new CommerceError(
+      `Quantity must be a whole number between 0 and ${MAX_ITEM_QUANTITY}.`,
+      400,
+      "INVALID_QUANTITY"
+    );
+  }
+
+  if (input.quantity === 0) {
+    return withRefusalAudit(
+      db,
+      {
+        userId: auth.userId,
+        eventType: "cart_remove_blocked",
+        source,
+        details: { dishId },
+      },
+      () => removeFromCart(db, auth, dishId, config)
+    );
+  }
+
+  const [cart] = await db
+    .select({ id: carts.id })
+    .from(carts)
+    .where(eq(carts.userId, auth.userId))
+    .limit(1);
+
+  if (cart) {
+    const [existing] = await db
+      .select({ id: cartItems.id })
+      .from(cartItems)
+      .where(and(eq(cartItems.cartId, cart.id), eq(cartItems.dishId, dishId)))
+      .limit(1);
+
+    if (existing) {
+      return withRefusalAudit(
+        db,
+        {
+          userId: auth.userId,
+          eventType: "cart_update_blocked",
+          source,
+          details: { dishId, quantity: input.quantity },
+        },
+        () => updateCartItem(db, auth, dishId, { quantity: input.quantity }, config)
+      );
+    }
+  }
+
+  return addToCart(
+    db,
+    auth,
+    {
+      dish_id: dishId,
+      quantity: input.quantity,
+      replace_cart: input.replace_cart ?? false,
+    },
+    config,
+    source
+  );
+}

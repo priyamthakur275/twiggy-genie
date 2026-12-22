@@ -595,11 +595,11 @@ export async function syncOrderLifecycle(
 export async function trackOrder(
   db: DbClient,
   auth: AuthContext,
-  orderIdRaw: string,
+  orderIdRaw: string | undefined,
   config: CommerceConfig,
   now: Date = new Date()
 ): Promise<OrderView> {
-  const orderId = orderIdRaw.trim();
+  const orderId = orderIdRaw?.trim();
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select({
@@ -612,13 +612,21 @@ export async function trackOrder(
       })
       .from(orders)
       .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
-      .where(and(eq(orders.id, orderId), eq(orders.userId, auth.userId)))
+      .where(
+        orderId
+          ? and(eq(orders.id, orderId), eq(orders.userId, auth.userId))
+          : eq(orders.userId, auth.userId)
+      )
+      .orderBy(desc(orders.placedAt))
+      .limit(1)
       // Locked, so a status update here cannot overwrite a cancellation in progress.
       .for("update", { of: orders });
 
     if (!row) {
       throw new CommerceError(
-        `Order '${orderId}' was not found.`,
+        orderId
+          ? `Order '${orderId}' was not found.`
+          : "You have not placed any orders yet.",
         404,
         "ORDER_NOT_FOUND"
       );
