@@ -15,6 +15,7 @@ import { AuthError } from "./auth/service.js";
 import { CommerceError } from "./commerce/errors.js";
 import { buildCommerceConfig } from "./commerce/rules.js";
 import { createAuthRouter } from "./routes/auth.js";
+import { createChatRouter, type ChatRouterOptions } from "./routes/chat.js";
 import { createCommerceRouter } from "./routes/commerce.js";
 import { createEvalRouter } from "./routes/eval.js";
 import { createMcpRouter } from "./mcp/router.js";
@@ -24,7 +25,11 @@ function hostOf(origin: string): string | null {
   return URL.canParse(origin) ? new URL(origin).host : null;
 }
 
-export function createApp(db: DbClient, appEnv: AppEnv) {
+export function createApp(
+  db: DbClient,
+  appEnv: AppEnv,
+  chatOptions?: ChatRouterOptions
+) {
   const app = express();
   app.disable("x-powered-by");
   // Configure trusted reverse proxy hop count (Render often has 1–3; verify req.ip once live).
@@ -97,6 +102,7 @@ export function createApp(db: DbClient, appEnv: AppEnv) {
   app.use("/api", createAuthRouter(db));
   app.use("/api", createEvalRouter(db, appEnv.EVAL_TOKEN_RATE_LIMIT_MAX));
   app.use("/api", createCommerceRouter(db, commerceConfig));
+  app.use("/api", createChatRouter(db, appEnv, chatOptions));
 
   // 404 handler for unknown API routes
   app.use("/api", (_req, res) => {
