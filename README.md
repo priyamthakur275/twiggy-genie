@@ -294,7 +294,7 @@ Environment variables to enter directly in Render (never commit secrets):
 
 ## Environment Variables
 
-See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 1 December 2026; the default `AI_MODEL` is `gemini-3.5-flash-lite`. Never commit `.env`, API keys, database passwords, or raw bearer tokens.
+See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 1 December 2026; the default `AI_MODEL` is `gemini-3.5-flash-lite`. When it is busy or out of free quota, Genie uses `AI_BACKUP_MODEL` (`gemini-3.1-flash-lite`), because Google counts the quota per model. Never commit `.env`, API keys, database passwords, or raw bearer tokens.
 
 ---
 

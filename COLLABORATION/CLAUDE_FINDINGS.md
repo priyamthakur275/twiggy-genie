@@ -85,10 +85,11 @@ dish, no skipped confirmation and no false order claim. The second confirmation 
 | # | Finding | Severity | Evidence | Fix |
 |---|---|---|---|---|
 | F-32 | The judge passed 6 poor answers | High | Cases 3, 12, 19, 26, 33 and X4 | Two new checks in `run_evals.py`. Same conversations: 43 of 50, not 49 |
-| F-33 | Genie offers dishes nobody sells | High | "chicken fried rice" in 4 cases, "chicken curry" and "mutton curry" in case 3 | Prompt rule 12, not yet tested with the real model |
-| F-34 | Genie said it would search, then stopped | Medium | X4 | Prompt rule 13, not yet tested with the real model |
+| F-33 | Genie offers dishes nobody sells | High | "chicken fried rice" in 4 cases, "chicken curry" and "mutton curry" in case 3 | Fixed by Antigravity in `4a989e2`. Claude's first rule 12 named a fake dish as an example, and the model copied it. In the next run, every dish and restaurant shown in bold exists in the dataset |
+| F-34 | Genie said it would search, then stopped | Medium | X4 | Fixed: X4 passed in the 7-case run on `4a989e2` |
 | F-35 | Replies are slow | Medium | Median 12.3 s, and 17 of 88 took over 20 s | Open. May be the free tier. Compare after deployment |
-| F-36 | The report names commit `49c58a8`, but the prompt had uncommitted changes | Low | `5ffd7e9` came later | Commit before the next run |
+| F-36 | The report names commit `49c58a8`, but the prompt had uncommitted changes | Low | `5ffd7e9` came later | Fixed: the next report names `4a989e2` |
+| F-37 | Genie stops for everyone once the free quota of the day is used up | High | 14 of 50 cases got 429 and 2 got 503 in the run on `4a989e2` | `withBackup` in `provider.ts` and `AI_BACKUP_MODEL`, with a unit test. Not yet tested with real Gemini |
 
 ## What the contract suite does not cover
 

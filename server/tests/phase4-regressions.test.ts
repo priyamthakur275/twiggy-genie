@@ -9,7 +9,7 @@ import { createDbConnection, type DbConnection } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { DEMO_ACCOUNT, seedDataset } from "../src/db/seed.js";
 import { createApp } from "../src/app.js";
-import { classifyModelError } from "../src/agent/provider.js";
+import { classifyModelError, withBackup } from "../src/agent/provider.js";
 
 const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
 const usage = {
@@ -150,4 +150,25 @@ it("classifies Gemini 503 high-demand errors as MODEL_BUSY instead of generic MO
   Object.assign(err, { code: 503, statusCode: 503 });
   expect(classifyModelError(err).code).toBe("MODEL_BUSY");
   expect(classifyModelError(new Error("503 UNAVAILABLE")).code).toBe("MODEL_BUSY");
+});
+
+it("uses the backup model only when the main one is busy or out of quota", async () => {
+  const mock = (error?: string) =>
+    new MockLanguageModelV4({
+      doStream: async () => {
+        if (error) throw new Error(error);
+        return { stream: simulateReadableStream({ chunks: say("hi")("") }) };
+      },
+    });
+  const prompt = [{ role: "user" as const, content: [{ type: "text" as const, text: "hi" }] }];
+
+  for (const error of ["429 quota exceeded", "503 high demand"]) {
+    const backup = mock();
+    await withBackup(mock(error), backup).doStream({ prompt });
+    expect(backup.doStreamCalls).toHaveLength(1);
+  }
+  const unused = mock();
+  await withBackup(mock(), unused).doStream({ prompt });
+  await expect(withBackup(mock("401 unauthorized"), unused).doStream({ prompt })).rejects.toThrow("401");
+  expect(unused.doStreamCalls).toHaveLength(0);
 });

@@ -1,4 +1,5 @@
-import type { LanguageModel } from "ai";
+import { APICallError, wrapLanguageModel, type LanguageModel } from "ai";
+import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createAnthropic } from "@ai-sdk/anthropic";
@@ -12,6 +13,32 @@ export class AgentModelError extends Error {
     super(message);
     this.name = "AgentModelError";
   }
+}
+
+const BUSY_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY"]);
+
+/**
+ * Sends a model call to `backup` when `main` is busy or out of quota.
+ * Google counts the free quota per model, so the backup has its own. Only the failed model
+ * call is repeated, never a tool, so nothing can be added or ordered twice.
+ */
+export function withBackup(main: LanguageModelV4, backup: LanguageModelV4): LanguageModelV4 {
+  return wrapLanguageModel({
+    model: main,
+    middleware: {
+      specificationVersion: "v4",
+      wrapStream: async ({ doStream, params }) => {
+        try {
+          return await doStream();
+        } catch (err) {
+          const { code } = classifyModelError(err);
+          if (!BUSY_CODES.has(code)) throw err;
+          console.warn(`[Genie] ${main.modelId}: ${code}. Using ${backup.modelId}.`);
+          return backup.doStream(params);
+        }
+      },
+    },
+  });
 }
 
 /**
@@ -35,7 +62,9 @@ export function resolveLanguageModel(
       const google = createGoogleGenerativeAI({
         apiKey: appEnv.GOOGLE_GENERATIVE_AI_API_KEY,
       });
-      return google(appEnv.AI_MODEL);
+      const main = google(appEnv.AI_MODEL);
+      const backup = appEnv.AI_BACKUP_MODEL;
+      return backup && backup !== appEnv.AI_MODEL ? withBackup(main, google(backup)) : main;
     }
     case "anthropic": {
       if (!appEnv.ANTHROPIC_API_KEY) {
@@ -72,7 +101,8 @@ export function classifyModelError(err: unknown): {
     return { code: err.code, message: err.message };
   }
 
-  const raw = err instanceof Error ? err.message : String(err);
+  const status = APICallError.isInstance(err) ? `${err.statusCode} ` : "";
+  const raw = status + (err instanceof Error ? err.message : String(err));
   const lower = raw.toLowerCase();
 
   if (
