@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express, {
   type NextFunction,
   type Request,
@@ -102,6 +105,18 @@ export function createApp(db: DbClient, appEnv: AppEnv) {
       message: "API route not found.",
     });
   });
+
+  // Serve built React frontend (`client/dist`) from the same persistent service
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const clientDist = path.resolve(__dirname, "../../client/dist");
+  const indexHtml = path.join(clientDist, "index.html");
+  if (fs.existsSync(indexHtml)) {
+    app.use(express.static(clientDist, { index: "index.html" }));
+    app.get(/^(?!\/(?:api|mcp)(?:\/|$)).*/, (_req, res) => {
+      // Pass `root: clientDist` so parent dot-directories (e.g. `.gemini`) don't trip `send`'s dotfile check.
+      res.sendFile("index.html", { root: clientDist });
+    });
+  }
 
   // Safe centralized error handler (never leaks stack traces or secrets)
   app.use(

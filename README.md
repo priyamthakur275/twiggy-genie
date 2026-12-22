@@ -199,6 +199,27 @@ TWIGGY_BASE_URL=http://localhost:3001 python -m pytest tests/contract -q
 
 ---
 
+## Deployment (Render + Neon)
+
+A single Render Web Service hosts the Express API, `/mcp` Streamable HTTP endpoint, and built React SPA (`client/dist`), backed by **Neon PostgreSQL** (do not use Render's free Postgres — it expires after 30 days).
+
+A ready-to-use Blueprint is included in [render.yaml](render.yaml):
+
+- **Build command:** `npm ci --include=dev && npm run build`
+- **Pre-deploy command:** `npm run db:migrate:prod && npm run db:seed:prod` (uses `DIRECT_DATABASE_URL` so `pg_advisory_lock` runs on an unpooled connection)
+- **Start command:** `npm run start`
+- **Health check path:** `/api/health`
+- **Recommended plan:** Render **Starter** (avoids the 15-minute free-tier sleep & cold start during automated grading)
+
+Required secrets/URLs to enter directly in the Render dashboard (never commit them):
+- `DATABASE_URL` — Neon **pooled** connection string (`-pooler.` host, `sslmode=require`)
+- `DIRECT_DATABASE_URL` — Neon **direct / unpooled** connection string (`sslmode=require`)
+- `CORS_ORIGINS` — your Render URL (e.g. `https://twiggy-genie.onrender.com`)
+- `MCP_ALLOWED_ORIGINS` — your Render URL + MCP Inspector if desired (e.g. `https://twiggy-genie.onrender.com,http://localhost:6274`)
+- `GOOGLE_GENERATIVE_AI_API_KEY` — from Google AI Studio (for Phase 4 Genie)
+
+---
+
 ## Environment Variables
 
 See [.env.example](.env.example). Never commit `.env`, API keys, database passwords, or raw bearer tokens.

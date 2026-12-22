@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    preDeployCommand: npm run db:migrate:prod && npm run db:seed:prod
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: MCP_ALLOWED_ORIGINS
+        sync: false
+      - key: AI_PROVIDER
+        value: google
+      - key: AI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GOOGLE_GENERATIVE_AI_API_KEY
+        sync: false
+      - key: ORDER_STAGE_SECONDS
+        value: "60"
+      - key: CONFIRMATION_TTL_SECONDS
+        value: "600"
+      - key: HIGH_VALUE_THRESHOLD_INR
+        value: "2000"
+      - key: EVAL_TOKEN_RATE_LIMIT_MAX
+        value: "1000"

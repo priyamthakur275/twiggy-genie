@@ -10,7 +10,7 @@
     "client"
   ],
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "build:shared": "npm --workspace=shared run build",
@@ -27,6 +27,8 @@
     "db:generate": "npm --workspace=server run db:generate",
     "db:migrate": "npm --workspace=server run db:migrate",
     "db:seed": "npm --workspace=server run db:seed",
+    "db:migrate:prod": "node server/dist/db/migrate.js",
+    "db:seed:prod": "node server/dist/db/seed.js",
     "test": "npm --workspace=server run test"
   }
 }

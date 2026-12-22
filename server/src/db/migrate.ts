@@ -31,7 +31,18 @@ const isMain =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isMain) {
-  runMigrations(env.DATABASE_URL)
+  const migrationUrl = env.DIRECT_DATABASE_URL || env.DATABASE_URL;
+  if (
+    env.NODE_ENV === "production" &&
+    !env.DIRECT_DATABASE_URL &&
+    migrationUrl.includes("-pooler.")
+  ) {
+    console.error(
+      "Migration refused: DIRECT_DATABASE_URL is required in production when DATABASE_URL uses a Neon pooler (-pooler.). pg_advisory_lock requires a direct unpooled connection."
+    );
+    process.exit(1);
+  }
+  runMigrations(migrationUrl)
     .then(() => {
       console.log("Migrations applied successfully.");
     })

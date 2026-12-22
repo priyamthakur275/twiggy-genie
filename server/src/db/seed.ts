@@ -279,7 +279,8 @@ const isMain =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isMain) {
-  const conn = createDbConnection(env.DATABASE_URL);
+  const seedUrl = env.DIRECT_DATABASE_URL || env.DATABASE_URL;
+  const conn = createDbConnection(seedUrl);
   seedDataset(conn.db, getActiveDataDir())
     .then((summary) => {
       console.log("Seed complete:", JSON.stringify(summary));

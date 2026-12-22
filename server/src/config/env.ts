@@ -16,6 +16,9 @@ const EnvSchema = z.object({
     .string()
     .min(1, "DATABASE_URL is required")
     .default("postgresql://priyam@localhost:5432/twiggy_genie"),
+  // Unpooled direct connection string for migrations & seeding (required on Neon
+  // because pg_advisory_lock belongs to a single DB connection).
+  DIRECT_DATABASE_URL: z.string().optional().default(""),
   TEST_DATABASE_URL: z
     .string()
     .optional()
@@ -27,7 +30,7 @@ const EnvSchema = z.object({
     .string()
     .default("http://localhost:5173,http://localhost:3001,http://localhost:6274"),
   AI_PROVIDER: z.enum(["google", "anthropic", "openai"]).default("google"),
-  AI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
+  AI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional().default(""),
   ANTHROPIC_API_KEY: z.string().optional().default(""),
   OPENAI_API_KEY: z.string().optional().default(""),

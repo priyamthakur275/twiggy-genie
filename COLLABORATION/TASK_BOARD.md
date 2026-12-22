@@ -17,7 +17,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-17 | Connect one real assistant (Claude Desktop or Cursor) and save a screenshot in `docs/` | Priyam | READY | `docs/` | T-15 | Screenshot shows a preview and an order | |
 | T-07 | Phase 4: Genie agent and `/api/chat` (H-10, H-05) | Antigravity | READY | `server/src/agent/` | T-09 | See H-10 | |
 | T-08 | Eval runner for the 40 intents, checking the real cart and orders | Claude | READY | `tests/evals/` | none | One command writes `EVAL_REPORT.md` | |
-| T-09 | Deploy the API and `/mcp` (H-08) | Antigravity | READY | deploy config | T-15, T-16 | Contract suite: 65 passed on the live URL | |
+| T-09 | Deploy the API and `/mcp` (H-08) | Antigravity | IN_PROGRESS | deploy config | T-15, T-16 | Contract suite: 65 passed on the live URL | Public repo `priyamthakur275/twiggy-genie` created; `render.yaml`, `DIRECT_DATABASE_URL` migrations, SPA static serving pushed (`npm test`: 131 passed, local contract suite: 65 passed). Waiting on live Render URL to run contract suite. |
 | T-10 | Review the confirmation and order transaction | Claude | DONE | review only | T-05 | Findings recorded | F-11 to F-14 in `CLAUDE_FINDINGS.md` |
 | T-11 | `SECURITY.md`, `WALKTHROUGH_QA.md`, `DEMO_SCRIPT.md` | Claude | READY | docs | T-06 | Every statement points to real code | |
 | T-12 | Contract suite and self-test | Claude | REVIEW_REQUIRED | `tests/contract/` | none | Passes on a correct server, fails on each broken one | `run_selftest.py`: 65 passed, 17 of 17 bugs caught |
