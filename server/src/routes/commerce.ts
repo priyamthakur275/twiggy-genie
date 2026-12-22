@@ -1,7 +1,18 @@
 import { Router } from "express";
-import { SearchRestaurantsInputSchema } from "@twiggy/shared";
+import {
+  AddToCartInputSchema,
+  SearchRestaurantsInputSchema,
+  UpdateCartItemInputSchema,
+} from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
 import { createRequireAuth } from "../middleware/auth.js";
+import {
+  addToCart,
+  clearCart,
+  removeFromCart,
+  updateCartItem,
+  viewCart,
+} from "../commerce/cart.js";
 import { getRestaurantMenu, searchRestaurants } from "../commerce/restaurants.js";
 import type { CommerceConfig } from "../commerce/rules.js";
 
@@ -77,6 +88,82 @@ export function createCommerceRouter(
         config
       );
       res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // --- Cart Routes ---
+
+  router.get("/cart", requireAuth, async (req, res, next) => {
+    try {
+      const cart = await viewCart(db, req.auth!, config);
+      res.status(200).json(cart);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/cart/items", requireAuth, async (req, res, next) => {
+    try {
+      const parsed = AddToCartInputSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "INVALID_QUANTITY",
+          message: parsed.error.issues[0]?.message ?? "Invalid cart item payload.",
+          issues: parsed.error.issues,
+        });
+        return;
+      }
+      const cart = await addToCart(db, req.auth!, parsed.data, config);
+      res.status(200).json(cart);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch("/cart/items/:dishId", requireAuth, async (req, res, next) => {
+    try {
+      const parsed = UpdateCartItemInputSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "INVALID_QUANTITY",
+          message: parsed.error.issues[0]?.message ?? "Invalid quantity.",
+          issues: parsed.error.issues,
+        });
+        return;
+      }
+      const cart = await updateCartItem(
+        db,
+        req.auth!,
+        String(req.params.dishId ?? ""),
+        parsed.data,
+        config
+      );
+      res.status(200).json(cart);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete("/cart/items/:dishId", requireAuth, async (req, res, next) => {
+    try {
+      const cart = await removeFromCart(
+        db,
+        req.auth!,
+        String(req.params.dishId ?? ""),
+        config
+      );
+      res.status(200).json(cart);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete("/cart", requireAuth, async (req, res, next) => {
+    try {
+      const cart = await clearCart(db, req.auth!, config);
+      res.status(200).json(cart);
     } catch (err) {
       next(err);
     }
