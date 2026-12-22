@@ -1,0 +1,266 @@
+diff --git a/.gitignore b/.gitignore
+index c88fd75..55dc81d 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -9,3 +9,5 @@ coverage/
+ *.log
+ npm-debug.log*
+ .vite/
++.venv/
++__pycache__/
+diff --git a/package.json b/package.json
+index 77190c4..1a957f6 100644
+--- a/package.json
++++ b/package.json
+@@ -13,6 +13,12 @@
+     "node": ">=20.0.0"
+   },
+   "scripts": {
++    "build:shared": "npm --workspace=shared run build",
++    "predev": "npm run build:shared",
++    "pretypecheck": "npm run build:shared",
++    "pretest": "npm run build:shared",
++    "predb:migrate": "npm run build:shared",
++    "predb:seed": "npm run build:shared",
+     "dev": "npm --workspace=server run dev",
+     "dev:client": "npm --workspace=client run dev",
+     "build": "npm --workspace=shared run build && npm --workspace=server run build && npm --workspace=client run build",
+diff --git a/server/src/app.ts b/server/src/app.ts
+index 10269b5..6de7876 100644
+--- a/server/src/app.ts
++++ b/server/src/app.ts
+@@ -13,9 +13,15 @@ import { createAuthRouter } from "./routes/auth.js";
+ import { createEvalRouter } from "./routes/eval.js";
+ import { parseOriginList, type AppEnv } from "./config/env.js";
+ 
++function hostOf(origin: string): string | null {
++  return URL.canParse(origin) ? new URL(origin).host : null;
++}
++
+ export function createApp(db: DbClient, appEnv: AppEnv) {
+   const app = express();
+   app.disable("x-powered-by");
++  // One hosting proxy sits in front of us, so rate limits must use the forwarded client IP.
++  if (appEnv.NODE_ENV === "production") app.set("trust proxy", 1);
+ 
+   const allowedOrigins = parseOriginList(appEnv.CORS_ORIGINS);
+ 
+@@ -25,15 +31,19 @@ export function createApp(db: DbClient, appEnv: AppEnv) {
+     })
+   );
+ 
++  const allowedMcpOrigins = parseOriginList(appEnv.MCP_ALLOWED_ORIGINS);
+   app.use(
+-    cors({
+-      origin(origin, callback) {
+-        // Allow server-to-server / CLI / MCP Inspector requests with no Origin header
+-        if (!origin) return callback(null, true);
+-        if (allowedOrigins.includes(origin)) return callback(null, true);
+-        return callback(new Error("Origin not allowed by CORS policy"));
+-      },
+-      credentials: true,
++    cors((req, callback) => {
++      const origin = req.headers.origin;
++      // /mcp has its own list, so browser tools such as MCP Inspector can connect.
++      const allowed = req.url?.startsWith("/mcp") ? allowedMcpOrigins : allowedOrigins;
++      const sameHost = origin !== undefined && hostOf(origin) === req.headers.host;
++      // No Origin header means a server, a CLI or a desktop MCP client.
++      if (!origin || sameHost || allowed.includes(origin)) {
++        callback(null, { origin: true, credentials: true, exposedHeaders: ["Mcp-Session-Id"] });
++      } else {
++        callback(new Error("Origin not allowed by CORS policy"));
++      }
+     })
+   );
+ 
+diff --git a/server/src/auth/service.ts b/server/src/auth/service.ts
+index ea491bf..fab03c0 100644
+--- a/server/src/auth/service.ts
++++ b/server/src/auth/service.ts
+@@ -451,7 +451,8 @@ export async function updateUserProfile(
+ 
+     if (hasExplicitCoords) {
+       nextEstimated = false;
+-    } else if (cityChanged) {
++    } else if (cityChanged || input.address !== undefined) {
++      // The old coordinates belong to the old address, so the ETA would be wrong.
+       const fallback = CITY_TEST_LOCATIONS[nextCity];
+       nextAddress = input.address ?? fallback.address;
+       nextLat = fallback.lat;
+diff --git a/server/src/db/index.ts b/server/src/db/index.ts
+index 1b06d37..03d9255 100644
+--- a/server/src/db/index.ts
++++ b/server/src/db/index.ts
+@@ -31,6 +31,12 @@ export function createDbConnection(connectionString: string): DbConnection {
+     connectionTimeoutMillis: 10_000,
+   });
+ 
++  // Hosted Postgres closes idle connections. Without a listener, Node treats
++  // that as an uncaught error and the whole server exits. The pool reconnects itself.
++  pool.on("error", (err) => {
++    console.error("Idle database connection lost:", err.message);
++  });
++
+   const db = drizzle(pool, { schema });
+ 
+   return {
+diff --git a/server/tests/phase1-regressions.test.ts b/server/tests/phase1-regressions.test.ts
+new file mode 100644
+index 0000000..58d0245
+--- /dev/null
++++ b/server/tests/phase1-regressions.test.ts
+@@ -0,0 +1,72 @@
++import { afterAll, beforeAll, describe, expect, it } from "vitest";
++import request from "supertest";
++import { sql } from "drizzle-orm";
++import { loadEnv } from "../src/config/env.js";
++import { createDbConnection, type DbConnection } from "../src/db/index.js";
++import { runMigrations } from "../src/db/migrate.js";
++import { createApp } from "../src/app.js";
++
++const testEnv = { ...loadEnv(), NODE_ENV: "test" as const };
++
++describe("Phase 1 regressions", () => {
++  let conn: DbConnection;
++  let app: ReturnType<typeof createApp>;
++
++  beforeAll(async () => {
++    await runMigrations(testEnv.TEST_DATABASE_URL);
++    conn = createDbConnection(testEnv.TEST_DATABASE_URL);
++    app = createApp(conn.db, {
++      ...testEnv,
++      CORS_ORIGINS: "https://ui.example",
++      MCP_ALLOWED_ORIGINS: "http://localhost:6274",
++    });
++  });
++
++  afterAll(() => conn.close());
++
++  async function newUser(body: Record<string, unknown> = {}) {
++    const res = await request(app)
++      .post("/api/eval/token")
++      .send({ diet: "veg", allergens: [], city: "Pune", ...body });
++    expect(res.status).toBe(200);
++    return `Bearer ${res.body.token}`;
++  }
++
++  it("survives the database closing an idle connection", async () => {
++    // Without this listener Node exits the process on the next line of work.
++    expect(conn.pool.listenerCount("error")).toBeGreaterThan(0);
++    const [row] = (await conn.db.execute(sql`SELECT pg_backend_pid() AS pid`)).rows;
++    const other = createDbConnection(testEnv.TEST_DATABASE_URL);
++    await other.db.execute(sql`SELECT pg_terminate_backend(${row!.pid}::int)`);
++    await other.close();
++    await new Promise((resolve) => setTimeout(resolve, 200));
++    expect((await request(app).get("/api/health")).status).toBe(200);
++  });
++
++  it.each(["nuts", "Nut", " NUTS "])("treats %j as peanut and tree nut", async (word) => {
++    const auth = await newUser({ allergens: [word] });
++    const me = await request(app).get("/api/auth/me").set("Authorization", auth);
++    expect(me.body.profile.allergens.sort()).toEqual(["peanut", "tree_nut"]);
++  });
++
++  it("moves the coordinates when only the address changes", async () => {
++    const auth = await newUser({ address: "Old home", lat: 18.4, lng: 73.7 });
++    const res = await request(app)
++      .patch("/api/profile")
++      .set("Authorization", auth)
++      .send({ address: "New home" });
++    expect(res.body.profile.lat).not.toBe(18.4);
++    expect(res.body.profile.location_is_estimated).toBe(true);
++  });
++
++  it.each([
++    ["/api/health", "https://ui.example", true],
++    ["/api/health", "https://twiggy.example", true], // same host as the server
++    ["/api/health", "https://evil.example", false],
++    ["/mcp", "http://localhost:6274", true],
++    ["/mcp", "https://evil.example", false],
++  ])("%s from %s: allowed = %s", async (path, origin, allowed) => {
++    const res = await request(app).get(path).set("Origin", origin).set("Host", "twiggy.example");
++    expect(res.status === 403).toBe(!allowed);
++  });
++});
+diff --git a/shared/src/index.ts b/shared/src/index.ts
+index e0c3bc5..b4ffd06 100644
+--- a/shared/src/index.ts
++++ b/shared/src/index.ts
+@@ -118,8 +118,6 @@ const ALLERGEN_ALIAS_MAP: Record<string, Allergen> = {
+   treenut: "tree_nut",
+   "tree nut": "tree_nut",
+   "tree nuts": "tree_nut",
+-  nuts: "tree_nut",
+-  nut: "tree_nut",
+   almond: "tree_nut",
+   almonds: "tree_nut",
+   cashew: "tree_nut",
+@@ -162,6 +160,23 @@ export function normalizeAllergenAlias(raw: string): Allergen | null {
+   return null;
+ }
+ 
++/**
++ * Everyday words that cover more than one category. Someone who says "nuts"
++ * may mean peanuts, tree nuts or both, so we block both.
++ */
++const ALLERGEN_GROUPS: Record<string, Allergen[]> = {
++  nut: ["peanut", "tree_nut"],
++  nuts: ["peanut", "tree_nut"],
++};
++
++/** All categories covered by one free-text word. Empty if it is not recognized. */
++export function expandAllergen(raw: string): Allergen[] {
++  const group = ALLERGEN_GROUPS[raw.trim().toLowerCase()];
++  if (group) return group;
++  const single = normalizeAllergenAlias(raw);
++  return single ? [single] : [];
++}
++
+ /**
+  * Normalizes a list of allergen strings, deduplicating canonical values.
+  * Throws if an unknown allergen string is supplied in strict mode.
+@@ -173,12 +188,9 @@ export function normalizeAllergens(
+   const result = new Set<Allergen>();
+   const unknown: string[] = [];
+   for (const raw of input) {
+-    const normalized = normalizeAllergenAlias(raw);
+-    if (normalized) {
+-      result.add(normalized);
+-    } else {
+-      unknown.push(raw);
+-    }
++    const matches = expandAllergen(raw);
++    if (matches.length === 0) unknown.push(raw);
++    for (const allergen of matches) result.add(allergen);
+   }
+   if (options.strict && unknown.length > 0) {
+     throw new Error(
+@@ -195,12 +207,9 @@ export const AllergenListInputSchema = z
+     const result = new Set<Allergen>();
+     const unknown: string[] = [];
+     for (const item of items) {
+-      const normalized = normalizeAllergenAlias(item);
+-      if (normalized) {
+-        result.add(normalized);
+-      } else {
+-        unknown.push(item);
+-      }
++      const matches = expandAllergen(item);
++      if (matches.length === 0) unknown.push(item);
++      for (const allergen of matches) result.add(allergen);
+     }
+     if (unknown.length > 0) {
+       ctx.addIssue({
+@@ -251,9 +260,9 @@ export const UpdateProfileSchema = z
+         const result = new Set<Allergen>();
+         const unknown: string[] = [];
+         for (const item of items) {
+-          const normalized = normalizeAllergenAlias(item);
+-          if (normalized) result.add(normalized);
+-          else unknown.push(item);
++          const matches = expandAllergen(item);
++          if (matches.length === 0) unknown.push(item);
++          for (const allergen of matches) result.add(allergen);
+         }
+         if (unknown.length > 0) {
+           ctx.addIssue({
