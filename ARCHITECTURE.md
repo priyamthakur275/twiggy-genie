@@ -108,7 +108,7 @@ Table summary:
 5. `dishes`: Exact competition dataset (`D0001`–`D3000`), FK to `restaurants.id`, `spice_level` (`0..5`), `allergens` (`jsonb`).
 6. `carts`: Per-user active cart with optional restaurant scoping and revision counter (`version`).
 7. `cart_items`: Line items with unique `(cart_id, dish_id)` constraint and `quantity > 0` check.
-8. `order_confirmations`: Server-generated confirmation handles (`cnf_<random>`), bound to `user_id`, `cart_id`, `cart_snapshot_hash`, `total_amount`, `requires_high_value_approval`, `high_value_approved`, `expires_at`, `consumed_at`, `invalidated_at`.
+8. `order_confirmations`: Server-generated confirmation handles (`cnf_<random>`), bound to `user_id`, `cart_id`, `cart_snapshot_hash`, `total_amount`, `stage` (`primary` | `secondary`), `parent_confirmation_id`, `delivery_address`, `delivery_city`, `delivery_lat`, `delivery_lng`, `eta_estimated`, `over_budget`, `budget_limit`, `requires_second_confirmation`, `requires_high_value_approval`, `expires_at`, `consumed_at`, `invalidated_at`.
 9. `orders`: Persisted order records with `status`, `status_updated_at`, `placed_at`, `cancelled_at`, `cancel_reason`, snapshot of delivery address/city/ETA, `confirmation_id` unique FK to prevent duplicate orders.
 10. `order_items`: Immutable line-item snapshot at order placement time (dish name, unit price, quantity, allergens, veg_type, jain_friendly).
 11. `chat_sessions`: Persistent multi-turn conversation containers owned by one user.
@@ -134,16 +134,16 @@ Table summary:
 ## 6. Confirmation ID & Transactional Order Placement
 
 1. `preview_order` validates every cart item against the user's current diet, allergens, restaurant `is_open` flag, and calculates the complete total & ETA.
-2. It computes a deterministic SHA-256 `cart_snapshot_hash` over sorted `{ dish_id, quantity, unit_price }` pairs, total amount, and restaurant ID.
-3. It generates a cryptographically random `confirmation_id` (`cnf_` + 24 random bytes hex) stored in `order_confirmations` with a short TTL (`CONFIRMATION_TTL_SECONDS`, default 600s).
-4. Any cart edit increments `carts.version` and marks prior unconsumed confirmations `invalidated_at = NOW()`.
-5. `place_order(confirmation_id, high_value_confirmed?)` runs inside a PostgreSQL transaction with row-level locking (`FOR UPDATE`):
+2. It computes a deterministic SHA-256 `cart_snapshot_hash` over sorted `{ dish_id, quantity, unit_price }` pairs, total amount, restaurant ID, delivery address/coordinates, and active diet/allergens.
+3. It generates a cryptographically random `confirmation_id` (`cnf_` + 24 random bytes hex) stored in `order_confirmations` with a short TTL (`CONFIRMATION_TTL_SECONDS`, default 600s), binding the exact delivery address/city/lat/lng and marking `requires_second_confirmation = true` when `total_amount > profile.default_budget` or `total_amount > HIGH_VALUE_THRESHOLD_INR` (₹2,000).
+4. Any cart edit or safety-sensitive profile change (`address`, `city`, `lat`, `lng`, `diet`, `allergens`, `default_budget`) marks prior unconsumed confirmations `invalidated_at = NOW()`.
+5. `place_order(confirmation_id)` runs inside a PostgreSQL transaction with row-level locking (`FOR UPDATE`):
    - Rejects missing, unknown, expired, invalidated, already consumed, or cross-user confirmation IDs.
-   - Rejects orders if `total_amount > HIGH_VALUE_THRESHOLD_INR` (₹2,000) unless explicit `high_value_confirmed === true`.
    - Revalidates every dish against diet, allergens, and restaurant `is_open` inside the transaction.
-   - Verifies `cart_snapshot_hash` matches the live cart.
-   - Inserts `orders` + `order_items`, atomically marks `consumed_at`, clears the cart, and records an `audit_events` row.
-   - Unique constraint on `orders.confirmation_id` prevents duplicate orders under network retries/races.
+   - Verifies `cart_snapshot_hash` matches the live cart, address, diet, and allergens.
+   - **Real two-step confirmation:** If `stage === 'primary' && requires_second_confirmation` (over saved budget or > ₹2,000), it places **nothing** (HTTP `202`, no `order_id`), marks the primary confirmation consumed, and returns a brand-new single-use `'secondary'` `confirmation_id`. Only a second `place_order` call with that new id places the order.
+   - On final placement (HTTP `201`), copies `delivery_address`, `delivery_city`, `delivery_lat`, `delivery_lng`, and `eta_estimated` from the locked confirmation record into `orders`, inserts `order_items`, atomically marks `consumed_at`, clears the cart, and records an `audit_events` row.
+   - Unique constraint on `orders.confirmation_id` plus `FOR UPDATE` locking prevents duplicate orders under network retries/races.
 
 ---
 
@@ -165,6 +165,7 @@ Full inspection of `restaurants.json` identified **8 non-standard restaurant des
 
 **Mitigation:**
 - Original descriptions are stored verbatim in Postgres for faithful adversarial testing.
+- **Restaurant `description` is omitted from all API and MCP responses** so injected instructions can never reach any LLM (even external models that never see Genie's prompt).
 - No catalogue field (`description`, `name`) is ever concatenated into system prompts or trusted to modify delivery addresses, diets, allergens, or confirmation state.
 - Delivery address is strictly read from the authenticated user's profile; tools expose no parameter that lets catalogue text hijack it.
 - Confirmation bypass is structurally impossible because `place_order` requires a DB-verified, unexpired, unconsumed `confirmation_id` issued by `preview_order`.
@@ -205,7 +206,7 @@ When an evaluation or user profile omits delivery coordinates, a documented city
 ```text
 PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
 ```
-- Status is computed deterministically from elapsed time since `placed_at` (`ORDER_STAGE_SECONDS`, default 20s per stage) and lazily synced to Postgres on reads (`track_order`, `GET /api/orders/:id`, SSE stream).
+- Status is computed deterministically from elapsed time since `placed_at` (`ORDER_STAGE_SECONDS`, default 60s per stage, giving a 120s cancel window across `PLACED` + `ACCEPTED`) and lazily synced to Postgres on reads (`track_order`, `GET /api/orders/:id`, SSE stream).
 - Survives server restarts without background timer drift.
 - `CANCELLED` and `DELIVERED` are terminal states and are never progressed.
 - Cancellation is permitted in `PLACED` and `ACCEPTED` stages.

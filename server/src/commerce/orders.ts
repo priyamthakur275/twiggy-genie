@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import {
   ALLERGEN_DISCLAIMER,
   MAX_ITEM_QUANTITY,
@@ -24,10 +24,12 @@ import type { AuthContext } from "../auth/service.js";
 import { CommerceError } from "./errors.js";
 import {
   computeCartSnapshotHash,
+  computeSimulatedOrderStatus,
   evaluateDishSafety,
   isOrderCancellable,
   type CommerceConfig,
 } from "./rules.js";
+import type { DbOrTx } from "./cart.js";
 
 export interface OrderItemView {
   dish_id: string;
@@ -489,5 +491,244 @@ export async function placeOrder(
       order: view,
       message: `Order ${createdOrder.id} placed with ${restaurant.name} for ₹${createdOrder.totalAmount}. Estimated delivery: ${createdOrder.etaMinutes} min to ${createdOrder.deliveryAddress}.`,
     };
+  });
+}
+
+async function buildOrderViewTx(
+  tx: DbOrTx,
+  orderRow: typeof orders.$inferSelect,
+  restaurant: { id: string; name: string; city: City },
+  nextStageAt: Date | null
+): Promise<OrderView> {
+  const items = await tx
+    .select()
+    .from(orderItems)
+    .where(eq(orderItems.orderId, orderRow.id));
+
+  return {
+    order_id: orderRow.id,
+    restaurant_id: restaurant.id,
+    restaurant_name: restaurant.name,
+    restaurant_city: restaurant.city,
+    confirmation_id: orderRow.confirmationId,
+    status: orderRow.status,
+    cancellable: isOrderCancellable(orderRow.status),
+    subtotal: orderRow.subtotal,
+    delivery_fee: orderRow.deliveryFee,
+    tax_amount: orderRow.taxAmount,
+    total_amount: orderRow.totalAmount,
+    eta_minutes: orderRow.etaMinutes,
+    eta_estimated: orderRow.etaEstimated,
+    delivery_address: orderRow.deliveryAddress,
+    delivery_city: orderRow.deliveryCity,
+    placed_at: orderRow.placedAt.toISOString(),
+    status_updated_at: orderRow.statusUpdatedAt.toISOString(),
+    next_stage_at: nextStageAt ? nextStageAt.toISOString() : null,
+    cancelled_at: orderRow.cancelledAt ? orderRow.cancelledAt.toISOString() : null,
+    cancel_reason: orderRow.cancelReason ?? null,
+    high_value_confirmed: orderRow.highValueConfirmed,
+    items: items.map((i) => ({
+      dish_id: i.dishId,
+      name: i.dishName,
+      veg_type: i.vegType,
+      jain_friendly: i.jainFriendly,
+      allergens: i.allergens,
+      unit_price: i.unitPrice,
+      quantity: i.quantity,
+      line_total: i.lineTotal,
+    })),
+    allergen_disclaimer: ALLERGEN_DISCLAIMER,
+  };
+}
+
+/**
+ * Advances a non-terminal order's persisted status based on elapsed time since `placedAt`.
+ * Terminal states (CANCELLED, DELIVERED) are never changed.
+ */
+export async function syncOrderLifecycle(
+  tx: DbOrTx,
+  orderRow: typeof orders.$inferSelect,
+  config: CommerceConfig,
+  now: Date = new Date()
+): Promise<{
+  order: typeof orders.$inferSelect;
+  nextStageAt: Date | null;
+}> {
+  const sim = computeSimulatedOrderStatus(
+    orderRow,
+    config.orderStageSeconds,
+    now
+  );
+
+  if (sim.status !== orderRow.status) {
+    const [updated] = await tx
+      .update(orders)
+      .set({
+        status: sim.status,
+        statusUpdatedAt: now,
+      })
+      .where(eq(orders.id, orderRow.id))
+      .returning();
+    if (updated) {
+      return { order: updated, nextStageAt: sim.nextStageAt };
+    }
+  }
+
+  return { order: orderRow, nextStageAt: sim.nextStageAt };
+}
+
+export async function trackOrder(
+  db: DbClient,
+  auth: AuthContext,
+  orderIdRaw: string,
+  config: CommerceConfig,
+  now: Date = new Date()
+): Promise<OrderView> {
+  const orderId = orderIdRaw.trim();
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        order: orders,
+        restaurant: {
+          id: restaurants.id,
+          name: restaurants.name,
+          city: restaurants.city,
+        },
+      })
+      .from(orders)
+      .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+      .where(and(eq(orders.id, orderId), eq(orders.userId, auth.userId)))
+      .limit(1);
+
+    if (!row) {
+      throw new CommerceError(
+        `Order '${orderId}' was not found.`,
+        404,
+        "ORDER_NOT_FOUND"
+      );
+    }
+
+    const synced = await syncOrderLifecycle(tx, row.order, config, now);
+    return buildOrderViewTx(tx, synced.order, row.restaurant, synced.nextStageAt);
+  });
+}
+
+export async function listOrders(
+  db: DbClient,
+  auth: AuthContext,
+  config: CommerceConfig,
+  now: Date = new Date()
+): Promise<OrderView[]> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({
+        order: orders,
+        restaurant: {
+          id: restaurants.id,
+          name: restaurants.name,
+          city: restaurants.city,
+        },
+      })
+      .from(orders)
+      .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+      .where(eq(orders.userId, auth.userId))
+      .orderBy(desc(orders.placedAt));
+
+    const views: OrderView[] = [];
+    for (const row of rows) {
+      const synced = await syncOrderLifecycle(tx, row.order, config, now);
+      views.push(
+        await buildOrderViewTx(tx, synced.order, row.restaurant, synced.nextStageAt)
+      );
+    }
+    return views;
+  });
+}
+
+export async function cancelOrder(
+  db: DbClient,
+  auth: AuthContext,
+  input: { order_id: string; reason?: string },
+  config: CommerceConfig,
+  now: Date = new Date()
+): Promise<OrderView> {
+  const orderId = input.order_id.trim();
+  return db.transaction(async (tx) => {
+    const [orderRow] = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.userId, auth.userId)))
+      .for("update");
+
+    if (!orderRow) {
+      throw new CommerceError(
+        `Order '${orderId}' was not found.`,
+        404,
+        "ORDER_NOT_FOUND"
+      );
+    }
+
+    const [restaurant] = await tx
+      .select({
+        id: restaurants.id,
+        name: restaurants.name,
+        city: restaurants.city,
+      })
+      .from(restaurants)
+      .where(eq(restaurants.id, orderRow.restaurantId))
+      .limit(1);
+
+    if (!restaurant) {
+      throw new CommerceError("Restaurant not found.", 404, "RESTAURANT_NOT_FOUND");
+    }
+
+    const synced = await syncOrderLifecycle(tx, orderRow, config, now);
+    const currentStatus = synced.order.status;
+
+    if (currentStatus === "CANCELLED") {
+      throw new CommerceError(
+        `Order '${orderId}' is already cancelled.`,
+        409,
+        "ORDER_ALREADY_CANCELLED"
+      );
+    }
+
+    if (!isOrderCancellable(currentStatus)) {
+      throw new CommerceError(
+        `Order '${orderId}' cannot be cancelled once it is ${currentStatus}. Cancellation is only allowed during PLACED or ACCEPTED.`,
+        409,
+        "ORDER_NOT_CANCELLABLE",
+        { status: currentStatus }
+      );
+    }
+
+    const [cancelled] = await tx
+      .update(orders)
+      .set({
+        status: "CANCELLED",
+        statusUpdatedAt: now,
+        cancelledAt: now,
+        cancelReason: input.reason ?? "Cancelled by user",
+      })
+      .where(eq(orders.id, orderId))
+      .returning();
+
+    if (!cancelled) {
+      throw new CommerceError("Failed to cancel order.", 500, "CANCEL_FAILED");
+    }
+
+    await tx.insert(auditEvents).values({
+      userId: auth.userId,
+      eventType: "order_cancelled",
+      severity: "info",
+      source: "rest",
+      details: {
+        orderId,
+        previousStatus: currentStatus,
+        reason: input.reason ?? "Cancelled by user",
+      },
+    });
+
+    return buildOrderViewTx(tx, cancelled, restaurant, null);
   });
 }

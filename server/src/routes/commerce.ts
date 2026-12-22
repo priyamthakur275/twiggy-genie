@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   AddToCartInputSchema,
+  CancelOrderInputSchema,
   PlaceOrderInputSchema,
   SearchRestaurantsInputSchema,
   UpdateCartItemInputSchema,
@@ -14,7 +15,12 @@ import {
   updateCartItem,
   viewCart,
 } from "../commerce/cart.js";
-import { placeOrder } from "../commerce/orders.js";
+import {
+  cancelOrder,
+  listOrders,
+  placeOrder,
+  trackOrder,
+} from "../commerce/orders.js";
 import { previewOrder } from "../commerce/preview.js";
 import { getRestaurantMenu, searchRestaurants } from "../commerce/restaurants.js";
 import type { CommerceConfig } from "../commerce/rules.js";
@@ -205,6 +211,57 @@ export function createCommerceRouter(
         config
       );
       res.status(result.placed ? 201 : 202).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // --- Order Tracking & Cancellation Routes ---
+
+  router.get("/orders", requireAuth, async (req, res, next) => {
+    try {
+      const orders = await listOrders(db, req.auth!, config);
+      res.status(200).json({ orders });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get("/orders/:id", requireAuth, async (req, res, next) => {
+    try {
+      const order = await trackOrder(
+        db,
+        req.auth!,
+        String(req.params.id ?? ""),
+        config
+      );
+      res.status(200).json(order);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/orders/:id/cancel", requireAuth, async (req, res, next) => {
+    try {
+      const parsed = CancelOrderInputSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: "Invalid cancellation payload.",
+          issues: parsed.error.issues,
+        });
+        return;
+      }
+      const order = await cancelOrder(
+        db,
+        req.auth!,
+        {
+          order_id: String(req.params.id ?? ""),
+          reason: parsed.data.reason,
+        },
+        config
+      );
+      res.status(200).json(order);
     } catch (err) {
       next(err);
     }
