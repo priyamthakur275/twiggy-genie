@@ -235,7 +235,7 @@ npm run build
 ```
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **12 test files, 137 passed (137)** (includes 6 fake-model Genie tests in `server/tests/phase4-genie.test.ts`).
+- `npm test`: **13 test files, 141 passed (141)** (includes 10 Genie tests with a fake model in `phase4-genie.test.ts` and `phase4-regressions.test.ts`).
 
 ### External MCP Contract Suite (`tests/contract/`)
 

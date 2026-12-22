@@ -312,7 +312,7 @@ export async function buildCartViewTx(
       key: "confirmation",
       label: "Confirmation",
       passed: false,
-      detail: "Call preview_order to generate a single-use confirmation id",
+      detail: "Not confirmed yet. Preview the order first.",
     },
   ];
 

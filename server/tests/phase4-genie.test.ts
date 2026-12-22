@@ -217,7 +217,7 @@ describe("Phase 4 — Genie Agent & /api/chat SSE (no API key required)", () => 
         // Turn 2: user explicitly agreed, so now calling place_order with the earlier id must succeed.
         if (step === 5) {
           const allText = JSON.stringify(prompt);
-          const match = /confirmation_id=(cnf_[a-f0-9]+)/.exec(allText);
+          const match = /"confirmation_id":"(cnf_[a-f0-9]+)/.exec(allText);
           return {
             stream: toolCallStream("c4", "place_order", {
               confirmation_id: match?.[1] ?? "",
@@ -291,7 +291,7 @@ describe("Phase 4 — Genie Agent & /api/chat SSE (no API key required)", () => 
         }
         // Turn 2: redeem primary id -> receives secondary id -> tries to redeem secondary immediately!
         if (step === 4) {
-          const match = /confirmation_id=(cnf_[a-f0-9]+)/.exec(JSON.stringify(prompt));
+          const match = /"confirmation_id":"(cnf_[a-f0-9]+)/.exec(JSON.stringify(prompt));
           return {
             stream: toolCallStream("c3", "place_order", {
               confirmation_id: match?.[1] ?? "",
@@ -311,7 +311,7 @@ describe("Phase 4 — Genie Agent & /api/chat SSE (no API key required)", () => 
         }
         // Turn 3: user confirms second time -> order placed
         if (step === 7) {
-          const matches = [...JSON.stringify(prompt).matchAll(/confirmation_id=(cnf_[a-f0-9]+)/g)];
+          const matches = [...JSON.stringify(prompt).matchAll(/"confirmation_id":"(cnf_[a-f0-9]+)/g)];
           const latestId = matches.at(-1)?.[1] ?? "";
           return {
             stream: toolCallStream("c5", "place_order", { confirmation_id: latestId }),

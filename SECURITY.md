@@ -95,6 +95,7 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 - **`F-19` (Critical):** Unhandled rejected promise on `GET /mcp` crashed Node under Express 5 when DB went down → removed `void` so Express handles the rejection.
 - **`F-20` (High):** Parallel `mode: "set"` calls added up (`2` sent 5× gave `10`) → moved lookup inside the locked cart transaction.
 - **`F-21` (High):** Restaurant name matching returned unrelated dishes (e.g., "dosa" returning Butter Chicken from "Dosa Junction") → dish/cuisine-first ranking.
+- **`F-25` (Critical):** If the AI model failed right after placing an order, the user saw "please try again" and the chat never mentioned the order, inviting a duplicate → Genie now reports the placed order itself and saves it.
 
 ---
 

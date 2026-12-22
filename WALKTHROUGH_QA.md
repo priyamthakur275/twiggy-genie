@@ -72,6 +72,8 @@ Independent reviews caught several serious issues (full list in `SECURITY.md` an
 - **Parallel `mode: "set"` bug (`F-20`):** Sending `mode: "set", quantity: 2` five times concurrently produced quantity `10`. Fixed by moving the item lookup inside the locked cart transaction.
 - **Express 5 crash on `GET /mcp` (`F-19`):** `void methodNotAllowed()` left a rejected promise unhandled when Postgres was down, crashing the server. Removed `void` so Express catches it and returns `500`.
 - **Misleading search (`F-21`):** Searching `"dosa"` returned Butter Chicken from `"Dosa Junction 7"`. Fixed search ranking to match dishes/cuisines first and only fall back to restaurant names.
+- **Lost order message (`F-25`):** The order was placed, then the AI model ran out of quota before replying. The user saw "please try again" and could have ordered twice. Now the server checks its own tool results: if an order was placed, it tells the user and saves that message, without needing the model.
+- **Fake tool text (`F-26`):** Earlier tool results were pasted into Genie's own past replies as text, and search results were left out. Now they are replayed as real tool messages, so "the second one" works.
 - **Retired model (`F-23`):** `gemini-2.5-flash` was shut down on 1 Dec 2026. Switched default to `gemini-3.5-flash-lite`.
 
 ### 11. Why Express + Drizzle + Neon Free + Render Free?

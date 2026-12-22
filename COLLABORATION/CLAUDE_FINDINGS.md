@@ -57,6 +57,26 @@ within its limits, and every impossible one was correctly empty. No model was in
 | F-23 | Default model `gemini-2.5-flash` was shut down on 1 Dec 2026 | High | Web search, several sources | H-10 |
 | F-24 | The README has no test logins and no AI usage log, which the submission needs | Medium | Read `README.md` | Before submission |
 
+## 22 Dec 2026: review of Genie, the web app and docs, `c0e46cb`
+
+**Confirmed on a fresh clone:** 137 tests, build and contract suite (65) pass. The confirmation gate works. Another user's chat gives 404. The
+eval runner works against the real `/api/chat`, using a scripted stand-in for the model. In a browser, login, ordering, confirming and
+tracking work with no console errors, and an idle page sends no requests.
+
+**Not tested:** any real AI model, because no key is set. Genie's answers are therefore unknown.
+
+Claude fixed these directly, at Priyam's request, because Antigravity had stopped. 141 tests pass.
+
+| # | Finding | Severity | Evidence | Fix |
+|---|---|---|---|---|
+| F-25 | A placed order is hidden if the model fails afterwards | Critical | 1 real order, reply said "try again", history had no order | `handleFailure` in `agent/service.ts` |
+| F-26 | Search results were forgotten, and other results were pasted into Genie's replies as text | High | Next prompt held no dish ids | `toModelMessages` |
+| F-27 | No time limit on the model | Medium | Read the code | 90 second limit |
+| F-28 | The Send button was cut off on phones | High | 55 px overflow at 375 px wide | `App.tsx`, `ChatPanel.tsx` |
+| F-29 | The cart updated only after Genie finished replying, and could show an old summary | Medium | Read the code | Refresh after each cart tool, clear old summaries |
+| F-30 | Anyone could permanently change the public demo profile | Low | Seed kept the changes | Each deploy restores it |
+| F-31 | Anyone can create users and use up the free AI quota | Medium | 30 messages a minute per user, unlimited users | Open. Watch the quota during judging |
+
 ## What the contract suite does not cover
 
-Confirmation expiry, ETA accuracy, order status progression, the web UI, and Genie's conversation quality.
+ETA accuracy, the web UI, and Genie's conversation quality (see `tests/evals/`).

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -38,6 +38,12 @@ export function CartPanel({
   const [secondStep, setSecondStep] = useState<
     Extract<PlaceOrderResponse, { placed: false }> | null
   >(null);
+
+  // Genie can change the cart while a summary is open. An old summary must not stay on screen.
+  useEffect(() => {
+    setPreview(null);
+    setSecondStep(null);
+  }, [cart?.version]);
 
   async function updateQty(dishId: string, nextQty: number) {
     setError(null);

@@ -193,11 +193,11 @@ export function App() {
         </button>
       </nav>
 
-      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-[1.45fr_1fr]">
+      <main className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-4 py-4 lg:grid-cols-[1.45fr_1fr]">
         <div className={mobileTab === "chat" ? "block" : "hidden lg:block"}>
           <ChatPanel
             aiConfigured={aiConfigured}
-            onTurnCompleted={() => void refreshCartAndOrders()}
+            onCartOrOrdersChanged={() => void refreshCartAndOrders()}
           />
         </div>
 

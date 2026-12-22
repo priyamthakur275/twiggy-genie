@@ -1,0 +1,143 @@
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import request from "supertest";
+import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { getActiveDataDir, loadEnv } from "../src/config/env.js";
+import { createDbConnection, type DbConnection } from "../src/db/index.js";
+import { runMigrations } from "../src/db/migrate.js";
+import { DEMO_ACCOUNT, seedDataset } from "../src/db/seed.js";
+import { createApp } from "../src/app.js";
+
+const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
+const usage = {
+  inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 1, text: 1, reasoning: undefined },
+};
+
+type Step = (prompt: string) => LanguageModelV4StreamPart[];
+const useTool =
+  (toolName: string, input: (prompt: string) => object): Step =>
+  (prompt) => [
+    { type: "tool-call", toolCallId: `call_${Math.random()}`, toolName, input: JSON.stringify(input(prompt)) },
+    { type: "finish", finishReason: { unified: "tool-calls", raw: "tool" }, usage },
+  ];
+const say =
+  (text: string): Step =>
+  () => [
+    { type: "text-start", id: "t" },
+    { type: "text-delta", id: "t", delta: text },
+    { type: "text-end", id: "t" },
+    { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+  ];
+const fail: Step = () => {
+  throw new Error("429 RESOURCE_EXHAUSTED: quota exceeded");
+};
+const lastId = (prompt: string) => ({ confirmation_id: prompt.match(/cnf_[a-f0-9]+/g)?.at(-1) ?? "none" });
+
+let conn: DbConnection;
+let server: Server;
+let steps: Step[] = [];
+let prompts: string[] = [];
+
+beforeAll(async () => {
+  await runMigrations(testEnv.TEST_DATABASE_URL);
+  conn = createDbConnection(testEnv.TEST_DATABASE_URL);
+  await seedDataset(conn.db, getActiveDataDir());
+  const model = new MockLanguageModelV4({
+    doStream: async ({ prompt }) => {
+      const text = JSON.stringify(prompt);
+      prompts.push(text);
+      return { stream: simulateReadableStream({ chunks: (steps.shift() ?? fail)(text) }) };
+    },
+  });
+  const app = createApp(conn.db, testEnv, { modelOverride: model });
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, "127.0.0.1", () => resolve());
+  });
+});
+
+beforeEach(() => {
+  steps = [];
+  prompts = [];
+});
+
+afterAll(async () => {
+  server.close();
+  await conn.close();
+});
+
+async function newChat() {
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { token } = (
+    await request(base)
+      .post("/api/eval/token")
+      .send({ diet: "veg", allergens: [], city: "Bengaluru", budget: 5000 })
+  ).body;
+  const get = async (path: string) =>
+    (await request(base).get(`/api${path}`).set("Authorization", `Bearer ${token}`)).body;
+  let session: string | undefined;
+  return {
+    get,
+    history: () => get(`/chat/sessions/${session}`),
+    async say(message: string) {
+      const res = await request(base)
+        .post("/api/chat")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ message, session_id: session });
+      session ??= /"session_id":"([^"]+)"/.exec(res.text)![1];
+      return res.text;
+    },
+  };
+}
+
+it("tells the user about a placed order even if the model fails right after", async () => {
+  const chat = await newChat();
+  steps = [useTool("add_to_cart", () => ({ dish_id: "D0001" })), useTool("preview_order", () => ({})), say("₹343. Shall I order?")];
+  await chat.say("One masala dosa");
+  steps = [useTool("place_order", lastId), fail];
+  const reply = await chat.say("Yes, confirm");
+
+  const { orders } = await chat.get("/orders");
+  expect(orders).toHaveLength(1);
+  expect(reply).toContain(orders[0].order_id);
+  expect(reply).toContain("event: done");
+  expect(JSON.stringify(await chat.history())).toContain(orders[0].order_id);
+});
+
+it("keeps the conversation usable after a failed reply with no order", async () => {
+  const chat = await newChat();
+  steps = [useTool("add_to_cart", () => ({ dish_id: "D0001" })), fail];
+  expect(await chat.say("One masala dosa")).toContain("MODEL_QUOTA_EXCEEDED");
+  steps = [say("It is in your cart.")];
+  await chat.say("Are you there?");
+  expect(prompts.at(-1)).toContain("D0001");
+  expect((await chat.history()).messages.map((m: { role: string }) => m.role)).toEqual([
+    "user", "assistant", "user", "assistant",
+  ]);
+});
+
+it("remembers dish ids from an earlier search without faking text in Genie's own replies", async () => {
+  const chat = await newChat();
+  steps = [useTool("search_restaurants", () => ({ query: "dosa" })), say("Option 1 or option 2?")];
+  await chat.say("dosa");
+  steps = [say("Okay.")];
+  await chat.say("the second one");
+  const prompt = JSON.parse(prompts.at(-1)!) as Array<{ role: string; content: unknown }>;
+  expect(JSON.stringify(prompt.filter((m) => m.role === "tool"))).toMatch(/D\d{4}/);
+  expect(prompts.at(-1)).not.toContain("[Previous tool results");
+});
+
+it("restores the public demo profile on each seed", async () => {
+  await conn.pool.query(
+    "UPDATE user_profiles SET allergens = '[]', diet = 'nonveg' WHERE user_id = (SELECT id FROM users WHERE email = $1)",
+    [DEMO_ACCOUNT.email]
+  );
+  await seedDataset(conn.db, getActiveDataDir());
+  const { rows } = await conn.pool.query(
+    "SELECT diet, allergens FROM user_profiles JOIN users ON users.id = user_id WHERE email = $1",
+    [DEMO_ACCOUNT.email]
+  );
+  expect(rows).toEqual([{ diet: "veg", allergens: ["peanut"] }]);
+});

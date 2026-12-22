@@ -3,6 +3,7 @@ import {
   stepCountIs,
   streamText,
   tool,
+  type JSONValue,
   type LanguageModel,
   type ModelMessage,
   type ToolSet,
@@ -54,6 +55,7 @@ export interface RunGenieTurnOptions {
 }
 
 const DEFAULT_MAX_STEPS = 10;
+const MODEL_TIMEOUT_MS = 90_000;
 
 function extractJsonToolResult(raw: unknown): {
   isError: boolean;
@@ -77,47 +79,63 @@ function extractJsonToolResult(raw: unknown): {
   }
 }
 
+/** Tool results are replayed for this many recent replies. Older ones keep only their text. */
+const REPLIES_WITH_TOOL_RESULTS = 4;
+
 /**
- * Produces a compact summary of tool calls from earlier assistant turns so the
- * LLM retains confirmation_ids, dish_ids, restaurant_ids, and order_ids across turns.
+ * Turns saved chat rows into model messages, with earlier tool calls as real tool messages.
+ * The model needs them to know dish ids and confirmation ids from previous replies. They must
+ * not be pasted into the assistant's text, because models copy that format and invent results.
  */
-function summarizeToolTrace(trace: Array<Record<string, unknown>> | null): string {
-  if (!trace || trace.length === 0) return "";
-  const lines: string[] = [];
-  for (const t of trace) {
-    const name = String(t.name ?? "");
-    const data = t.data as Record<string, unknown> | null | undefined;
-    if (!data || typeof data !== "object") continue;
-    if (t.is_error) {
-      lines.push(`${name} -> error: ${String(data.error ?? "")} ${String(data.message ?? "")}`);
-      continue;
-    }
-    if (name === "preview_order" && data.confirmation_id) {
-      lines.push(
-        `preview_order -> confirmation_id=${String(data.confirmation_id)}, total=₹${String(data.total_amount)}, address=${String(data.delivery_address)}, eta=${String(data.eta_minutes)}m`
-      );
-    } else if (name === "place_order") {
-      if (data.placed === false && data.confirmation_id) {
-        lines.push(
-          `place_order -> NOT PLACED (second confirmation required), confirmation_id=${String(data.confirmation_id)}, total=₹${String(data.total_amount)}`
-        );
-      } else if (data.placed === true && data.order_id) {
-        lines.push(`place_order -> placed order_id=${String(data.order_id)}`);
-      }
-    } else if (name === "add_to_cart" || name === "view_cart") {
-      const items = Array.isArray(data.items)
-        ? (data.items as Array<Record<string, unknown>>)
-            .map((i) => `${String(i.dish_id)}:${String(i.name)} x${String(i.quantity)}`)
-            .join(", ")
-        : "";
-      lines.push(`${name} -> [${items || "empty"}], total=₹${String(data.total_amount ?? 0)}`);
-    } else if (name === "track_order" && data.order_id) {
-      lines.push(`track_order -> order_id=${String(data.order_id)}, status=${String(data.status)}`);
-    } else if (name === "cancel_order" && data.order_id) {
-      lines.push(`cancel_order -> order_id=${String(data.order_id)}, status=${String(data.status)}`);
-    }
+function toModelMessages(rows: Array<typeof chatMessages.$inferSelect>): ModelMessage[] {
+  const recent = rows.slice(-24);
+  const firstUser = recent.findIndex((row) => row.role === "user");
+  const replies = recent.filter((row) => row.role === "assistant");
+  const withTools = new Set(replies.slice(-REPLIES_WITH_TOOL_RESULTS));
+
+  return recent.slice(firstUser).flatMap((row): ModelMessage[] => {
+    if (row.role === "user") return [{ role: "user", content: row.content }];
+    const text: ModelMessage = { role: "assistant", content: row.content };
+    const trace = (row.toolTrace ?? []) as unknown as ToolTraceEntry[];
+    if (trace.length === 0 || !withTools.has(row)) return [text];
+    return [
+      {
+        role: "assistant",
+        content: trace.map((t) => ({
+          type: "tool-call",
+          toolCallId: t.id,
+          toolName: t.name,
+          input: t.args ?? {},
+        })),
+      },
+      {
+        role: "tool",
+        content: trace.map((t) => ({
+          type: "tool-result",
+          toolCallId: t.id,
+          toolName: t.name,
+          output: { type: "json", value: (t.data ?? null) as JSONValue },
+        })),
+      },
+      text,
+    ];
+  });
+}
+
+/** The placed order in this turn's tool results, if there is one. */
+function findPlacedOrder(trace: ToolTraceEntry[]) {
+  for (const entry of trace) {
+    const data = entry.data as { placed?: boolean; order?: PlacedOrder } | null;
+    if (entry.name === "place_order" && data?.placed && data.order) return data.order;
   }
-  return lines.length > 0 ? `\n\n[Previous tool results: ${lines.join(" | ")}]` : "";
+  return null;
+}
+
+interface PlacedOrder {
+  order_id: string;
+  total_amount: number;
+  eta_minutes: number;
+  delivery_address: string;
 }
 
 /**
@@ -195,21 +213,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     .where(eq(chatMessages.sessionId, session.id))
     .orderBy(asc(chatMessages.createdAt));
 
-  const recentRows = historyRows.slice(-24);
-  const modelMessages: ModelMessage[] = recentRows
-    .filter((r) => r.role === "user" || r.role === "assistant")
-    .map((r) => {
-      if (r.role === "assistant") {
-        return {
-          role: "assistant" as const,
-          content: r.content + summarizeToolTrace(r.toolTrace),
-        };
-      }
-      return {
-        role: "user" as const,
-        content: r.content,
-      };
-    });
+  const modelMessages = toModelMessages(historyRows);
 
   // Resolve model first so missing API key fails cleanly before spinning up MCP.
   let model: LanguageModel;
@@ -238,6 +242,49 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
   // Code-enforced same-turn confirmation gate (H-10 / D-13).
   const issuedInCurrentTurn = new Set<string>();
   let toolCallSeq = 0;
+  let fullText = "";
+
+  async function saveReply(content: string) {
+    await opts.db.insert(chatMessages).values({
+      sessionId: session.id,
+      role: "assistant",
+      content,
+      toolTrace: toolTrace as unknown as Array<Record<string, unknown>>,
+    });
+    await opts.db
+      .update(chatSessions)
+      .set({ updatedAt: new Date() })
+      .where(eq(chatSessions.id, session.id));
+  }
+
+  function emitDone(message: string) {
+    opts.emit({
+      event: "done",
+      data: { message, tool_calls: toolTrace.length, latency_ms: Date.now() - started },
+    });
+  }
+
+  /**
+   * The model can fail after a tool has already changed something. If an order was placed,
+   * the user must hear about it, or they will order again.
+   */
+  async function handleFailure(err: unknown) {
+    const order = findPlacedOrder(toolTrace);
+    if (order) {
+      const notice = `Your order ${order.order_id} is placed: ₹${order.total_amount}, arriving in about ${order.eta_minutes} minutes at ${order.delivery_address}.`;
+      opts.emit({ event: "text", data: { delta: fullText ? `\n\n${notice}` : notice } });
+      const message = [fullText.trim(), notice].filter(Boolean).join("\n\n");
+      await saveReply(message);
+      emitDone(message);
+      return;
+    }
+    await saveReply(
+      [fullText.trim(), "(The AI model stopped before finishing this reply. No order was placed.)"]
+        .filter(Boolean)
+        .join("\n\n")
+    );
+    opts.emit({ event: "error", data: classifyModelError(err) });
+  }
 
   try {
     await mcpClient.connect(transport);
@@ -346,9 +393,9 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       messages: modelMessages,
       tools: aiTools,
       stopWhen: stepCountIs(maxSteps),
+      abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
     });
 
-    let fullText = "";
     let streamError: unknown = null;
 
     for await (const part of result.fullStream) {
@@ -357,12 +404,13 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
         opts.emit({ event: "text", data: { delta: part.text } });
       } else if (part.type === "error") {
         streamError = part.error;
+      } else if (part.type === "abort") {
+        streamError = new Error("Model timeout");
       }
     }
 
     if (streamError) {
-      const classified = classifyModelError(streamError);
-      opts.emit({ event: "error", data: classified });
+      await handleFailure(streamError);
       return;
     }
 
@@ -372,29 +420,10 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
         ? "I completed those steps. Let me know how you'd like to proceed."
         : "");
 
-    await opts.db.insert(chatMessages).values({
-      sessionId: session.id,
-      role: "assistant",
-      content: finalText,
-      toolTrace: toolTrace as unknown as Array<Record<string, unknown>>,
-    });
-
-    await opts.db
-      .update(chatSessions)
-      .set({ updatedAt: new Date() })
-      .where(eq(chatSessions.id, session.id));
-
-    opts.emit({
-      event: "done",
-      data: {
-        message: finalText,
-        tool_calls: toolTrace.length,
-        latency_ms: Date.now() - started,
-      },
-    });
+    await saveReply(finalText);
+    emitDone(finalText);
   } catch (err) {
-    const classified = classifyModelError(err);
-    opts.emit({ event: "error", data: classified });
+    await handleFailure(err);
   } finally {
     await transport.close().catch(() => {});
     await mcpClient.close().catch(() => {});

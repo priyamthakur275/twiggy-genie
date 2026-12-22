@@ -270,7 +270,7 @@ export async function seedDataset(
         });
     }
 
-    // Idempotently ensure the competition demo user exists for incognito testing.
+    // Anyone can use and edit the public demo account, so each deploy restores its profile.
     await tx
       .insert(users)
       .values({
@@ -288,20 +288,20 @@ export async function seedDataset(
       .limit(1);
 
     if (demoUser) {
+      const profile = {
+        address: DEMO_ACCOUNT.address,
+        city: DEMO_ACCOUNT.city,
+        lat: DEMO_ACCOUNT.lat,
+        lng: DEMO_ACCOUNT.lng,
+        locationIsEstimated: false,
+        diet: DEMO_ACCOUNT.diet,
+        allergens: [...DEMO_ACCOUNT.allergens],
+        defaultBudget: DEMO_ACCOUNT.defaultBudget,
+      };
       await tx
         .insert(userProfiles)
-        .values({
-          userId: demoUser.id,
-          address: DEMO_ACCOUNT.address,
-          city: DEMO_ACCOUNT.city,
-          lat: DEMO_ACCOUNT.lat,
-          lng: DEMO_ACCOUNT.lng,
-          locationIsEstimated: false,
-          diet: DEMO_ACCOUNT.diet,
-          allergens: [...DEMO_ACCOUNT.allergens],
-          defaultBudget: DEMO_ACCOUNT.defaultBudget,
-        })
-        .onConflictDoNothing({ target: userProfiles.userId });
+        .values({ userId: demoUser.id, ...profile })
+        .onConflictDoUpdate({ target: userProfiles.userId, set: profile });
     }
   });
 

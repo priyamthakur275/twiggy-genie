@@ -17,9 +17,12 @@ import {
 } from "../api";
 
 interface ChatPanelProps {
-  onTurnCompleted: () => void;
+  onCartOrOrdersChanged: () => void;
   aiConfigured: boolean | null;
 }
+
+/** Tools that change what the cart and order panels show. */
+const CHANGES_CART_OR_ORDERS = new Set(["add_to_cart", "place_order", "cancel_order"]);
 
 const STARTER_PROMPTS = [
   "Something spicy under ₹300 that arrives in 30 minutes",
@@ -63,7 +66,7 @@ function ToolTraceList({ items }: { items: ToolTraceItem[] }) {
   );
 }
 
-export function ChatPanel({ onTurnCompleted, aiConfigured }: ChatPanelProps) {
+export function ChatPanel({ onCartOrOrdersChanged, aiConfigured }: ChatPanelProps) {
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -152,6 +155,8 @@ export function ChatPanel({ onTurnCompleted, aiConfigured }: ChatPanelProps) {
         );
       },
       onToolResult: (result) => {
+        // Refresh right away, so the cart is live while Genie is still replying.
+        if (!result.is_error && CHANGES_CART_OR_ORDERS.has(result.name)) onCartOrOrdersChanged();
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -176,7 +181,7 @@ export function ChatPanel({ onTurnCompleted, aiConfigured }: ChatPanelProps) {
           )
         );
         setSending(false);
-        onTurnCompleted();
+        onCartOrOrdersChanged();
         if (activeSession) {
           api
             .listSessions()
@@ -209,8 +214,8 @@ export function ChatPanel({ onTurnCompleted, aiConfigured }: ChatPanelProps) {
       <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <Bot className="h-4 w-4 shrink-0 text-[#c84b31]" aria-hidden="true" />
-          <h2 className="truncate text-sm font-semibold text-stone-900">
-            Genie Assistant
+          <h2 className="shrink-0 text-sm font-semibold text-stone-900">
+            Genie
           </h2>
           {sessions.length > 0 && (
             <select
@@ -220,7 +225,7 @@ export function ChatPanel({ onTurnCompleted, aiConfigured }: ChatPanelProps) {
                 if (e.target.value) void loadSession(e.target.value);
                 else startNewChat();
               }}
-              className="ml-2 max-w-[160px] truncate rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-xs text-stone-700"
+              className="ml-2 w-full min-w-0 max-w-[160px] truncate rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-xs text-stone-700"
             >
               <option value="">New chat</option>
               {sessions.map((s) => (
