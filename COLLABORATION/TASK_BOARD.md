@@ -9,7 +9,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-02 | Save the "Read full brief" text as `docs/BRIEF.md` | Priyam | READY | `docs/BRIEF.md` | none | Mandatory items, tool arguments and bonus list are in the repo | |
 | T-03 | Ask the organisers whether the deadline is 26 or 27 Dec | Priyam | READY | none | none | Written answer | |
 | T-04 | Apply the Phase 1 fixes (H-01) | Antigravity | REVIEW_REQUIRED | see patch | none | 26 server tests pass | `npm test`: `Test Files 2 passed (2) / Tests 26 passed (26)` (phase1-regressions 10, phase1 16) |
-| T-05 | Phase 2: commerce layer (H-02) | Antigravity | READY | `server/src/commerce/` | T-04 | REST tests cover every rule in H-02 | |
+| T-05 | Phase 2: commerce layer (H-02) | Antigravity | IN_PROGRESS | `server/src/commerce/` | T-04 | REST tests cover every rule in H-02 | |
 | T-06 | Phase 3: MCP server (H-03) | Antigravity | BACKLOG | `server/src/mcp/` | T-05 | Contract suite: 65 passed | |
 | T-07 | Phase 4: Genie, plus a scriptable chat endpoint (H-04, H-05) | Antigravity | BACKLOG | `server/src/agent/` | T-06 | H-04 filled in | |
 | T-08 | Eval script for the 40 intents, checking the real cart and orders | Claude | BLOCKED | `tests/evals/` | T-07 | One command writes `EVAL_REPORT.md` | |

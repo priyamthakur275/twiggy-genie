@@ -15,19 +15,15 @@ import { sql } from "drizzle-orm";
 import type { Allergen, City, Diet, OrderStatus, VegType } from "@twiggy/shared";
 
 // 1. users
-export const users = pgTable(
-  "users",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    name: text("name").notNull(),
-    email: text("email").notNull().unique(),
-    passwordHash: text("password_hash").notNull(),
-    isEvalUser: boolean("is_eval_user").notNull().default(false),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [uniqueIndex("users_email_idx").on(table.email)]
-);
+export const users = pgTable("users", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  isEvalUser: boolean("is_eval_user").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 // 2. user_profiles
 export const userProfiles = pgTable(
@@ -48,7 +44,7 @@ export const userProfiles = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    check("user_profiles_budget_check", sql`${table.defaultBudget} >= 50`),
+    check("user_profiles_budget_check", sql`${table.defaultBudget} >= 0`),
     check(
       "user_profiles_diet_check",
       sql`${table.diet} IN ('veg', 'jain', 'eggetarian', 'nonveg')`
@@ -72,10 +68,7 @@ export const apiTokens = pgTable(
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
-    uniqueIndex("api_tokens_hash_idx").on(table.tokenHash),
-    index("api_tokens_user_idx").on(table.userId),
-  ]
+  (table) => [index("api_tokens_user_idx").on(table.userId)]
 );
 
 // 4. restaurants (exact IDs R001..R120 preserved verbatim)
@@ -142,23 +135,19 @@ export const dishes = pgTable(
 );
 
 // 6. carts
-export const carts = pgTable(
-  "carts",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    userId: uuid("user_id")
-      .notNull()
-      .unique()
-      .references(() => users.id, { onDelete: "cascade" }),
-    restaurantId: text("restaurant_id").references(() => restaurants.id, {
-      onDelete: "set null",
-    }),
-    version: integer("version").notNull().default(1),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [uniqueIndex("carts_user_unique_idx").on(table.userId)]
-);
+export const carts = pgTable("carts", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id").references(() => restaurants.id, {
+    onDelete: "set null",
+  }),
+  version: integer("version").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 // 7. cart_items
 export const cartItems = pgTable(
@@ -210,6 +199,18 @@ export const orderConfirmations = pgTable(
       .notNull(),
     totalAmount: integer("total_amount").notNull(),
     etaMinutes: integer("eta_minutes").notNull(),
+    stage: text("stage").$type<"primary" | "secondary">().notNull().default("primary"),
+    parentConfirmationId: text("parent_confirmation_id"),
+    deliveryAddress: text("delivery_address").notNull(),
+    deliveryCity: text("delivery_city").$type<City>().notNull(),
+    deliveryLat: doublePrecision("delivery_lat").notNull(),
+    deliveryLng: doublePrecision("delivery_lng").notNull(),
+    etaEstimated: boolean("eta_estimated").notNull().default(false),
+    overBudget: boolean("over_budget").notNull().default(false),
+    budgetLimit: integer("budget_limit").notNull(),
+    requiresSecondConfirmation: boolean("requires_second_confirmation")
+      .notNull()
+      .default(false),
     requiresHighValueApproval: boolean("requires_high_value_approval")
       .notNull()
       .default(false),
@@ -261,7 +262,6 @@ export const orders = pgTable(
   (table) => [
     index("orders_user_idx").on(table.userId),
     index("orders_status_idx").on(table.status),
-    uniqueIndex("orders_confirmation_unique_idx").on(table.confirmationId),
     check(
       "orders_status_check",
       sql`${table.status} IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED')`

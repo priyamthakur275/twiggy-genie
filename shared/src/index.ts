@@ -291,7 +291,13 @@ export const EvalTokenRequestSchema = z.object({
   diet: DietSchema,
   allergens: AllergenListInputSchema,
   city: CitySchema,
-  budget: z.number().int().min(50).max(50000).optional().default(500),
+  budget: z
+    .number()
+    .min(0)
+    .max(1_000_000)
+    .nullable()
+    .optional()
+    .transform((v) => (v === null || v === undefined ? 500 : Math.floor(v))),
   address: z.string().trim().min(3).max(500).optional(),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
@@ -370,3 +376,56 @@ export interface PublicProfile {
   default_budget: number;
   updated_at: string;
 }
+
+// --- Commerce Layer Schemas & Types (shared across REST, MCP, and React UI) ---
+
+export const SearchRestaurantsInputSchema = z.object({
+  city: CitySchema.optional(),
+  cuisine: z.string().trim().min(1).max(100).optional(),
+  query: z.string().trim().min(1).max(200).optional(),
+  veg_only: z.boolean().optional(),
+  diet: DietSchema.optional(),
+  max_price: z.number().int().positive().max(1_000_000).optional(),
+  min_rating: z.number().min(0).max(5).optional(),
+  max_eta_minutes: z.number().int().positive().max(300).optional(),
+  spice_min: z.number().int().min(0).max(5).optional(),
+  spice_max: z.number().int().min(0).max(5).optional(),
+  include_closed: z.boolean().optional().default(false),
+  limit: z.number().int().min(1).max(50).optional().default(20),
+});
+export type SearchRestaurantsInput = z.infer<typeof SearchRestaurantsInputSchema>;
+
+export const MAX_ITEM_QUANTITY = 50;
+
+export const AddToCartInputSchema = z.object({
+  dish_id: z.string().trim().min(1).max(20),
+  quantity: z
+    .number()
+    .int("Quantity must be a whole number")
+    .min(1, "Quantity must be at least 1")
+    .max(MAX_ITEM_QUANTITY, `Quantity cannot exceed ${MAX_ITEM_QUANTITY}`),
+  replace_cart: z.boolean().optional().default(false),
+});
+export type AddToCartInput = z.infer<typeof AddToCartInputSchema>;
+
+export const UpdateCartItemInputSchema = z.object({
+  quantity: z
+    .number()
+    .int("Quantity must be a whole number")
+    .min(0, "Quantity cannot be negative")
+    .max(MAX_ITEM_QUANTITY, `Quantity cannot exceed ${MAX_ITEM_QUANTITY}`),
+});
+export type UpdateCartItemInput = z.infer<typeof UpdateCartItemInputSchema>;
+
+export const PlaceOrderInputSchema = z.object({
+  confirmation_id: z.string().trim().min(1, "confirmation_id is required").max(200),
+});
+export type PlaceOrderInput = z.infer<typeof PlaceOrderInputSchema>;
+
+export const CancelOrderInputSchema = z.object({
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+export type CancelOrderInput = z.infer<typeof CancelOrderInputSchema>;
+
+export const ALLERGEN_DISCLAIMER =
+  "Allergen checks are based on the dataset's listed allergens for each dish. Always confirm directly with the restaurant if you have a severe allergy.";

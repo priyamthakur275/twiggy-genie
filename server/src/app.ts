@@ -9,7 +9,10 @@ import { sql } from "drizzle-orm";
 import type { DbClient } from "./db/index.js";
 import { dishes, restaurants } from "./db/schema.js";
 import { AuthError } from "./auth/service.js";
+import { CommerceError } from "./commerce/errors.js";
+import { buildCommerceConfig } from "./commerce/rules.js";
 import { createAuthRouter } from "./routes/auth.js";
+import { createCommerceRouter } from "./routes/commerce.js";
 import { createEvalRouter } from "./routes/eval.js";
 import { parseOriginList, type AppEnv } from "./config/env.js";
 
@@ -85,8 +88,10 @@ export function createApp(db: DbClient, appEnv: AppEnv) {
     }
   });
 
+  const commerceConfig = buildCommerceConfig(appEnv);
   app.use("/api", createAuthRouter(db));
   app.use("/api", createEvalRouter(db, appEnv.EVAL_TOKEN_RATE_LIMIT_MAX));
+  app.use("/api", createCommerceRouter(db, commerceConfig));
 
   // 404 handler for unknown API routes
   app.use("/api", (_req, res) => {
@@ -103,6 +108,15 @@ export function createApp(db: DbClient, appEnv: AppEnv) {
         res.status(err.statusCode).json({
           error: err.code,
           message: err.message,
+        });
+        return;
+      }
+
+      if (err instanceof CommerceError) {
+        res.status(err.statusCode).json({
+          error: err.code,
+          message: err.message,
+          ...(err.details ? { details: err.details } : {}),
         });
         return;
       }

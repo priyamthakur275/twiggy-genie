@@ -33,7 +33,7 @@ const EnvSchema = z.object({
   OPENAI_API_KEY: z.string().optional().default(""),
   ETA_ROAD_FACTOR: z.coerce.number().positive().default(1.25),
   ETA_AVG_SPEED_KMPH: z.coerce.number().positive().default(25),
-  ORDER_STAGE_SECONDS: z.coerce.number().int().positive().default(20),
+  ORDER_STAGE_SECONDS: z.coerce.number().int().positive().default(60),
   CONFIRMATION_TTL_SECONDS: z.coerce.number().int().positive().default(600),
   HIGH_VALUE_THRESHOLD_INR: z.coerce.number().int().positive().default(2000),
   ENFORCE_OPEN_HOURS_CLOCK: z

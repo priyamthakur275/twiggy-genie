@@ -1,0 +1,86 @@
+import { Router } from "express";
+import { SearchRestaurantsInputSchema } from "@twiggy/shared";
+import type { DbClient } from "../db/index.js";
+import { createRequireAuth } from "../middleware/auth.js";
+import { getRestaurantMenu, searchRestaurants } from "../commerce/restaurants.js";
+import type { CommerceConfig } from "../commerce/rules.js";
+
+function parseOptionalNumber(val: unknown): number | undefined {
+  if (typeof val !== "string" || val.trim() === "") return undefined;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : NaN;
+}
+
+function parseOptionalBoolean(val: unknown): boolean | undefined {
+  if (typeof val !== "string" || val.trim() === "") return undefined;
+  if (val === "true" || val === "1") return true;
+  if (val === "false" || val === "0") return false;
+  return undefined;
+}
+
+export function createCommerceRouter(
+  db: DbClient,
+  config: CommerceConfig
+): Router {
+  const router = Router();
+  const requireAuth = createRequireAuth(db);
+
+  router.get("/restaurants", requireAuth, async (req, res, next) => {
+    try {
+      const q = req.query;
+      const raw = {
+        city: typeof q.city === "string" && q.city.trim() ? q.city.trim() : undefined,
+        cuisine:
+          typeof q.cuisine === "string" && q.cuisine.trim()
+            ? q.cuisine.trim()
+            : undefined,
+        query:
+          typeof q.query === "string" && q.query.trim()
+            ? q.query.trim()
+            : undefined,
+        veg_only: parseOptionalBoolean(q.veg_only),
+        diet: typeof q.diet === "string" && q.diet.trim() ? q.diet.trim() : undefined,
+        max_price: parseOptionalNumber(q.max_price),
+        min_rating: parseOptionalNumber(q.min_rating),
+        max_eta_minutes: parseOptionalNumber(q.max_eta_minutes),
+        spice_min: parseOptionalNumber(q.spice_min),
+        spice_max: parseOptionalNumber(q.spice_max),
+        include_closed: parseOptionalBoolean(q.include_closed),
+        limit: parseOptionalNumber(q.limit),
+      };
+
+      const parsed = SearchRestaurantsInputSchema.safeParse(raw);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: "Invalid restaurant search parameters.",
+          issues: parsed.error.issues,
+        });
+        return;
+      }
+
+      const result = await searchRestaurants(db, req.auth!, parsed.data, config);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get("/restaurants/:id/menu", requireAuth, async (req, res, next) => {
+    try {
+      const restaurantId = String(req.params.id ?? "");
+      const result = await getRestaurantMenu(
+        db,
+        req.auth!,
+        restaurantId,
+        {},
+        config
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  return router;
+}
