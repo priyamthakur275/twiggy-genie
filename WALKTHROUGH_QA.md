@@ -75,6 +75,8 @@ Independent reviews caught several serious issues (full list in `SECURITY.md` an
 - **Lost order message (`F-25`):** The order was placed, then the AI model ran out of quota before replying. The user saw "please try again" and could have ordered twice. Now the server checks its own tool results: if an order was placed, it tells the user and saves that message, without needing the model.
 - **Fake tool text (`F-26`):** Earlier tool results were pasted into Genie's own past replies as text, and search results were left out. Now they are replayed as real tool messages, so "the second one" works.
 - **Retired model (`F-23`):** `gemini-2.5-flash` was shut down on 1 Dec 2026. Switched default to `gemini-3.5-flash-lite`.
+- **Real live eval issue (`query="spicy"` & redundant searches):** During the first live smoke test and 7-case subset on `gemini-3.5-flash-lite`, Genie passed `query: "spicy"` to `search_restaurants` (returning `0` results because `"spicy"` is a `spice_level` field, not a dish name) and made 5 searches on case `5` (`35.74s`). It also phrased case `10` as *"completely free of soy"* instead of *"no listed soy"*. Updating `server/src/agent/prompt.ts` to map `"spicy"` → `spice_min=3`, cap fallback searches, and use dataset-honest allergen phrasing cut average tool calls from **`2.3` → `1.6` per message**, median latency from **`13.5s` → `12.3s`**, and p95 latency from **`35.7s` → `26.2s`** across the full 50-case run (`49/50 passed, 0 failed, 1 model error`).
+- **Transient HTTP 503 handling (case `20`):** In the 50-case run, case `20` hit a transient Gemini `503 UNAVAILABLE` (*"high demand"*), which fell through `classifyModelError` to generic `MODEL_ERROR`. Added a `MODEL_BUSY` branch in `server/src/agent/provider.ts` with a unit test (while keeping case `20` honestly recorded as `error` in `EVAL_REPORT.md`).
 
 ### 11. Why Express + Drizzle + Neon Free + Render Free?
 - **One TypeScript monorepo** (`shared`, `server`, `client`) lets Zod schemas, enums, and allergen rules stay identical everywhere.
@@ -86,7 +88,8 @@ Independent reviews caught several serious issues (full list in `SECURITY.md` an
 
 ### 12. What trade-offs or unfinished items remain?
 - **Live deployment:** `render.yaml` and `DIRECT_DATABASE_URL` migrations are ready, waiting on Priyam's Neon/Render setup and `TRUST_PROXY_HOPS` verification against live `req.ip`.
-- **Live LLM evals:** `run_evals.py` and its self-test are ready, but `EVAL_REPORT.md` has not been generated yet because `GOOGLE_GENERATIVE_AI_API_KEY` is not set in this environment.
+- **Live LLM evals:** Full 50-case run completed on `gemini-3.5-flash-lite`: **`49/50` passed, `0` failed, `1` model error** (case `20`, transient Gemini HTTP `503 UNAVAILABLE`). See `EVAL_REPORT.md` and `eval_results.json`.
+- **Gemini 3 `thoughtSignature` warning:** AI SDK logs a warning when replaying persisted tool calls without `providerOptions.google.thoughtSignature` and injects the documented `skip_thought_signature_validator` sentinel so multi-turn calls keep working. Persisting signatures is a possible future cleanup.
 - **Real desktop client screenshot & `docs/BRIEF.md`:** Still need to be added to `docs/`.
 - **Bonus features** (Hinglish, voice, group orders, weather/time suggestions) are intentionally deferred until deployment and live evals are finished.
 - **Open hours:** `is_open` is always hard-blocked, while wall-clock `open_hours` (`Asia/Kolkata`) defaults to advisory (`ENFORCE_OPEN_HOURS_CLOCK=false`) so tests run late at night still work predictably.
