@@ -9,8 +9,22 @@ import {
   type DatasetRestaurant,
 } from "@twiggy/shared";
 import { env, getActiveDataDir } from "../config/env.js";
+import { hashPassword } from "../auth/crypto.js";
 import { createDbConnection, type DbClient } from "./index.js";
-import { dishes, restaurants } from "./schema.js";
+import { dishes, restaurants, userProfiles, users } from "./schema.js";
+
+export const DEMO_ACCOUNT = {
+  name: "Priyam Demo",
+  email: "demo@twiggy.app",
+  password: "TwiggyDemo!2026",
+  city: "Bengaluru" as const,
+  address: "MG Road, Bengaluru",
+  lat: 12.9716,
+  lng: 77.5946,
+  diet: "veg" as const,
+  allergens: ["peanut"] as const,
+  defaultBudget: 500,
+};
 
 export interface SeedSummary {
   restaurantsImported: number;
@@ -254,6 +268,40 @@ export async function seedDataset(
             updatedAt: sql`now()`,
           },
         });
+    }
+
+    // Idempotently ensure the competition demo user exists for incognito testing.
+    await tx
+      .insert(users)
+      .values({
+        name: DEMO_ACCOUNT.name,
+        email: DEMO_ACCOUNT.email,
+        passwordHash: hashPassword(DEMO_ACCOUNT.password),
+        isEvalUser: false,
+      })
+      .onConflictDoNothing({ target: users.email });
+
+    const [demoUser] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`${users.email} = ${DEMO_ACCOUNT.email}`)
+      .limit(1);
+
+    if (demoUser) {
+      await tx
+        .insert(userProfiles)
+        .values({
+          userId: demoUser.id,
+          address: DEMO_ACCOUNT.address,
+          city: DEMO_ACCOUNT.city,
+          lat: DEMO_ACCOUNT.lat,
+          lng: DEMO_ACCOUNT.lng,
+          locationIsEstimated: false,
+          diet: DEMO_ACCOUNT.diet,
+          allergens: [...DEMO_ACCOUNT.allergens],
+          defaultBudget: DEMO_ACCOUNT.defaultBudget,
+        })
+        .onConflictDoNothing({ target: userProfiles.userId });
     }
   });
 

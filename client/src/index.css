@@ -1,1 +1,41 @@
 @import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --font-sans: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #faf8f5;
+  color: #1c1917;
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+/* Native <dialog> modal scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background-color: rgba(28, 25, 23, 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Accessible focus outlines */
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #c84b31;
+  outline-offset: 2px;
+}
+
+/* Prevent iOS zoom on form inputs */
+input,
+select,
+textarea {
+  font-size: max(1rem, 1em);
+}
