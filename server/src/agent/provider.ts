@@ -103,6 +103,19 @@ export function classifyModelError(err: unknown): {
   }
 
   if (
+    lower.includes("503") ||
+    lower.includes("high demand") ||
+    lower.includes("overloaded") ||
+    lower.includes("unavailable")
+  ) {
+    return {
+      code: "MODEL_BUSY",
+      message:
+        "The AI model is temporarily busy due to high demand. No unconfirmed order was placed. Please try again in a moment.",
+    };
+  }
+
+  if (
     lower.includes("not found") ||
     lower.includes("404") ||
     lower.includes("deprecated")

@@ -9,6 +9,7 @@ import { createDbConnection, type DbConnection } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { DEMO_ACCOUNT, seedDataset } from "../src/db/seed.js";
 import { createApp } from "../src/app.js";
+import { classifyModelError } from "../src/agent/provider.js";
 
 const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
 const usage = {
@@ -140,4 +141,13 @@ it("restores the public demo profile on each seed", async () => {
     [DEMO_ACCOUNT.email]
   );
   expect(rows).toEqual([{ diet: "veg", allergens: ["peanut"] }]);
+});
+
+it("classifies Gemini 503 high-demand errors as MODEL_BUSY instead of generic MODEL_ERROR", () => {
+  const err = new Error(
+    "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+  );
+  Object.assign(err, { code: 503, statusCode: 503 });
+  expect(classifyModelError(err).code).toBe("MODEL_BUSY");
+  expect(classifyModelError(new Error("503 UNAVAILABLE")).code).toBe("MODEL_BUSY");
 });
