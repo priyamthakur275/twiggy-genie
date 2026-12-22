@@ -33,6 +33,7 @@ describe("Phase 2 Part 5 — Order Tracking, Cancellation & Persistent Lifecycle
     const v = rows.find(
       (r) =>
         r.restaurant.isOpen &&
+        r.restaurant.city === "Bengaluru" &&
         r.dish.vegType === "veg" &&
         r.dish.allergens.length === 0 &&
         r.dish.price <= 250

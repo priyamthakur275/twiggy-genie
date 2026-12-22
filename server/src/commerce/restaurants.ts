@@ -113,6 +113,23 @@ function buildAllergenNote(allergens: Allergen[]): string {
     : `Listed allergens: ${allergens.join(", ")}`;
 }
 
+const FILLER_WORDS = new Set(["a", "the", "some", "food", "dish", "meal", "item"]);
+
+/** "Chicken Biryanis" -> ["chicken", "biryani"] */
+function searchWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .map((word) => (word.length > 3 && !word.endsWith("ss") ? word.replace(/s$/, "") : word))
+    .filter((word) => word && !FILLER_WORDS.has(word));
+}
+
+/** True when every searched word starts some word of the text, in any order. */
+function matchesWords(wanted: string[], text: string): boolean {
+  const available = searchWords(text);
+  return wanted.every((word) => available.some((candidate) => candidate.startsWith(word)));
+}
+
 export async function searchRestaurants(
   db: DbClient,
   auth: AuthContext,
@@ -127,7 +144,7 @@ export async function searchRestaurants(
   );
   const excludedAllergens = auth.profile.allergens;
   const cuisineNeedle = input.cuisine?.trim().toLowerCase() ?? null;
-  const queryNeedle = input.query?.trim().toLowerCase() ?? null;
+  const queryWords = searchWords(input.query ?? "");
 
   const conditions = [eq(restaurants.city, city)];
   if (!input.include_closed) {
@@ -217,17 +234,20 @@ export async function searchRestaurants(
   let blockedByEta = 0;
   let blockedBySpice = 0;
   let blockedByQuery = 0;
+  let safeQueryMatches = 0;
+  let unsafeQueryMatches = 0;
+  const unsafeReasons = new Set<string>();
 
   for (const r of filteredByRestaurantMeta) {
     const rDishes = dishesByRestaurant.get(r.id) ?? [];
     const travel = calculateTravelMinutes(r, auth.profile, config);
     const restaurantMatchesQuery =
-      !queryNeedle ||
-      r.name.toLowerCase().includes(queryNeedle) ||
-      r.cuisine.toLowerCase().includes(queryNeedle);
+      matchesWords(queryWords, r.name) || matchesWords(queryWords, r.cuisine);
 
     const matching: PublicDish[] = [];
     for (const d of rDishes) {
+      const matchesQuery =
+        restaurantMatchesQuery || matchesWords(queryWords, `${d.name} ${r.cuisine}`);
       const dietOk = isDishAllowedForDiet(d, activeDiet);
       const allergenConflicts = getConflictingAllergens(
         d.allergens,
@@ -235,15 +255,21 @@ export async function searchRestaurants(
       );
       if (!dietOk || allergenConflicts.length > 0) {
         blockedByAllergenOrDiet++;
+        if (matchesQuery) {
+          unsafeQueryMatches++;
+          if (!dietOk) unsafeReasons.add(`not allowed on a ${activeDiet} diet`);
+          for (const a of allergenConflicts) unsafeReasons.add(`contains ${a}`);
+        }
         continue;
       }
 
       hadSafeDietAllergenDishes = true;
 
-      if (!restaurantMatchesQuery && queryNeedle && !d.name.toLowerCase().includes(queryNeedle)) {
+      if (!matchesQuery) {
         blockedByQuery++;
         continue;
       }
+      safeQueryMatches++;
       if (input.max_price !== undefined && d.price > input.max_price) {
         blockedByPrice++;
         continue;
@@ -329,9 +355,14 @@ export async function searchRestaurants(
         .filter(Boolean)
         .join(", ");
       emptyReason = `No dishes in ${city} satisfy ${constraints} (${blockedByAllergenOrDiet} dish(es) excluded by diet/allergen rules).`;
+    } else if (queryWords.length > 0 && safeQueryMatches === 0) {
+      emptyReason =
+        unsafeQueryMatches > 0
+          ? `"${input.query}" is available in ${city}, but every match is blocked for this user: ${[...unsafeReasons].join(", ")}. Offer something different. These rules are never relaxed.`
+          : `Nothing matching "${input.query}" is sold at an open restaurant in ${city} with these filters. Try a dish or cuisine name.`;
     } else {
       const details: string[] = [];
-      if (queryNeedle && blockedByQuery > 0)
+      if (queryWords.length > 0 && blockedByQuery > 0)
         details.push(`query "${input.query}"`);
       if (input.max_price !== undefined && blockedByPrice > 0)
         details.push(`max price ₹${input.max_price}`);

@@ -36,6 +36,7 @@ describe("Phase 2 Part 4 — Transactional place_order & Two-Step Confirmations"
     const v = rows.find(
       (r) =>
         r.restaurant.isOpen &&
+        r.restaurant.city === "Bengaluru" &&
         r.dish.vegType === "veg" &&
         r.dish.allergens.length === 0 &&
         r.dish.price <= 250
@@ -43,6 +44,7 @@ describe("Phase 2 Part 4 — Transactional place_order & Two-Step Confirmations"
     const e = rows.find(
       (r) =>
         r.restaurant.isOpen &&
+        r.restaurant.city === "Bengaluru" &&
         r.dish.vegType === "veg" &&
         r.dish.allergens.length === 0 &&
         r.dish.price > 300

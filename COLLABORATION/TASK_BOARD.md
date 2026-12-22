@@ -10,7 +10,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-03 | Ask the organisers whether the deadline is 26 or 27 Dec | Priyam | READY | none | none | Written answer | |
 | T-04 | Apply the Phase 1 fixes (H-01) | Antigravity | VERIFIED | see patch | none | 26 server tests pass | Claude, `a39027d`: passes on a clean database |
 | T-05 | Phase 2: commerce layer (H-02) | Antigravity | VERIFIED | `server/src/commerce/` | T-04 | REST tests cover every rule in H-02 | Claude, `a39027d`: 107 passed, core flow held under attack. Follow-ups in T-14 |
-| T-14 | Apply the Phase 2 fixes (H-06) | Antigravity | READY | see patch | T-05 | 117 tests pass, three runs in a row | Claude, on a copy: 117 passed, 8 runs in a row. On the old code, 9 of the 10 new tests fail |
+| T-14 | Apply the Phase 2 fixes (H-06) | Antigravity | REVIEW_REQUIRED | see patch | T-05 | 117 tests pass, three runs in a row | 3x `npm test`: Run 1 `8 passed (8) / 117 passed (117)` (`5.93s`), Run 2 `8 passed (8) / 117 passed (117)` (`5.09s`), Run 3 `8 passed (8) / 117 passed (117)` (`4.94s`) |
 | T-06 | Phase 3: MCP server (H-03) | Antigravity | READY | `server/src/mcp/` | T-14 | Contract suite: 65 passed | |
 | T-07 | Phase 4: Genie, plus a scriptable chat endpoint (H-04, H-05) | Antigravity | BACKLOG | `server/src/agent/` | T-06 | H-04 filled in | |
 | T-08 | Eval script for the 40 intents, checking the real cart and orders | Claude | BLOCKED | `tests/evals/` | T-07 | One command writes `EVAL_REPORT.md` | |

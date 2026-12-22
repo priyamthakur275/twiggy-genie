@@ -21,6 +21,7 @@ import {
   userProfiles,
 } from "../db/schema.js";
 import type { AuthContext } from "../auth/service.js";
+import { withRefusalAudit } from "./audit.js";
 import { CommerceError } from "./errors.js";
 import {
   calculateTravelMinutes,
@@ -233,6 +234,12 @@ export async function buildCartViewTx(
     );
   }
 
+  if (restaurant.city !== profile.city) {
+    warnings.push(
+      `${restaurant.name} is in ${restaurant.city} and cannot deliver to your address in ${profile.city}.`
+    );
+  }
+
   const dietFailures: string[] = [];
   const allergenFailures: string[] = [];
   let quantityOk = true;
@@ -311,6 +318,7 @@ export async function buildCartViewTx(
 
   const eligible =
     restaurant.isOpen &&
+    restaurant.city === profile.city &&
     dietFailures.length === 0 &&
     allergenFailures.length === 0 &&
     quantityOk;
@@ -411,6 +419,23 @@ export async function addToCart(
   input: AddToCartInput,
   config: CommerceConfig
 ): Promise<CartView> {
+  return withRefusalAudit(
+    db,
+    {
+      userId: auth.userId,
+      eventType: "cart_add_blocked",
+      details: { dishId: input.dish_id, quantity: input.quantity },
+    },
+    () => addToCartTx(db, auth, input, config)
+  );
+}
+
+async function addToCartTx(
+  db: DbClient,
+  auth: AuthContext,
+  input: AddToCartInput,
+  config: CommerceConfig
+): Promise<CartView> {
   const dishId = input.dish_id.trim();
 
   if (
@@ -457,18 +482,6 @@ export async function addToCart(
     // Run ALL deterministic safety checks BEFORE touching or replacing the cart.
     const safety = evaluateDishSafety(dishRow.dish, dishRow.restaurant, profile);
     if (!safety.allowed) {
-      await tx.insert(auditEvents).values({
-        userId: auth.userId,
-        eventType: "cart_add_blocked",
-        severity: "warn",
-        source: "rest",
-        details: {
-          dishId,
-          restaurantId: dishRow.restaurant.id,
-          code: safety.code,
-          conflictingAllergens: safety.conflicting_allergens,
-        },
-      });
       throw new CommerceError(safety.reason!, 422, safety.code, {
         dish_id: dishId,
         restaurant_id: dishRow.restaurant.id,

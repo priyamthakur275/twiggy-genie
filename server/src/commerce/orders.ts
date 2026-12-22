@@ -21,6 +21,7 @@ import {
 } from "../db/schema.js";
 import { generateConfirmationId, generateOrderId } from "../auth/crypto.js";
 import type { AuthContext } from "../auth/service.js";
+import { withRefusalAudit } from "./audit.js";
 import { CommerceError } from "./errors.js";
 import {
   computeCartSnapshotHash,
@@ -104,7 +105,7 @@ export type PlaceOrderResult =
  * - Copies delivery address/lat/lng strictly from the locked confirmation record, never from live
  *   or attacker-influenced data.
  */
-export async function placeOrder(
+async function placeOrderTx(
   db: DbClient,
   auth: AuthContext,
   confirmationIdRaw: string,
@@ -121,7 +122,14 @@ export async function placeOrder(
   }
 
   return db.transaction(async (tx) => {
-    // 1. Lock the confirmation row first to serialize concurrent place_order calls.
+    // 1. Lock the cart, then the confirmation. Cart edits and preview lock in the same
+    //    order. Opposite orders would let two requests wait for each other (a deadlock).
+    const [cart] = await tx
+      .select()
+      .from(carts)
+      .where(eq(carts.userId, auth.userId))
+      .for("update");
+
     const [conf] = await tx
       .select()
       .from(orderConfirmations)
@@ -129,20 +137,12 @@ export async function placeOrder(
       .for("update");
 
     if (!conf || conf.userId !== auth.userId) {
-      await tx.insert(auditEvents).values({
-        userId: auth.userId,
-        eventType: "order_place_rejected",
-        severity: "warn",
-        source: "rest",
-        details: {
-          reason: conf ? "CROSS_USER_CONFIRMATION" : "UNKNOWN_CONFIRMATION",
-          confirmationIdPrefix: confirmationId.slice(0, 10),
-        },
-      });
       throw new CommerceError(
         "Invalid or unrecognized confirmation_id. Call preview_order to obtain a valid confirmation id.",
         404,
-        "CONFIRMATION_INVALID"
+        "CONFIRMATION_INVALID",
+        undefined,
+        conf ? "CROSS_USER_CONFIRMATION" : "UNKNOWN_CONFIRMATION"
       );
     }
 
@@ -155,10 +155,17 @@ export async function placeOrder(
     }
 
     if (conf.consumedAt !== null) {
+      const [existing] = await tx
+        .select({ id: orders.id })
+        .from(orders)
+        .where(eq(orders.confirmationId, conf.id));
       throw new CommerceError(
-        "This confirmation_id has already been used. Call preview_order to start a new order.",
+        existing
+          ? `This order was already placed as ${existing.id}. Do not order again unless the user asks for another one.`
+          : "This confirmation_id has already been used. Call preview_order to start a new order.",
         409,
-        "CONFIRMATION_ALREADY_USED"
+        "CONFIRMATION_ALREADY_USED",
+        existing ? { order_id: existing.id } : undefined
       );
     }
 
@@ -170,18 +177,8 @@ export async function placeOrder(
       );
     }
 
-    // 2. Lock the user's cart and revalidate live state against the confirmation snapshot.
-    const [cart] = await tx
-      .select()
-      .from(carts)
-      .where(eq(carts.userId, auth.userId))
-      .for("update");
-
+    // 2. Revalidate live state against the confirmation snapshot.
     if (!cart || cart.id !== conf.cartId || cart.version !== conf.cartVersion) {
-      await tx
-        .update(orderConfirmations)
-        .set({ invalidatedAt: now })
-        .where(eq(orderConfirmations.id, conf.id));
       throw new CommerceError(
         "Your cart changed after preview. Call preview_order again before placing the order.",
         409,
@@ -277,10 +274,6 @@ export async function placeOrder(
     });
 
     if (liveHash !== conf.cartSnapshotHash) {
-      await tx
-        .update(orderConfirmations)
-        .set({ invalidatedAt: now })
-        .where(eq(orderConfirmations.id, conf.id));
       throw new CommerceError(
         "Cart, pricing, address, or profile constraints changed since preview. Call preview_order again.",
         409,
@@ -494,6 +487,25 @@ export async function placeOrder(
   });
 }
 
+/** Places an order (see placeOrderTx) and records every refusal in the audit log. */
+export async function placeOrder(
+  db: DbClient,
+  auth: AuthContext,
+  confirmationId: string,
+  config: CommerceConfig,
+  now: Date = new Date()
+): Promise<PlaceOrderResult> {
+  return withRefusalAudit(
+    db,
+    {
+      userId: auth.userId,
+      eventType: "order_place_rejected",
+      details: { confirmationIdPrefix: confirmationId.trim().slice(0, 10) },
+    },
+    () => placeOrderTx(db, auth, confirmationId, config, now)
+  );
+}
+
 async function buildOrderViewTx(
   tx: DbOrTx,
   orderRow: typeof orders.$inferSelect,
@@ -598,7 +610,8 @@ export async function trackOrder(
       .from(orders)
       .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
       .where(and(eq(orders.id, orderId), eq(orders.userId, auth.userId)))
-      .limit(1);
+      // Locked, so a status update here cannot overwrite a cancellation in progress.
+      .for("update", { of: orders });
 
     if (!row) {
       throw new CommerceError(
@@ -632,7 +645,8 @@ export async function listOrders(
       .from(orders)
       .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
       .where(eq(orders.userId, auth.userId))
-      .orderBy(desc(orders.placedAt));
+      .orderBy(desc(orders.placedAt))
+      .for("update", { of: orders });
 
     const views: OrderView[] = [];
     for (const row of rows) {

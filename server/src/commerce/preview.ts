@@ -148,6 +148,14 @@ export async function previewOrder(
       );
     }
 
+    if (restaurant.city !== profile.city) {
+      throw new CommerceError(
+        `${restaurant.name} is in ${restaurant.city} and cannot deliver to your address in ${profile.city}.`,
+        422,
+        "OUT_OF_DELIVERY_AREA"
+      );
+    }
+
     for (const { dish, quantity } of rows) {
       if (quantity < 1 || quantity > MAX_ITEM_QUANTITY) {
         throw new CommerceError(
