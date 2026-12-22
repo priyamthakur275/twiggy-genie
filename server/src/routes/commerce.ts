@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   AddToCartInputSchema,
+  PlaceOrderInputSchema,
   SearchRestaurantsInputSchema,
   UpdateCartItemInputSchema,
 } from "@twiggy/shared";
@@ -13,6 +14,7 @@ import {
   updateCartItem,
   viewCart,
 } from "../commerce/cart.js";
+import { placeOrder } from "../commerce/orders.js";
 import { previewOrder } from "../commerce/preview.js";
 import { getRestaurantMenu, searchRestaurants } from "../commerce/restaurants.js";
 import type { CommerceConfig } from "../commerce/rules.js";
@@ -176,6 +178,33 @@ export function createCommerceRouter(
     try {
       const preview = await previewOrder(db, req.auth!, config);
       res.status(200).json(preview);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // --- Place Order Route ---
+
+  router.post("/orders", requireAuth, async (req, res, next) => {
+    try {
+      const parsed = PlaceOrderInputSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "CONFIRMATION_INVALID",
+          message:
+            parsed.error.issues[0]?.message ??
+            "A valid confirmation_id is required.",
+          issues: parsed.error.issues,
+        });
+        return;
+      }
+      const result = await placeOrder(
+        db,
+        req.auth!,
+        parsed.data.confirmation_id,
+        config
+      );
+      res.status(result.placed ? 201 : 202).json(result);
     } catch (err) {
       next(err);
     }
