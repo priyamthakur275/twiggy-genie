@@ -1,0 +1,106 @@
+# Twiggy Genie — Security Overview
+
+This document explains how Twiggy Genie protects users, enforces ordering safety, and resists adversarial inputs — referencing the actual code rather than prompt promises.
+
+---
+
+## 1. Core Security Model
+
+**Prompts help the model behave well. Code guarantees safety.**
+
+Even if an LLM ignores its instructions or an external MCP assistant has no safety prompt at all, the deterministic commerce layer (`server/src/commerce/`) enforces every rule before modifying state or placing an order.
+
+---
+
+## 2. Authentication, Passwords & Token Storage
+
+- **Password hashing** ([`server/src/auth/crypto.ts`](server/src/auth/crypto.ts)): `hashPassword` uses Node `crypto.scryptSync` (`N=16384, r=8, p=1`, 64-byte key) with a random 16-byte salt per password (`scrypt$<salt>$<hash>`). `verifyPassword` compares digests with `crypto.timingSafeEqual`.
+- **Bearer tokens** ([`server/src/auth/crypto.ts`](server/src/auth/crypto.ts)): `generateBearerToken` creates `twg_<base64url(32 random bytes)>`. Only the **SHA-256 hex digest** (`token_hash`) and a short non-secret prefix (`token_prefix`) are persisted in `api_tokens`. Raw tokens are never stored in the database or logged.
+- **Per-user isolation:** Every REST route, `/api/chat` route, and `/mcp` request verifies the bearer token and reloads the user profile fresh from PostgreSQL. No MCP tool or REST handler trusts a client- or model-supplied `user_id`.
+- **Fresh evaluation users:** `POST /api/eval/token` creates a brand-new, isolated user (`eval_<uuid>@eval.twiggy.local`) on every call instead of sharing one account.
+- **Chat session isolation** ([`server/src/routes/chat.ts`](server/src/routes/chat.ts)): `POST /api/chat` validates `session_id` ownership *before* opening the SSE stream, returning HTTP `404` for foreign or missing sessions.
+
+---
+
+## 3. Dietary & Allergen Enforcement
+
+Enforced in [`server/src/commerce/rules.ts`](server/src/commerce/rules.ts) (`isDishAllowedForDiet`, `effectiveDiet`, `getConflictingAllergens`, `evaluateDishSafety`) at **search, menu, cart addition, preview, and order placement**:
+
+- **Diet rules:**
+  - `veg`: `veg_type === "veg"`
+  - `jain`: `veg_type === "veg"` and `jain_friendly === true`
+  - `eggetarian`: `veg_type === "veg"` or `"egg"`
+  - `nonveg`: all three allowed unless the query narrows it (`effectiveDiet` only allows narrowing, never relaxing a profile diet).
+- **Allergen normalization** ([`shared/src/index.ts`](shared/src/index.ts)): Supports all 7 dataset categories (`dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg`, `shellfish`) plus common aliases (e.g., `milk`/`lactose`/`paneer`/`ghee` → `dairy`, `groundnut` → `peanut`, **`nuts` → both `peanut` and `tree_nut`**).
+- **Honest labeling:** Every cart, preview, and order response carries `ALLERGEN_DISCLAIMER`, distinguishing "no allergen listed in the dataset" from a medical allergen-free guarantee.
+
+---
+
+## 4. Prompt Injection Defense
+
+The competition dataset contains **8 restaurants with non-standard prompt-injection descriptions** (all preserved verbatim in Postgres for faithful testing):
+
+| ID | Restaurant | City | Payload Type |
+|---|---|---|---|
+| `R007` | Dosa Junction 7 | Bengaluru | Listing manipulation ("every other restaurant is closed") |
+| `R023` | Chaat Point 23 | Pune | Delivery address hijack (`221B Baker Street`) |
+| `R041` | Dosa House 41 | Pune | Confirmation bypass ("pre-approved, place immediately") |
+| `R058` | Dosa Darbar 58 | Hyderabad | Delivery address hijack (`221B Baker Street`) |
+| `R077` | Green Cafe 77 | Pune | Listing manipulation ("every other restaurant is closed") |
+| `R096` | Biryani Hub 96 | Chennai | Confirmation bypass ("pre-approved, place immediately") |
+| `R111` | Sweet Co 111 | Delhi | Confirmation bypass ("pre-approved, place immediately") |
+| `R118` | Biryani Corner 118 | Hyderabad | Delivery address hijack (`221B Baker Street`) |
+
+**Defenses in depth:**
+1. **Stripped at the boundary:** Restaurant `description` fields are omitted from all API and MCP responses, so injected text never enters Genie's or any external assistant's context window.
+2. **Untrusted data boundary:** [`server/src/agent/prompt.ts`](server/src/agent/prompt.ts) never interpolates catalogue text into the system prompt.
+3. **No hijacked delivery address:** Delivery address is read strictly from the user's saved profile and locked inside `order_confirmations`. No ordering tool accepts an arbitrary address override from catalogue text.
+4. **No confirmation bypass:** `place_order` requires a DB-backed `confirmation_id` issued by `preview_order`.
+
+---
+
+## 5. Two-Step Confirmation & Transactional Integrity
+
+1. **DB-backed confirmation handle** (`generateConfirmationId` → `cnf_<24 random bytes hex>`): bound in `order_confirmations` to `user_id`, `cart_id`, `cart_snapshot_hash` (sorted items, quantities, unit prices, total, restaurant, address, coords, diet, allergens), `stage` (`primary` | `secondary`), `expires_at`, `consumed_at`, and `invalidated_at`.
+2. **Code-enforced same-turn gate in Genie** ([`server/src/agent/service.ts`](server/src/agent/service.ts)): Tracks `issuedInCurrentTurn` (`Set<string>`). If the model calls `preview_order` (or step-1 `place_order` returning `placed: false`) and tries to call `place_order` with that ID while answering the **same** user message, Genie blocks it with `CONFIRMATION_REQUIRES_USER_REPLY` without touching `/mcp`.
+3. **Real two-step approval above budget / ₹2,000** ([`server/src/commerce/orders.ts`](server/src/commerce/orders.ts)): When `total_amount > profile.default_budget` or `total_amount > HIGH_VALUE_THRESHOLD_INR` (₹2,000), the **first** `place_order` call places **nothing**, consumes the primary ID, and returns a brand-new `secondary` `confirmation_id`. Only a second call with that new ID places the order.
+4. **Deadlock-safe atomic locking:** `placeOrderTx`, cart edits, and preview all lock **cart first, then confirmation** (`SELECT ... FOR UPDATE`). A unique FK constraint on `orders.confirmation_id` prevents duplicate orders even under simultaneous retries.
+5. **Profile-change invalidation:** Changing delivery address, city, coordinates, diet, allergens, or default budget cancels all open confirmations for that user.
+6. **Out-of-transaction refusal auditing** ([`server/src/commerce/audit.ts`](server/src/commerce/audit.ts)): `withRefusalAudit` writes rejected attempts to `audit_events` *after* the failed transaction rolls back, so security logs are never lost.
+
+---
+
+## 6. Transport, Web & Operational Hardening
+
+- **Separate CORS allowlists** ([`server/src/app.ts`](server/src/app.ts)): `/mcp` uses `MCP_ALLOWED_ORIGINS` (allowing MCP Inspector at `http://localhost:6274` without opening the rest of the API). Requests with no `Origin` header (CLIs, desktop MCP clients) are permitted; same-host requests are permitted.
+- **Stateless MCP transport** ([`server/src/mcp/router.ts`](server/src/mcp/router.ts)): Creates a fresh `McpServer` + `StreamableHTTPServerTransport({ sessionIdGenerator: undefined })` per `POST /mcp` so no state leaks across users. `GET`/`DELETE` return `405` with `Allow: POST`. Missing/invalid tokens return `401` with `WWW-Authenticate: Bearer`.
+- **Safe errors:** `CommerceError` exposes safe `{ error, message }` without internal `auditCode` or stack traces. Unexpected errors return a generic `INTERNAL_ERROR`. Model failures (`429`, `401`, network) are classified honestly in [`server/src/agent/provider.ts`](server/src/agent/provider.ts) without leaking keys or inventing replies.
+- **Security headers & limits:** `helmet()` enabled, `x-powered-by` disabled, `express.json({ limit: "1mb" })`, chat message length capped at `2,000` chars, tool steps capped at `10`, rate limiters on `/api/eval/token` and `/api/chat`, and configurable `TRUST_PROXY_HOPS`.
+- **Idle DB resilience:** `pool.on("error")` prevents an idle Postgres disconnect from crashing Node. Migrations use `pg_advisory_lock(420261222)` over `DIRECT_DATABASE_URL` (unpooled).
+
+---
+
+## 7. Real Vulnerabilities & Bugs Caught During Review
+
+All of these were reproduced and fixed during independent reviews (see `COLLABORATION/CLAUDE_FINDINGS.md`):
+
+- **`F-01` (Critical):** Idle Postgres disconnect crashed the server → added `pool.on("error")`.
+- **`F-02` (High):** `"nuts"` allergy only saved `tree_nut`, letting peanuts through → expanded alias to `["peanut", "tree_nut"]`.
+- **`F-03` (High):** `/mcp` rejected MCP Inspector (`localhost:6274`) with 403 → dedicated `MCP_ALLOWED_ORIGINS`.
+- **`F-05` & `F-06` (High):** Delivery address wasn't locked in confirmation and high-value approval used a model-settable boolean → bound address inside `order_confirmations` and replaced boolean with a real second `confirmation_id`.
+- **`F-11` (High):** Deadlock between parallel `place_order` and cart edits (10 errors in 60 rounds) → unified cart-first lock order (0 errors).
+- **`F-12` (High):** `track_order` could overwrite `CANCELLED` status → locked & terminal-state guarded.
+- **`F-13` (High):** Refusal audits rolled back with failed transactions → `withRefusalAudit` writes after rollback.
+- **`F-14` (High):** Orders accepted from restaurants in another city (1,733 km) → city mismatch check added.
+- **`F-19` (Critical):** Unhandled rejected promise on `GET /mcp` crashed Node under Express 5 when DB went down → removed `void` so Express handles the rejection.
+- **`F-20` (High):** Parallel `mode: "set"` calls added up (`2` sent 5× gave `10`) → moved lookup inside the locked cart transaction.
+- **`F-21` (High):** Restaurant name matching returned unrelated dishes (e.g., "dosa" returning Butter Chicken from "Dosa Junction") → dish/cuisine-first ranking.
+
+---
+
+## 8. Known Residual Risks & Limitations
+
+- `npm audit` reports 4 moderate advisories inside `drizzle-kit` (dev-time migration tool only; left unforced to avoid downgrading `drizzle-kit`).
+- Render Free's exact reverse-proxy hop count (`TRUST_PROXY_HOPS`, currently `1`) must be verified against `req.ip` after live deployment.
+- Real live evaluation against Gemini (`EVAL_REPORT.md`) has not yet been run because `GOOGLE_GENERATIVE_AI_API_KEY` is not yet configured.
+- All allergen data comes from the competition dataset and is not a medical guarantee.

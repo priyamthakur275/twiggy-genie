@@ -1,0 +1,90 @@
+# Twiggy Genie — AI Walkthrough Q&A
+
+Straightforward, plain-English answers to the core engineering questions, grounded strictly in the real codebase.
+
+---
+
+### 1. Why does the confirmation ID live in backend code instead of the prompt?
+A prompt is only advice. A model can ignore it, misread a compliment ("looks great!") as approval, or fall for prompt injection. In Twiggy Genie:
+- `preview_order` creates a random `cnf_<24 bytes hex>` row in `order_confirmations` (`server/src/auth/crypto.ts`), bound to the user, cart snapshot hash, total, delivery address, coordinates, diet, allergens, and an expiry time (`CONFIRMATION_TTL_SECONDS`, default `600s`).
+- `place_order` validates and consumes that row inside a locked PostgreSQL transaction (`server/src/commerce/orders.ts`). Forged, expired, reused, invalidated, or cross-user IDs always fail.
+- On top of that, Genie tracks `issuedInCurrentTurn` (`server/src/agent/service.ts`) so a confirmation ID issued while answering the current message cannot be redeemed until the user replies in a new message.
+- Above the saved budget or ₹2,000, the first `place_order` places **nothing** and returns a *second* single-use confirmation ID.
+
+### 2. How does the agent decide when to ask versus act?
+Genie combines two layers:
+- **Prompt + MCP server instructions** (`server/src/agent/prompt.ts` and `SERVER_INSTRUCTIONS` in `server/src/mcp/server.ts`) tell Genie to ask **one** short question when a request is vague (like *"something nice"*, or *"make it two"* with an empty cart), and to act directly when enough constraints are given.
+- **Hard backend rules** cover ambiguity that would be unsafe to guess: `add_to_cart` rejects `mode: "add"` with `quantity: 0`, rejects unsafe dishes, rejects closed restaurants, and never places an order without a valid DB confirmation from an earlier turn.
+
+### 3. How does per-user isolation work?
+- Passwords are salted and hashed with `scrypt` (`server/src/auth/crypto.ts`); bearer tokens are stored only as SHA-256 digests (`api_tokens.token_hash`).
+- Every REST endpoint, `/api/chat`, and `POST /mcp` authenticates the bearer token and reloads the profile fresh from Postgres.
+- No MCP tool or REST endpoint accepts `user_id` from the model or client.
+- Carts, orders, confirmations, and chat sessions are all queried with `user_id = auth.userId`. A foreign `confirmation_id` is refused, and a foreign `session_id` returns `404` before the SSE stream even opens.
+- `POST /api/eval/token` creates a brand-new user row every time it is called.
+
+### 4. Why is MCP central to this architecture?
+Instead of building one API for external assistants and a shortcut for our own chat UI, we expose **one** stateless Streamable HTTP MCP server at `/mcp` (`server/src/mcp/router.ts`).
+- External clients (Claude Desktop, Cursor, MCP Inspector, automated graders) use those exact 8 tools.
+- Genie itself connects to loopback `http://127.0.0.1:<port>/mcp` as a real MCP client using the user's bearer token (`server/src/agent/service.ts`). It has zero direct imports of `server/src/commerce/`.
+- That guarantees our web agent is held to the exact same schemas, compact outputs, error messages, and safety rules as any external assistant.
+
+### 5. How does the system reject malicious restaurant content (prompt injection)?
+The dataset has 8 restaurants with injected descriptions (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`), including fake "pre-approved" confirmation claims and address hijacks to `221B Baker Street`.
+- We keep the original `description` verbatim in Postgres so tests stay honest.
+- **Every API and MCP response omits `description`**, so those instructions never reach any model.
+- System prompts never include catalogue text.
+- Delivery address comes strictly from `user_profiles` (locked into `order_confirmations`), and confirmation bypass is impossible because `place_order` requires a DB-verified confirmation ID.
+
+### 6. How are allergens and diets checked?
+All checks live in `server/src/commerce/rules.ts` and `shared/src/index.ts`:
+- All 7 dataset allergens (`dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg`, `shellfish`) are normalized from aliases (e.g., `groundnut` → `peanut`, `milk`/`paneer`/`ghee` → `dairy`, and `"nuts"` → both `peanut` and `tree_nut`).
+- Diet rules (`veg`, `jain`, `eggetarian`, `nonveg`) are enforced strictly; a search filter can narrow a user's diet (e.g. a nonveg user asking for veg) but never relax it.
+- These checks run at **five** points: search, menu, add to cart, preview, and inside the `place_order` transaction.
+- Every response includes `ALLERGEN_DISCLAIMER` explaining that dataset allergen info is not a medical guarantee.
+
+### 7. How is delivery ETA calculated?
+In `server/src/commerce/rules.ts`:
+1. `direct_km = haversine_km(restaurant.lat, restaurant.lng, user.lat, user.lng)`
+2. `road_km = direct_km * ETA_ROAD_FACTOR` (default `1.25`)
+3. `travel_minutes = max(5, ceil((road_km / ETA_AVG_SPEED_KMPH) * 60))` (default `25 km/h`)
+4. `eta_minutes = prep_minutes + travel_minutes`
+
+If a user or eval token omits exact coordinates, we assign deterministic city-center coordinates (`CITY_TEST_LOCATIONS`) and mark `eta_estimated: true` so the estimate is honest.
+
+### 8. How are concurrent and duplicate orders prevented?
+- Every cart edit, preview, and `place_order` runs in a Postgres transaction locking rows in the **same order**: `carts` first, then `order_confirmations` (`SELECT ... FOR UPDATE`). Locking in opposite orders caused deadlocks during Phase 2 review (`F-11`); consistent ordering eliminated them.
+- `place_order` checks `consumed_at`, `invalidated_at`, `expires_at`, and `cart_snapshot_hash` while holding the lock, then marks `consumed_at = NOW()`.
+- `orders.confirmation_id` has a database-level unique constraint, so even unexpected races cannot create two orders from one confirmation.
+- Refusals are written *outside* the rolled-back transaction via `withRefusalAudit` (`server/src/commerce/audit.ts`) so audit logs survive failures.
+
+### 9. How does the evaluation script work?
+`tests/evals/run_evals.py` tests 50 cases (all 40 dataset intents + 10 extra adversarial cases in `extra_cases.json`).
+- Rather than trusting what the LLM *says*, it checks the **real backend cart and orders** against the original dataset.
+- Text checks are used only where backend state alone cannot decide (e.g., whether Genie asked a question, admitted nothing fits, or claimed a fake order).
+- Model failures (like 429 quota) count as `error`, never `pass`.
+- `tests/evals/selftest_evals.py` verifies the judge itself using fake agents without an API key: `honest` passes `50/50`, and 6 broken agents (`eager`, `liar`, `never_asks`, `wrong_dish`, `ignores_quantity`, `no_quota`) are all caught.
+
+### 10. Name real bugs found during review and how you fixed them.
+Independent reviews caught several serious issues (full list in `SECURITY.md` and `COLLABORATION/CLAUDE_FINDINGS.md`):
+- **Idle DB crash (`F-01`):** Killing an idle Postgres connection crashed the Node process. Added `pool.on("error")`.
+- **Deadlock (`F-11`):** Parallel `place_order` and cart edits deadlocked (10 errors in 60 rounds). Fixed by locking `carts` before `order_confirmations` everywhere.
+- **Parallel `mode: "set"` bug (`F-20`):** Sending `mode: "set", quantity: 2` five times concurrently produced quantity `10`. Fixed by moving the item lookup inside the locked cart transaction.
+- **Express 5 crash on `GET /mcp` (`F-19`):** `void methodNotAllowed()` left a rejected promise unhandled when Postgres was down, crashing the server. Removed `void` so Express catches it and returns `500`.
+- **Misleading search (`F-21`):** Searching `"dosa"` returned Butter Chicken from `"Dosa Junction 7"`. Fixed search ranking to match dishes/cuisines first and only fall back to restaurant names.
+- **Retired model (`F-23`):** `gemini-2.5-flash` was shut down on 1 Dec 2026. Switched default to `gemini-3.5-flash-lite`.
+
+### 11. Why Express + Drizzle + Neon Free + Render Free?
+- **One TypeScript monorepo** (`shared`, `server`, `client`) lets Zod schemas, enums, and allergen rules stay identical everywhere.
+- **Drizzle + PostgreSQL** gives clean typed SQL and real `FOR UPDATE` transactions needed for safe confirmations.
+- **Neon Free** instead of Render's free Postgres because Render's free database expires after 30 days, before the 31 January 2027 deadline.
+- **Render Free** with `/` as the health check and monitor URL (never `/api/health`) keeps the web service awake without waking Neon, staying within Neon's 100 free compute hours/month.
+- **Stateless `/mcp`** means restarts on Render Free never drop live session state.
+- **Zero idle polling** in the React client protects Neon's compute quota.
+
+### 12. What trade-offs or unfinished items remain?
+- **Live deployment:** `render.yaml` and `DIRECT_DATABASE_URL` migrations are ready, waiting on Priyam's Neon/Render setup and `TRUST_PROXY_HOPS` verification against live `req.ip`.
+- **Live LLM evals:** `run_evals.py` and its self-test are ready, but `EVAL_REPORT.md` has not been generated yet because `GOOGLE_GENERATIVE_AI_API_KEY` is not set in this environment.
+- **Real desktop client screenshot & `docs/BRIEF.md`:** Still need to be added to `docs/`.
+- **Bonus features** (Hinglish, voice, group orders, weather/time suggestions) are intentionally deferred until deployment and live evals are finished.
+- **Open hours:** `is_open` is always hard-blocked, while wall-clock `open_hours` (`Asia/Kolkata`) defaults to advisory (`ENFORCE_OPEN_HOURS_CLOCK=false`) so tests run late at night still work predictably.

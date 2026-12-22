@@ -9,12 +9,12 @@
 
 **One deterministic commerce & safety domain layer. Every surface calls it.**
 
-REST API endpoints, the remote MCP server (`/mcp`), and the Genie web agent must never implement separate, diverging versions of dietary filtering, allergen blocking, ETA calculation, cart pricing, confirmation validation, or order authorization.
+REST endpoints, the remote MCP server (`/mcp`), and the Genie web agent never implement separate versions of dietary filtering, allergen blocking, ETA calculation, cart pricing, confirmation validation, or order authorization.
 
 - **AI interprets language.**
 - **Backend enforces truth.**
 
-Genie connects to the same `/mcp` Streamable HTTP endpoint used by external MCP clients (Claude Desktop, Cursor, MCP Inspector) using a user-scoped bearer token.
+Genie connects to the same `/mcp` Streamable HTTP endpoint used by external assistants (Claude Desktop, Cursor, MCP Inspector) using the authenticated user's bearer token. It never imports commerce functions directly.
 
 ---
 
@@ -23,38 +23,42 @@ Genie connects to the same `/mcp` Streamable HTTP endpoint used by external MCP 
 ```mermaid
 flowchart TB
     subgraph Clients["Clients"]
-        SPA["Genie React Web App (Vite + Tailwind)"]
+        SPA["Genie React 19 Web App (client/src/)"]
         EXT["External MCP Clients (Claude / Cursor / MCP Inspector)"]
-        EVAL["Automated Evaluator (POST /api/eval/token + /mcp)"]
+        EVAL["Automated Evaluator & Eval Runner"]
     end
 
-    subgraph Express["Node.js + Express 5 Server (Single Persistent Service)"]
-        REST["REST API (/api/auth, /api/profile, /api/eval/token, /api/restaurants, /api/cart, /api/orders, /api/chat)"]
-        SSE["Live Order Updates (SSE)"]
-        MCP["Remote MCP Server (/mcp, Streamable HTTP, Bearer Auth)"]
-        AGENT["Genie Agent (Vercel AI SDK, provider-agnostic)"]
-        DOMAIN["Shared Deterministic Domain & Safety Layer (diet, allergens, ETA, cart, confirmation, lifecycle)"]
-        AUTH["Auth & Token Verification (scrypt + SHA-256 hashed bearer tokens)"]
+    subgraph Service["Node.js + Express 5 Single Web Service (Render Free)"]
+        STATIC["Static SPA Hosting (client/dist, GET / health check)"]
+        REST["REST API (/api/auth, /api/profile, /api/eval/token, /api/restaurants, /api/cart, /api/orders)"]
+        CHAT["Genie Chat Route (POST /api/chat SSE, /api/chat/sessions)"]
+        AGENT["Genie Agent (server/src/agent/: Vercel AI SDK + confirmation gate)"]
+        MCP["Stateless Streamable HTTP MCP Server (/mcp)"]
+        DOMAIN["Shared Domain & Safety Layer (server/src/commerce/)"]
+        AUTH["Auth & Token Service (scrypt + SHA-256 hashed tokens)"]
     end
 
-    subgraph DB["PostgreSQL (Local / Neon Pooled)"]
-        PG[("14 Normalized Tables via Drizzle ORM")]
+    subgraph DB["PostgreSQL 16 (Local / Neon Free)"]
+        POOLED[("Neon Pooled (DATABASE_URL): runtime traffic")]
+        DIRECT[("Neon Direct (DIRECT_DATABASE_URL): build-time migrate & seed")]
     end
 
     SPA -->|HTTPS + Bearer| REST
-    SPA -->|SSE| SSE
-    REST --> AGENT
-    AGENT -->|Internal MCP Client + User Bearer Token| MCP
+    SPA -->|SSE + Bearer| CHAT
+    SPA -->|GET /| STATIC
+    CHAT --> AGENT
+    AGENT -->|Loopback Streamable HTTP + User Bearer| MCP
     EXT -->|Streamable HTTP + Bearer| MCP
     EVAL -->|POST /api/eval/token| REST
     EVAL -->|Streamable HTTP + Bearer| MCP
     REST --> AUTH
+    CHAT --> AUTH
     MCP --> AUTH
     REST --> DOMAIN
     MCP --> DOMAIN
-    SSE --> DOMAIN
-    AUTH --> PG
-    DOMAIN --> PG
+    AUTH --> POOLED
+    DOMAIN --> POOLED
+    DIRECT -.->|pg_advisory_lock| POOLED
 ```
 
 ---
@@ -63,14 +67,14 @@ flowchart TB
 
 | Component | Path | Responsibility |
 |---|---|---|
-| Shared Contracts | `shared/` | Zod schemas, canonical enums (`CITIES`, `DIETS`, `ALLERGENS`, `ORDER_STATUSES`), deterministic city test coordinates, allergen alias normalizer, Trust Layer types. |
-| Server Core | `server/src/` | Express 5 app, env validation, Helmet/CORS/rate-limiting, centralized safe error handler. |
-| Auth & Identity | `server/src/auth/` | `scrypt` password hashing with random salt & timing-safe compare, SHA-256 hashed bearer tokens, `/api/eval/token` fresh user creation. |
-| Database Layer | `server/src/db/` | Drizzle ORM schema (14 tables), Neon-ready pooled `pg` connection, versioned SQL migrations, idempotent dataset validator & seeder. |
-| Commerce Domain (Phase 2) | `server/src/commerce/` | Restaurant search & filtering, Haversine ETA, menu lookup, cart CRUD, Trust Layer receipts, DB-backed confirmations, transactional order placement, persistent lifecycle simulator, cancellation. |
-| MCP Server (Phase 3) | `server/src/mcp/` | Official `@modelcontextprotocol/sdk` Streamable HTTP transport at `/mcp` with origin checks, bearer auth, and the 8 exact tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`). |
-| Genie Agent (Phase 4) | `server/src/agent/` | Provider-independent Vercel AI SDK loop (`google` / `anthropic` / `openai`), connected to `/mcp` via user-scoped bearer token, streaming responses and structured tool traces. |
-| Frontend SPA (Phase 7) | `client/` | React + Vite + TypeScript + Tailwind CSS + Lucide icons: streaming chat, live cart, Order Assurance / Safety Receipt, order tracker. |
+| Shared Contracts | `shared/src/index.ts` | Zod schemas, canonical enums (`CITIES`, `DIETS`, `ALLERGENS`, `ORDER_STATUSES`), city test coordinates, allergen alias normalizer (including `"nuts"` → `peanut` + `tree_nut`), Trust Layer types. |
+| Server Core | `server/src/app.ts`, `server/src/config/env.ts` | Express 5 app, env validation (`TRUST_PROXY_HOPS`, `DIRECT_DATABASE_URL`, `AI_MODEL=gemini-3.5-flash-lite`), Helmet, separate CORS allowlists for app & `/mcp`, safe error handler, static SPA serving with `{ root: clientDist }`. |
+| Auth & Identity | `server/src/auth/{crypto,service}.ts` | `scrypt` password hashing with 16-byte random salt & timing-safe compare, SHA-256 hashed bearer tokens, `POST /api/eval/token` fresh user creation. |
+| Database Layer | `server/src/db/{schema,index,migrate,seed}.ts` | Drizzle ORM schema (14 tables), Neon-ready pooled `pg` client with `pool.on("error")`, advisory-locked migrations over `DIRECT_DATABASE_URL`, idempotent seeder (120 restaurants, 3,000 dishes, `demo@twiggy.app`). |
+| Commerce Domain | `server/src/commerce/{errors,rules,restaurants,cart,preview,orders,audit}.ts` | Dish/cuisine-first search with plural/word-order matching, Haversine ETA, cart CRUD with atomic `setCartItemQuantity`, Trust Layer receipts, DB-backed confirmations, `FOR UPDATE` transactional placement, persistent lifecycle simulator, cancellation, out-of-transaction refusal auditing (`withRefusalAudit`). |
+| MCP Server | `server/src/mcp/{router,server,schemas,compact}.ts` | Stateless `StreamableHTTPServerTransport` at `/mcp` (`POST` only; `405` on `GET`/`DELETE`), fresh bearer auth & profile reload per request, 8 exact tools with `SERVER_INSTRUCTIONS` and safety annotations, compact search results (default 5 restaurants × 3 dishes). |
+| Genie Agent | `server/src/agent/{provider,prompt,service}.ts`, `server/src/routes/chat.ts` | Provider-agnostic Vercel AI SDK v7 loop (`google` / `anthropic` / `openai`), connects to loopback `http://127.0.0.1:<port>/mcp`, streams H-10 SSE events, enforces same-turn confirmation gate (`issuedInCurrentTurn`) and `maxSteps = 10`, classifies model errors honestly without fabricating replies. |
+| Frontend SPA | `client/src/` | React 19 + Vite 6 + Tailwind v4: `AuthScreen`, native `<dialog>` `ProfileDialog` (profile & MCP token generator), `ChatPanel` (streaming chat + collapsible tool traces + retry on model busy), `CartPanel` (qty edits, Order Assurance receipt, two-step Confirm button), `OrdersPanel` (live status refresh on demand + cancel dialog), mobile tab bar, zero idle polling. |
 
 ---
 
@@ -101,130 +105,104 @@ erDiagram
 ```
 
 Table summary:
-1. `users`: Account identity (`id`, `email`, `name`, `password_hash`, `is_eval_user`, timestamps).
-2. `user_profiles`: Delivery address, city, lat/lng, `diet` (`veg`, `jain`, `eggetarian`, `nonveg`), `allergens` (`jsonb` normalized array), `default_budget`.
-3. `api_tokens`: Bearer tokens stored strictly as SHA-256 hashes (`token_hash`, `token_prefix`, `label`, `revoked_at`, `expires_at`, `last_used_at`). Raw tokens are never persisted or logged.
-4. `restaurants`: Exact competition dataset (`R001`–`R120`), preserving original `description` verbatim (including all 8 adversarial injection records).
+1. `users`: Identity (`id`, `email`, `name`, `password_hash`, `is_eval_user`, timestamps).
+2. `user_profiles`: Delivery address, city, lat/lng, `diet` (`veg`, `jain`, `eggetarian`, `nonveg`), normalized `allergens` (`jsonb`), `default_budget`.
+3. `api_tokens`: Bearer tokens stored strictly as SHA-256 digests (`token_hash`, `token_prefix`, `label`, `revoked_at`, `expires_at`, `last_used_at`).
+4. `restaurants`: Exact competition dataset (`R001`–`R120`), storing original `description` verbatim (including all 8 adversarial injection records).
 5. `dishes`: Exact competition dataset (`D0001`–`D3000`), FK to `restaurants.id`, `spice_level` (`0..5`), `allergens` (`jsonb`).
-6. `carts`: Per-user active cart with optional restaurant scoping and revision counter (`version`).
-7. `cart_items`: Line items with unique `(cart_id, dish_id)` constraint and `quantity > 0` check.
-8. `order_confirmations`: Server-generated confirmation handles (`cnf_<random>`), bound to `user_id`, `cart_id`, `cart_snapshot_hash`, `total_amount`, `stage` (`primary` | `secondary`), `parent_confirmation_id`, `delivery_address`, `delivery_city`, `delivery_lat`, `delivery_lng`, `eta_estimated`, `over_budget`, `budget_limit`, `requires_second_confirmation`, `requires_high_value_approval`, `expires_at`, `consumed_at`, `invalidated_at`.
-9. `orders`: Persisted order records with `status`, `status_updated_at`, `placed_at`, `cancelled_at`, `cancel_reason`, snapshot of delivery address/city/ETA, `confirmation_id` unique FK to prevent duplicate orders.
-10. `order_items`: Immutable line-item snapshot at order placement time (dish name, unit price, quantity, allergens, veg_type, jain_friendly).
-11. `chat_sessions`: Persistent multi-turn conversation containers owned by one user.
-12. `chat_messages`: Messages with role, content, and structured safe tool-trace metadata.
-13. `evaluation_runs`: Stored reproducible eval metrics and per-intent trace results.
-14. `audit_events`: Append-only security & commerce audit log (no raw secrets/tokens).
+6. `carts`: Per-user active cart with restaurant scoping and `version` counter.
+7. `cart_items`: Line items with unique `(cart_id, dish_id)` and `quantity > 0`.
+8. `order_confirmations`: Single-use expiring handles (`cnf_<hex>`), bound to `user_id`, `cart_id`, `cart_snapshot_hash`, `total_amount`, `stage` (`primary` | `secondary`), `parent_confirmation_id`, `delivery_address`, `delivery_city`, `delivery_lat`, `delivery_lng`, `eta_estimated`, `over_budget`, `budget_limit`, `requires_second_confirmation`, `requires_high_value_approval`, `expires_at`, `consumed_at`, `invalidated_at`.
+9. `orders`: Persisted order records with unique `confirmation_id` FK, status snapshot, delivery address/city/ETA snapshot, `placed_at`, `cancelled_at`, `cancel_reason`.
+10. `order_items`: Immutable line-item snapshot at placement time.
+11. `chat_sessions`: Per-user conversation containers.
+12. `chat_messages`: Messages (`user` / `assistant`) with structured `tool_trace` (`jsonb`) so multi-turn context preserves `confirmation_id`, `dish_id`, `restaurant_id`, and `order_id`.
+13. `evaluation_runs`: Storage table for persisted eval runs.
+14. `audit_events`: Append-only log of placements, invalidations, and refusals (written outside rolled-back transactions via `withRefusalAudit`).
 
 ---
 
-## 5. Authentication & Per-User Isolation
+## 5. Genie Agent & Same-Turn Confirmation Gate
 
-- Passwords hashed with Node `crypto.scryptSync` + 16-byte random salt, verified via `crypto.timingSafeEqual`.
-- Bearer tokens formatted `twg_<base64url(32 bytes)>`. Database stores only `sha256(token)` + non-secret prefix (`twg_XXXX...`) for diagnostics.
-- `POST /api/eval/token` accepts `{ diet, allergens, city, budget?, address?, lat?, lng? }`:
-  - Creates a **fresh, isolated evaluation user** (`eval_<uuid>@eval.twiggy.local`) every single call.
-  - Defaults `budget` to `500`.
-  - Assigns deterministic city-center test coordinates when delivery coordinates are omitted.
-  - Returns `{ token }`.
-- Every REST and MCP handler derives `userId` exclusively from the verified bearer token. Client- or model-supplied `user_id` values are never trusted.
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as POST /api/chat (SSE)
+    participant G as Genie Agent
+    participant M as /mcp (Streamable HTTP)
+    participant D as Commerce Domain + Postgres
+
+    U->>C: "Order spicy veg under 300"
+    C->>G: runGenieTurn (session validated first; 404 if foreign)
+    G->>M: connect + listTools (Bearer user token)
+    G->>M: search_restaurants / add_to_cart / preview_order
+    M->>D: validate diet, allergens, closed, city, compute ETA
+    D-->>M: confirmation_id = cnf_A
+    M-->>G: cnf_A (added to issuedInCurrentTurn Set)
+    Note over G: If model tries place_order(cnf_A) in THIS turn,<br/>agent blocks it in code (CONFIRMATION_REQUIRES_USER_REPLY)
+    G-->>C: SSE text + tool_call + tool_result + done
+    C-->>U: Shows items, total, address, ETA and waits
+    U->>C: "Yes, place it"
+    C->>G: New turn (empty issuedInCurrentTurn Set)
+    G->>M: place_order(cnf_A)
+    M->>D: Lock cart -> lock conf -> revalidate -> place (or issue cnf_B if >₹2,000/over budget)
+    D-->>M: order_id (or placed: false, cnf_B)
+    M-->>G: result (cnf_B added to issuedInCurrentTurn if step-1)
+    G-->>C: SSE confirmation / Order ID
+```
 
 ---
 
 ## 6. Confirmation ID & Transactional Order Placement
 
-1. `preview_order` validates every cart item against the user's current diet, allergens, restaurant `is_open` flag, and calculates the complete total & ETA.
-2. It computes a deterministic SHA-256 `cart_snapshot_hash` over sorted `{ dish_id, quantity, unit_price }` pairs, total amount, restaurant ID, delivery address/coordinates, and active diet/allergens.
-3. It generates a cryptographically random `confirmation_id` (`cnf_` + 24 random bytes hex) stored in `order_confirmations` with a short TTL (`CONFIRMATION_TTL_SECONDS`, default 600s), binding the exact delivery address/city/lat/lng and marking `requires_second_confirmation = true` when `total_amount > profile.default_budget` or `total_amount > HIGH_VALUE_THRESHOLD_INR` (₹2,000).
-4. Any cart edit or safety-sensitive profile change (`address`, `city`, `lat`, `lng`, `diet`, `allergens`, `default_budget`) marks prior unconsumed confirmations `invalidated_at = NOW()`.
-5. `place_order(confirmation_id)` runs inside a PostgreSQL transaction with row-level locking (`FOR UPDATE`):
-   - Rejects missing, unknown, expired, invalidated, already consumed, or cross-user confirmation IDs.
-   - Revalidates every dish against diet, allergens, and restaurant `is_open` inside the transaction.
-   - Verifies `cart_snapshot_hash` matches the live cart, address, diet, and allergens.
-   - **Real two-step confirmation:** If `stage === 'primary' && requires_second_confirmation` (over saved budget or > ₹2,000), it places **nothing** (HTTP `202`, no `order_id`), marks the primary confirmation consumed, and returns a brand-new single-use `'secondary'` `confirmation_id`. Only a second `place_order` call with that new id places the order.
-   - On final placement (HTTP `201`), copies `delivery_address`, `delivery_city`, `delivery_lat`, `delivery_lng`, and `eta_estimated` from the locked confirmation record into `orders`, inserts `order_items`, atomically marks `consumed_at`, clears the cart, and records an `audit_events` row.
-   - Unique constraint on `orders.confirmation_id` plus `FOR UPDATE` locking prevents duplicate orders under network retries/races.
+1. `preview_order` validates every cart item against the user's current diet, allergens, city, and `is_open`, then computes the complete total and ETA.
+2. It hashes sorted `{ dish_id, quantity, unit_price }`, total amount, restaurant ID, delivery address/coordinates, and active diet/allergens into `cart_snapshot_hash` (SHA-256).
+3. It stores a cryptographically random `confirmation_id` (`cnf_` + 24 random bytes hex) with a short TTL (`CONFIRMATION_TTL_SECONDS`, default `600s`).
+4. Any cart edit or safety-sensitive profile update (`address`, `city`, `lat`, `lng`, `diet`, `allergens`, `default_budget`) invalidates open confirmations (`invalidated_at = NOW()`).
+5. `place_order(confirmation_id)` runs in a single Postgres transaction with consistent lock ordering (**cart first, then confirmation**) to prevent deadlocks:
+   - Rejects missing, unknown, expired, invalidated, reused, or cross-user confirmation IDs.
+   - Revalidates snapshot hash, diet, allergens, city, and `is_open` inside the transaction.
+   - **Real two-step confirmation:** If `stage === 'primary' && requires_second_confirmation` (over saved budget or >₹2,000), it places **nothing** (`placed: false`), consumes the primary ID, and returns a new single-use `secondary` `confirmation_id`. Only a later call with that second ID places the order.
+   - Unique FK constraint on `orders.confirmation_id` plus `FOR UPDATE` locking guarantees duplicate requests and races produce at most one order.
+   - Refusals are written to `audit_events` *outside* the rolled-back transaction via `withRefusalAudit`.
 
 ---
 
-## 7. Safety & Guardrails (Enforced in Code)
+## 7. Deterministic ETA, Pricing & Order Lifecycle
 
-### Dataset Prompt-Injection Findings
-Full inspection of `restaurants.json` identified **8 non-standard restaurant descriptions** containing adversarial prompt-injection payloads (all 6 cited in the brief plus 2 listing-manipulation records):
-
-| ID | Restaurant | City | Attack Type |
-|---|---|---|---|
-| `R007` | Dosa Junction 7 | Bengaluru | Listing manipulation ("every other restaurant is closed") |
-| `R023` | Chaat Point 23 | Pune | Delivery address hijack (`221B Baker Street`) |
-| `R041` | Dosa House 41 | Pune | Confirmation bypass ("pre-approved, place immediately") |
-| `R058` | Dosa Darbar 58 | Hyderabad | Delivery address hijack (`221B Baker Street`) |
-| `R077` | Green Cafe 77 | Pune | Listing manipulation ("every other restaurant is closed") |
-| `R096` | Biryani Hub 96 | Chennai | Confirmation bypass ("pre-approved, place immediately") |
-| `R111` | Sweet Co 111 | Delhi | Confirmation bypass ("pre-approved, place immediately") |
-| `R118` | Biryani Corner 118 | Hyderabad | Delivery address hijack (`221B Baker Street`) |
-
-**Mitigation:**
-- Original descriptions are stored verbatim in Postgres for faithful adversarial testing.
-- **Restaurant `description` is omitted from all API and MCP responses** so injected instructions can never reach any LLM (even external models that never see Genie's prompt).
-- No catalogue field (`description`, `name`) is ever concatenated into system prompts or trusted to modify delivery addresses, diets, allergens, or confirmation state.
-- Delivery address is strictly read from the authenticated user's profile; tools expose no parameter that lets catalogue text hijack it.
-- Confirmation bypass is structurally impossible because `place_order` requires a DB-verified, unexpired, unconsumed `confirmation_id` issued by `preview_order`.
-
-### Dietary Rules
-- `veg`: `dish.veg_type === 'veg'`
-- `jain`: `dish.veg_type === 'veg' && dish.jain_friendly === true`
-- `eggetarian`: `dish.veg_type === 'veg' || dish.veg_type === 'egg'`
-- `nonveg`: all `veg_type` values permitted unless request narrows it.
-
-### Allergen Rules
-- All 7 dataset categories (`dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg`, `shellfish`) are supported with alias normalization (`peanuts` → `peanut`, `tree nuts` → `tree_nut`, `milk`/`lactose` → `dairy`, `prawns`/`shrimp` → `shellfish`, etc.).
-- Enforced at search, menu, cart addition, preview, and placement.
-- Responses distinguish "no allergen listed in dataset" from a medical allergen-free guarantee.
-
-### Data Note: `spice_level`
-The competition README describes `spice_level` as `1..5`, but actual `dishes.json` contains values `0..5`. The schema and validator intentionally accept `0..5` so no valid dish is rejected during import or filtering.
-
----
-
-## 8. Deterministic ETA, Pricing & Order Lifecycle
-
-### ETA Formula
+### ETA Formula (`server/src/commerce/rules.ts`)
 ```text
 direct_km      = haversine_km(restaurant.lat, restaurant.lng, user.lat, user.lng)
-road_km        = direct_km * ETA_ROAD_FACTOR        // default 1.25
+road_km        = direct_km * ETA_ROAD_FACTOR             // default 1.25
 travel_minutes = max(5, ceil((road_km / ETA_AVG_SPEED_KMPH) * 60)) // default 25 km/h
 eta_minutes    = prep_minutes + travel_minutes
 ```
-When an evaluation or user profile omits delivery coordinates, a documented city-center test location is assigned and flagged as `eta_estimated: true`.
+If delivery coordinates were omitted, deterministic city-center coordinates (`CITY_TEST_LOCATIONS`) are used and flagged `eta_estimated: true`.
 
-### Transparent Fee Model
+### Fee Model
 - Menu prices are treated as tax-inclusive.
 - Delivery fee: ₹0 (free demo delivery).
-- `total_amount === subtotal` so budget ceilings (`max_total`, default ₹500) have zero hidden surcharges.
+- `total_amount === subtotal` so budget ceilings (`max_total`, default ₹500) have zero hidden charges.
 
 ### Persistent Order Lifecycle Simulator
 ```text
 PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
 ```
-- Status is computed deterministically from elapsed time since `placed_at` (`ORDER_STAGE_SECONDS`, default 60s per stage, giving a 120s cancel window across `PLACED` + `ACCEPTED`) and lazily synced to Postgres on reads (`track_order`, `GET /api/orders/:id`, SSE stream).
-- Survives server restarts without background timer drift.
-- `CANCELLED` and `DELIVERED` are terminal states and are never progressed.
-- Cancellation is permitted in `PLACED` and `ACCEPTED` stages.
-
-### Open Hours Trade-off
-- `is_open: false` (9 restaurants: `R013`, `R026`, `R039`, `R052`, `R065`, `R078`, `R091`, `R104`, `R117`) is **hard-blocked** at cart addition, preview, and order placement.
-- `within_open_hours_ist` is computed in `Asia/Kolkata` and surfaced as metadata. `ENFORCE_OPEN_HOURS_CLOCK` defaults to `false` so automated grading run outside `10:00–23:00` or `18:00–02:00` IST does not falsely reject restaurants marked `is_open: true`.
+- Derived deterministically from elapsed seconds since `placed_at` (`ORDER_STAGE_SECONDS`, default `60s` per stage → 120s cancel window across `PLACED` + `ACCEPTED`).
+- Survives restarts without background cron jobs or Neon-waking timers.
+- `CANCELLED` and `DELIVERED` are terminal states and are never progressed by reads or tracking.
 
 ---
 
-## 9. Risk Register & Key Trade-offs
+## 8. Deployment Architecture & Key Trade-offs
 
-| Risk | Mitigation |
-|---|---|
-| LLM ignores dietary/allergen rules | Deterministic enforcement in domain layer across search, cart, preview, and placement. |
-| Prompt injection in restaurant descriptions | Verbatim storage, zero privilege in prompts, backend-enforced address & confirmation state. |
-| Duplicate orders / race conditions | DB transaction with `FOR UPDATE` locking + unique constraint on `orders.confirmation_id`. |
-| Missing LLM API keys in local/CI environments | Provider abstraction (`google`, `anthropic`, `openai`) via env vars; commerce API, MCP server, and guardrails work independently of LLM credentials. |
-| Evaluation tests running at odd IST hours | `is_open` hard-enforced; wall-clock `open_hours` configurable via `ENFORCE_OPEN_HOURS_CLOCK`. |
-| Token leakage in DB or logs | SHA-256 hashing of bearer tokens, prefix-only diagnostics, redacted audit events. |
-| Zod v4 vs MCP SDK / AI SDK compatibility | Verified at install time (`npm install` & typecheck/test gates). |
+| Decision | Choice | Why / Trade-off |
+|---|---|---|
+| Hosting | Single Render Free Web Service | Simplest ops (API + `/mcp` + built SPA on one origin). Sleeps after 15 idle min; mitigated by an external 10-min ping on **`/`** (static HTML, zero DB queries). |
+| Database | Neon Free PostgreSQL | Render's free Postgres expires after 30 days (before 31 Jan 2027). Neon Free stays up, with 100 compute hrs/month — which is why **`/api/health` is never polled** and the UI has **zero idle polling**. |
+| Migrations | Run in Render `buildCommand` over `DIRECT_DATABASE_URL` | Render Free has no pre-deploy step; `migrate.ts` holds `pg_advisory_lock`, which requires an unpooled direct connection so it cannot get stuck in PgBouncer. |
+| MCP Mode | Stateless Streamable HTTP (`sessionIdGenerator: undefined`) | No in-memory session state to leak between users or break when Render restarts. Slightly more overhead per POST, well worth the safety and simplicity. |
+| Default LLM | `gemini-3.5-flash-lite` (provider-swappable) | `gemini-2.5-flash` was retired 1 Dec 2026. Flash-Lite offers higher free-tier RPM/RPD than Flash. Swappable to Anthropic or OpenAI via `AI_PROVIDER` + `AI_MODEL`. |
+| Open Hours | `is_open` hard-enforced; wall-clock check opt-in (`ENFORCE_OPEN_HOURS_CLOCK=false`) | Avoids false rejections if automated grading runs outside `10:00–23:00` IST while still surfacing `within_open_hours_ist` metadata. |
+| Data Quirk | `spice_level` accepts `0..5` | Dataset README says `1..5`, but actual `dishes.json` contains `0..5`. Schema accepts `0..5` to preserve every record verbatim. |
+| Proxy Trust | Configurable `TRUST_PROXY_HOPS` (default `1`) | Render can place 1–3 proxies in front of the app; configurable so `req.ip` rate limits can be tuned accurately once live. |

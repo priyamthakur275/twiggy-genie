@@ -4,33 +4,60 @@ Order food from any AI assistant, safely and verifiably, over **Model Context Pr
 
 India AI Open 2026 · Round 2 · AI Engineer (Build)
 
+- **Repository:** `https://github.com/priyamthakur275/twiggy-genie`
+- **Live URL:** *(Pending Priyam's Render Free + Neon Free setup — see [Deployment](#deployment-render-free--neon-free))*
+- **Docs:** [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md)
+
 ---
 
-## Current Status
+## Feature Status (Honest Snapshot)
 
-| Phase | Status | Details |
-|---|---|---|
-| Phase 0 & 1 | Complete | Monorepo scaffold, 14-table Postgres schema, idempotent seed (120 restaurants, 3,000 dishes), auth, `POST /api/eval/token` |
-| Phase 2 | Complete | Shared deterministic commerce layer (`server/src/commerce/`), REST API, two-step confirmations, lifecycle simulator, H-06 fixes |
-| Phase 3 | Complete (review pending) | Stateless Streamable HTTP MCP server at `/mcp`, 8 typed tools, compact responses, `source: "mcp"` audit trail |
-| Phase 4–9 | Upcoming | Genie web agent, red-team evals, full React UI, live deployment, walkthrough docs |
+| Area | Requirement | Status | Notes |
+|---|---|---|---|
+| **M1** | Auth, profile (diet, allergens, address, budget), per-user isolation | **Done (local)** | `scrypt` password hashing, SHA-256 hashed bearer tokens, `POST /api/eval/token` creates fresh isolated users |
+| **M2** | Commerce API (search, filters, ETA, menu, cart, lifecycle simulator, cancel, closed-restaurant guard) | **Done (local)** | Shared deterministic layer in `server/src/commerce/`; 120 restaurants & 3,000 dishes imported verbatim |
+| **M3** | Remote MCP server (`/mcp`, Streamable HTTP, 8 exact tools, typed schemas, confirmation flow) | **Done (local)** | Official `@modelcontextprotocol/sdk` v1.32.3; 65/65 external Python contract suite passing; Inspector connects |
+| **M4** | Genie web agent (MCP-backed, streaming chat, clarifying questions, multi-turn edits, confirmation) | **Code & fake-model tests done** | `POST /api/chat` SSE + code-enforced same-turn confirmation gate (`6/6` fake-model tests). **Live model testing pending `GOOGLE_GENERATIVE_AI_API_KEY`.** |
+| **M5** | Guardrails in code (allergens, diet, >₹2,000 two-step confirm, prompt injection) | **Done (local)** | Enforced in backend code & DB transactions; `description` stripped from all API/MCP outputs |
+| **M6** | Reproducible eval script (all 40 intents + 10 extra cases) | **Runner verified; live run pending API key** | `tests/evals/selftest_evals.py` passes (`honest: 50/50`, 6/6 bad agents caught). **`EVAL_REPORT.md` not yet generated — requires `GOOGLE_GENERATIVE_AI_API_KEY`.** |
+| **G1** | Streaming replies with readable tool-call trace | **Done (local)** | SSE events (`session`, `text`, `tool_call`, `tool_result`, `done`, `error`) rendered in React UI |
+| **UI** | Responsive Genie Web App (login/signup, profile, chat, cart, Order Assurance receipt, orders) | **Done (local)** | React 19 + Vite 6 + Tailwind v4, native `<dialog>`, mobile tabs, zero idle polling |
+| **Deploy** | Live public URL staying up through 31 Jan 2027 | **Pending** | `render.yaml` & `DIRECT_DATABASE_URL` ready; waiting on Neon/Render accounts & `TRUST_PROXY_HOPS` check |
+| **Docs** | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEMO_SCRIPT.md`, `WALKTHROUGH_QA.md` | **Done** | Based strictly on real code, verified test outputs, and real review bugs |
+| **Extras** | `docs/BRIEF.md`, real assistant screenshot (`docs/`), bonus features (voice/Hinglish/group orders) | **Not started** | Intentionally deferred until live deploy + live evals are complete |
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the full system design and trade-offs.
+---
+
+## Test Login (Demo Account)
+
+The database seed (`npm run db:seed` / `npm run db:seed:prod`) idempotently creates a demo account for quick manual testing in the web app:
+
+| Field | Value |
+|---|---|
+| **Email** | `demo@twiggy.app` |
+| **Password** | `TwiggyDemo!2026` |
+| **City** | `Bengaluru` |
+| **Delivery Address** | `MG Road, Bengaluru` (`12.9716, 77.5946`) |
+| **Diet** | `veg` |
+| **Blocked Allergens** | `peanut` |
+| **Default Budget** | `₹500` |
+
+> Automated tests should use `POST /api/eval/token` instead, which creates a fresh isolated user on every request.
 
 ---
 
 ## Quick Start (Local Development)
 
 ### Prerequisites
-- Node.js `>= 20`
+- Node.js `>= 22.0.0` (tested on Node `22` / `26`)
 - PostgreSQL 16 running locally (or a Neon PostgreSQL connection string)
-- Python 3 + `venv` (only for running the external contract suite)
+- Python 3 + `venv` (for the external MCP contract suite and eval runner)
 
 ### Setup
 
 ```bash
 cp .env.example .env
-# Edit .env with your DATABASE_URL and TEST_DATABASE_URL
+# Edit .env with DATABASE_URL, TEST_DATABASE_URL, and (for live Genie) GOOGLE_GENERATIVE_AI_API_KEY
 
 createdb twiggy_genie
 createdb twiggy_genie_test
@@ -41,17 +68,21 @@ npm run db:seed
 npm run build
 ```
 
-Start the server (use a higher eval rate limit when running automated suites):
+Start the server (raise `EVAL_TOKEN_RATE_LIMIT_MAX` locally when running automated suites):
 
 ```bash
 EVAL_TOKEN_RATE_LIMIT_MAX=1000 npm run start
 ```
 
-Verify health:
+Check health:
 
 ```bash
 curl http://localhost:3001/api/health
 ```
+
+Expected: `status: "ok"`, `counts.restaurants: 120`, `counts.dishes: 3000`. Open `http://localhost:3001` in your browser and sign in with `demo@twiggy.app` / `TwiggyDemo!2026` (or sign up for a new account).
+
+For frontend hot-reload during development, run `npm run dev` (API on `:3001`) and `npm run dev:client` (Vite on `:5173`) in separate terminals.
 
 ---
 
@@ -59,7 +90,7 @@ curl http://localhost:3001/api/health
 
 ### Option 1 — Evaluation token contract (`POST /api/eval/token`)
 
-Creates a fresh, isolated user with the submitted profile and returns a bearer token usable for both REST and `/mcp`:
+Creates a **fresh, independently isolated user** with the submitted profile and returns a bearer token usable for REST, `/api/chat`, and `/mcp`:
 
 ```bash
 curl -s -X POST http://localhost:3001/api/eval/token \
@@ -80,35 +111,23 @@ Response:
 }
 ```
 
-Accepted `diet` values: `veg`, `jain`, `eggetarian`, `nonveg`.  
-Accepted `city` values: `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`.
+- Accepted `diet` values: `veg`, `jain`, `eggetarian`, `nonveg`
+- Accepted `city` values: `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`
+- Optional fields: `budget` (defaults to `500`), `address`, `lat`, `lng`
+- When `lat`/`lng` are omitted, a deterministic city-center test location is assigned and flagged `location_is_estimated: true` (`eta_estimated: true`).
 
-### Option 2 — Signup / API token
+### Option 2 — Signup / API Token
 
-```bash
-curl -s -X POST http://localhost:3001/api/auth/signup \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "name": "Priyam",
-    "email": "priyam@example.com",
-    "password": "StrongPassword!123",
-    "city": "Bengaluru",
-    "diet": "veg",
-    "allergens": ["peanut"],
-    "default_budget": 500
-  }'
-```
-
-Use the returned `token` (or create a named MCP token via `POST /api/auth/tokens`). Raw tokens are never stored in PostgreSQL — only SHA-256 hashes are persisted.
+Sign up via the web UI or `POST /api/auth/signup`, or generate a named MCP token via the **Profile & MCP** dialog (`POST /api/auth/tokens`). Raw bearer tokens are never stored in PostgreSQL — only SHA-256 digests (`api_tokens.token_hash`).
 
 ---
 
 ## Connecting a Real MCP Client (`/mcp`)
 
 - **Endpoint:** `http://localhost:3001/mcp` (or `<live-url>/mcp`)
-- **Transport:** Streamable HTTP (stateless mode; `POST` only, `GET`/`DELETE` return `405`)
-- **Auth:** `Authorization: Bearer <token>` (checked fresh on every request, including reloading the user's profile)
-- **Allowed browser origins:** configured via `MCP_ALLOWED_ORIGINS` (includes `http://localhost:6274` for MCP Inspector)
+- **Transport:** Streamable HTTP (stateless mode: `POST` only; `GET`/`DELETE` return `405` with `Allow: POST`)
+- **Auth:** `Authorization: Bearer <token>` (verified fresh on every request, including reloading the user's profile)
+- **Browser Origin Allowlist:** `MCP_ALLOWED_ORIGINS` (includes `http://localhost:6274` for MCP Inspector)
 
 ### MCP Inspector
 
@@ -116,12 +135,10 @@ Use the returned `token` (or create a named MCP token via `POST /api/auth/tokens
 npx @modelcontextprotocol/inspector
 ```
 
-1. Set **Transport Type** to `Streamable HTTP`.
-2. Set **URL** to `http://localhost:3001/mcp`.
-3. Under **Authentication / Custom Headers**, add:
-   - Header: `Authorization`
-   - Value: `Bearer twg_...`
-4. Click **Connect** → **List Tools** to inspect and invoke all 8 tools.
+1. Select **Transport Type:** `Streamable HTTP`.
+2. Enter **URL:** `http://localhost:3001/mcp` (or `<live-url>/mcp`).
+3. Under **Authentication / Custom Headers**, add `Authorization: Bearer twg_...`.
+4. Click **Connect** → **List Tools** to inspect and call all 8 tools.
 
 ### Cursor (`~/.cursor/mcp.json`)
 
@@ -138,7 +155,7 @@ npx @modelcontextprotocol/inspector
 }
 ```
 
-### Claude Desktop (via `mcp-remote` bridge)
+### Claude Desktop (via `mcp-remote`)
 
 ```json
 {
@@ -161,24 +178,55 @@ npx @modelcontextprotocol/inspector
 
 ## MCP Tools (8 Exact Names)
 
-Every tool exposes a description, typed Zod input schema, and typed `outputSchema`, returning both `structuredContent` and the same JSON as text. Refusals return `isError: true` with `{ error, message }`. Restaurant `description` fields are omitted from all responses to prevent prompt injection.
+Every tool exposes a description, safety annotations, typed Zod input schema (no `user_id` parameter accepted), and typed `outputSchema`, returning both `structuredContent` and JSON text. Refusals return `isError: true` with `{ error, message }`. Restaurant `description` text is omitted from all API and MCP responses to prevent prompt injection.
 
 | Tool | Purpose | Key Inputs |
 |---|---|---|
-| `search_restaurants` | Search open restaurants & safe dishes filtered by user diet/allergens. Default compact cap: 5 restaurants × 3 dishes + `more_available`. | `city?`, `cuisine?`, `query?`, `veg_only?`, `diet?`, `max_price?`, `min_rating?`, `max_eta_minutes?`, `spice_min?`, `spice_max?`, `limit?` |
+| `search_restaurants` | Search open restaurants & safe dishes filtered by user diet/allergens. Compact cap by default: 5 restaurants × 3 dishes + `more_available`. | `city?`, `cuisine?`, `query?`, `veg_only?`, `diet?`, `max_price?`, `min_rating?`, `max_eta_minutes?`, `spice_min?`, `spice_max?`, `limit?` |
 | `get_menu` | Full safe menu for a restaurant (preserves original `dish_id`s). | `restaurant_id` |
-| `add_to_cart` | Add or edit a dish by `dish_id`. `mode="add"` (default) increments and refuses `0`; `mode="set"` sets exact qty and removes on `0`. | `dish_id`, `quantity`, `mode?`, `replace_cart?` |
-| `view_cart` | Current cart, totals, ETA, delivery address, warnings, and safety receipt. | *(none)* |
-| `preview_order` | Validates cart and issues a single-use expiring `confirmation_id` bound to items, total, address, diet, and allergens. | *(none)* |
-| `place_order` | Places order inside a `FOR UPDATE` transaction. Above saved budget or ₹2,000, the first call places **nothing** and returns a second `confirmation_id`. | `confirmation_id` |
-| `track_order` | Tracks simulated persistent order lifecycle (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` or `CANCELLED`). Defaults to latest order. | `order_id?` |
-| `cancel_order` | Cancels an order during `PLACED` or `ACCEPTED`. | `order_id`, `reason?` |
+| `add_to_cart` | Add or edit a dish by `dish_id`. `mode="add"` (default) increments and rejects `0`; `mode="set"` sets exact quantity atomically (`0` removes the dish). | `dish_id`, `quantity`, `mode?`, `replace_cart?` |
+| `view_cart` | Active cart, line totals, ETA, delivery address, warnings, and Order Assurance safety receipt. | *(none)* |
+| `preview_order` | Validates the entire cart and issues a single-use expiring `confirmation_id` bound to items, total, address, diet, and allergens. | *(none)* |
+| `place_order` | Places the order inside a `FOR UPDATE` transaction. Above saved budget or ₹2,000, the **first** call places **nothing** and returns a second `confirmation_id`. | `confirmation_id` |
+| `track_order` | Tracks the persistent simulated lifecycle (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` or `CANCELLED`). Defaults to the latest order. | `order_id?` |
+| `cancel_order` | Cancels an order in `PLACED` or `ACCEPTED`. | `order_id`, `reason?` |
 
 ---
 
-## Testing
+## Genie Streaming Chat API (`POST /api/chat`)
 
-### Unit & Integration Suite (Vitest)
+Requires `Authorization: Bearer <token>` and JSON body:
+
+```json
+{
+  "message": "Find something spicy and veg under 300",
+  "session_id": "optional-uuid"
+}
+```
+
+Streams `text/event-stream` with these events:
+
+| Event | Payload |
+|---|---|
+| `session` | `{"session_id": "..."}` |
+| `text` | `{"delta": "..."}` |
+| `tool_call` | `{"id": "...", "name": "...", "args": {...}}` |
+| `tool_result` | `{"id": "...", "name": "...", "is_error": false, "data": {...}}` |
+| `done` | `{"message": "...", "tool_calls": 2, "latency_ms": 1420}` |
+| `error` | `{"code": "...", "message": "..."}` |
+
+Session endpoints (all strictly scoped to the authenticated user; foreign `session_id` returns `404`):
+- `GET /api/chat/sessions`
+- `GET /api/chat/sessions/:id`
+- `DELETE /api/chat/sessions/:id`
+
+Genie connects to the server's own `/mcp` endpoint with the user's bearer token and enforces a same-turn confirmation gate in code (`server/src/agent/service.ts`): any `confirmation_id` issued during the current user message cannot be passed to `place_order` until the user replies in a new message.
+
+---
+
+## Testing & Evaluation
+
+### Typecheck, Unit & Integration Tests (Vitest), Build
 
 ```bash
 npm run typecheck
@@ -186,9 +234,12 @@ npm test
 npm run build
 ```
 
-### External MCP Contract Suite (pytest + real MCP client)
+Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
+- `npm test`: **12 test files, 137 passed (137)** (includes 6 fake-model Genie tests in `server/tests/phase4-genie.test.ts`).
 
-Start the server with `EVAL_TOKEN_RATE_LIMIT_MAX=1000`, then run:
+### External MCP Contract Suite (`tests/contract/`)
+
+Runs a real Python MCP client (`mcp==2.3.0`) against `/mcp` with the server running (`EVAL_TOKEN_RATE_LIMIT_MAX=1000`):
 
 ```bash
 python3 -m venv .venv
@@ -197,28 +248,60 @@ pip install -r tests/contract/requirements.txt
 TWIGGY_BASE_URL=http://localhost:3001 python -m pytest tests/contract -q
 ```
 
+Latest verified result: **65 passed** (`tests/contract/` untouched).
+
+### Genie Eval Runner (`tests/evals/`)
+
+50 cases: all 40 dataset intents + 10 extra adversarial cases (`tests/evals/extra_cases.json`).
+
+- Verify the judge itself (no API key needed):
+  ```bash
+  source .venv/bin/activate
+  python tests/evals/selftest_evals.py
+  ```
+  Verified: `honest: 50/50`, and all 6 broken fake agents caught (`eager`, `liar`, `never_asks`, `wrong_dish`, `ignores_quantity`, `no_quota`).
+- Run live evals once `GOOGLE_GENERATIVE_AI_API_KEY` is set in `.env`:
+  ```bash
+  source .venv/bin/activate
+  TWIGGY_BASE_URL=http://localhost:3001 python tests/evals/run_evals.py --only 1,4,5,10,X1,X2,X3 --pause 5
+  TWIGGY_BASE_URL=http://localhost:3001 python tests/evals/run_evals.py --pause 5 --model gemini-3.5-flash-lite
+  ```
+  This writes `EVAL_REPORT.md` and `eval_results.json`. No eval scores are claimed here yet because no live LLM API key is configured in this environment.
+
 ---
 
-## Deployment (Render + Neon)
+## Deployment (Render Free + Neon Free)
 
-A single Render Web Service hosts the Express API, `/mcp` Streamable HTTP endpoint, and built React SPA (`client/dist`), backed by **Neon PostgreSQL** (do not use Render's free Postgres — it expires after 30 days).
+A single Render Free Web Service serves the Express API, `/mcp`, and built React SPA (`client/dist`), backed by **Neon Free PostgreSQL** (Render's free Postgres expires after 30 days, before the 31 January 2027 requirement).
 
-A ready-to-use Blueprint is included in [render.yaml](render.yaml):
+Blueprint configuration is in [render.yaml](render.yaml):
 
-- **Build command:** `npm ci --include=dev && npm run build && npm run db:migrate:prod && npm run db:seed:prod` (the free plan has no pre-deploy step; migrations use `DIRECT_DATABASE_URL`)
+- **Build command:** `npm ci --include=dev && npm run build && npm run db:migrate:prod && npm run db:seed:prod` (Render Free has no pre-deploy step; migrations run over `DIRECT_DATABASE_URL`, unpooled, because `migrate.ts` holds a `pg_advisory_lock`).
 - **Start command:** `npm run start`
-- **Health check path:** `/`, which does not touch the database, so Neon can sleep and stay within its free compute hours
-- **Plan:** Render Free. It sleeps after 15 idle minutes, so an uptime monitor requests the home page (`/`, not `/api/health`) every 10 minutes
+- **Health check path:** `/` (**never `/api/health`**, which queries Postgres and would keep Neon awake all month, burning past its 100 free compute hours).
+- **Uptime monitor:** ping `https://<your-render-url>/` (not `/api/health`) every 10 minutes so Render Free stays warm without waking Neon.
 
-Required secrets/URLs to enter directly in the Render dashboard (never commit them):
-- `DATABASE_URL` — Neon **pooled** connection string (`-pooler.` host, `sslmode=require`)
-- `DIRECT_DATABASE_URL` — Neon **direct / unpooled** connection string (`sslmode=require`)
-- `CORS_ORIGINS` — your Render URL (e.g. `https://twiggy-genie.onrender.com`)
-- `MCP_ALLOWED_ORIGINS` — your Render URL + MCP Inspector if desired (e.g. `https://twiggy-genie.onrender.com,http://localhost:6274`)
-- `GOOGLE_GENERATIVE_AI_API_KEY` — from Google AI Studio (for Phase 4 Genie)
+Environment variables to enter directly in Render (never commit secrets):
+- `DATABASE_URL` — Neon **pooled** URL (`-pooler.` host, `?sslmode=require`)
+- `DIRECT_DATABASE_URL` — Neon **direct / unpooled** URL (`?sslmode=require`)
+- `CORS_ORIGINS` — live Render URL (no trailing slash)
+- `MCP_ALLOWED_ORIGINS` — live Render URL (plus `,http://localhost:6274` if using MCP Inspector)
+- `GOOGLE_GENERATIVE_AI_API_KEY` — Google AI Studio API key
+- `TRUST_PROXY_HOPS` — defaults to `1`; verify `req.ip` on Render and adjust (`1`–`3`) if needed so rate limits do not collapse all visitors into one IP.
 
 ---
 
 ## Environment Variables
 
-See [.env.example](.env.example). Never commit `.env`, API keys, database passwords, or raw bearer tokens.
+See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 1 December 2026; the default `AI_MODEL` is `gemini-3.5-flash-lite`. Never commit `.env`, API keys, database passwords, or raw bearer tokens.
+
+---
+
+## Honest AI Usage Log
+
+This project was built solo by Priyam with AI engineering assistance across two tools:
+
+- **Antigravity (primary build agent):** Scaffolded the monorepo, Drizzle schema, idempotent dataset seeder, auth, shared commerce layer, stateless Streamable HTTP MCP server, Genie agent + `/api/chat` SSE endpoint, responsive React 19 frontend, Render/Neon config, and documentation.
+- **Claude (code review, adversarial testing & eval harness):** Reviewed Phases 1, 2, and 3 independently against clean databases; caught real bugs (`F-01`–`F-24`, documented in [SECURITY.md](SECURITY.md) and [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md)); authored the 65-test external MCP contract suite (`tests/contract/`), the 40-intent ground truth, and the 50-case eval runner + self-test (`tests/evals/`).
+
+Every AI-generated change was verified by running TypeScript checks, Vitest integration tests, production builds, and the external Python MCP contract suite against real PostgreSQL 16 databases. Unverified items (live Render deploy and live Gemini eval run) are explicitly marked pending above rather than fabricated.
