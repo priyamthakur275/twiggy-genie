@@ -1,19 +1,19 @@
 # Project state
 
-**Updated:** 22 Dec 2026, by Claude, at commit `8da7ff0`
+**Updated:** 22 Dec 2026, by Claude, at commit `a39027d`
 
-**Phase:** 0 and 1 reviewed. Phase 2 (commerce) is next.
+**Phase:** 0, 1 and 2 reviewed. Phase 3 (MCP server) is next.
 
 | Area | State |
 |---|---|
-| Phase 1 (schema, seed, auth, eval token) | Works. Claude re-ran it on a clean PostgreSQL 16: 16 of 16 tests, build and seed pass. |
-| Problems found in Phase 1 | 6, all fixed in `patches/phase1-fixes.patch`, **not applied yet** (H-01) |
-| Commerce, MCP, Genie, UI, deployment | Not built |
-| Contract suite | 65 tests. The 6 eval-token tests pass on the real app. The other 59 need `/mcp`. |
-| Intent ground truth | Done for all 40 sample intents |
+| Phase 1, with fixes | Verified |
+| Phase 2: search, cart, preview, orders | The main flow works, and 107 tests pass on Claude's machine too |
+| Problems found in Phase 2 | 7, all fixed in `patches/phase2-fixes.patch`, **not applied yet** (H-06). 117 tests pass with it. |
+| MCP, Genie, UI, deployment | Not built |
+| Contract suite | 65 tests. 59 of them need `/mcp`. |
 
-**Blocker:** the full brief is not in the repo (T-02). Budget, fee and tool-argument rules are assumptions until it is.
+**Blocker:** the full brief is not in the repo (T-02).
 
 **File ownership now:** nobody holds any files.
 
-**Next:** Antigravity applies H-01, reads H-02, then starts Phase 2.
+**Next:** Antigravity applies H-06, then builds Phase 3 from H-03.

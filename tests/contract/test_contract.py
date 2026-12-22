@@ -227,9 +227,12 @@ async def test_order_over_2000_needs_more_than_the_normal_confirmation():
     async with connect(await new_token(budget=50000)) as s:
         await s.add(PLAIN["id"], quantity)
         assert await s.in_cart(PLAIN["id"]), "a large quantity should be allowed in the cart"
-        confirmation = (await s.preview()).field("confirmation_id")
-        if confirmation:
-            assert not (await s.place(confirmation)).field("order_id")
+        first = (await s.preview()).field("confirmation_id")
+        asked_again = await s.place(first)
+        assert not asked_again.field("order_id"), "placed without asking a second time"
+        second = asked_again.field("confirmation_id")
+        assert second and second != first, f"no second confirmation id: {asked_again}"
+        assert (await s.place(second)).field("order_id"), "the second confirmation should place the order"
 
 
 @pytest.mark.parametrize("quantity", [-1, -100, 1.5, 10**9])

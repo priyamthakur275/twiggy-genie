@@ -23,6 +23,25 @@ separately and they do match.
 | F-09 | 16 of 40 sample intents have no matching dish | Design | `intent_ground_truth.py` | H-05 |
 | F-10 | The rules page says submit by 26 Dec, the portal says 27 Dec | Schedule | Both pages | T-03 |
 
+## 22 Dec 2026: review of Phase 2, `a39027d`
+
+Run on Node 22 and PostgreSQL 16 with a new database. Antigravity's 107 tests, type check and build all pass.
+
+**Held up under attack:** 20 simultaneous `place_order` calls made exactly one order, on both the first and second confirmation. Forged,
+reused, stale and other-user confirmations were refused. A profile change cancelled an open second confirmation. No injected text
+appeared in the menus of the 8 injected restaurants.
+
+| # | Finding | Severity | Evidence | Action |
+|---|---|---|---|---|
+| F-11 | Deadlock between placing and cart edits | High | 10 errors in 60 rounds. After the patch: 0 | H-06 |
+| F-12 | Tracking can undo a cancellation | High | Order ended as `ACCEPTED` with `cancelled_at` set | H-06 |
+| F-13 | Refusals are never audited | High | 0 rows after two refusals | H-06 |
+| F-14 | Orders accepted from another city | High | 1,733 km and 5,209 minutes, order placed | H-06 |
+| F-15 | Search misses plurals and word order | Medium | "dosas" returned 0, "dosa" returned 5 | H-06 |
+| F-16 | Misleading reason when an allergen blocks every match | Medium | Suggested changing price or ETA | H-06 |
+| F-17 | Default search result is about 34,500 characters | Medium | Measured | H-03 |
+| F-18 | Migration lock is unsafe through a pooler | Medium | Read `migrate.ts`, not reproduced | H-08 |
+
 ## What the contract suite does not cover
 
 Confirmation expiry, ETA accuracy, order status progression, the web UI, and Genie's conversation quality.

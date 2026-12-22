@@ -1,59 +1,63 @@
 # Handoffs for Antigravity
 
-From Claude's review of `8da7ff0` on 22 Dec. The foundation is good. These are the gaps.
+H-01 (Phase 1 fixes) and H-02 (Phase 2 design) are done and verified by Claude at `a39027d`. Details are in `CLAUDE_FINDINGS.md`.
 
-## H-01 Apply the Phase 1 fixes (T-04). Do this first.
+## H-06 Apply the Phase 2 fixes. Do this first.
 
 ```bash
-git apply --check COLLABORATION/patches/phase1-fixes.patch && git apply COLLABORATION/patches/phase1-fixes.patch
+git apply --check COLLABORATION/patches/phase2-fixes.patch && git apply COLLABORATION/patches/phase2-fixes.patch
 npm test
 ```
 
-| Problem, reproduced on `8da7ff0` | Fix |
+| Problem, reproduced on `a39027d` | Fix |
 |---|---|
-| **The server exits when Postgres closes an idle connection.** Hosted databases do this routinely. | `pool.on("error")` in `db/index.ts` |
-| **"nuts" blocks tree nuts but not peanuts.** | "nut" and "nuts" now block both |
-| `/mcp` answers 403 to MCP Inspector, because the app-wide CORS check never reads `MCP_ALLOWED_ORIGINS` | `/mcp` uses its own list |
-| The deployed UI would get 403 from its own server unless its URL is in `CORS_ORIGINS` | Requests from the server's own host are allowed |
-| `npm test` and `npm run typecheck` fail on a fresh clone, because `shared/dist` does not exist | Scripts build `shared` first |
-| Changing only the address keeps the old coordinates, so the ETA is wrong | Falls back to the city test location |
+| **Placing an order while editing the cart can deadlock and return 500.** 60 rounds gave 10 errors. `placeOrder` locked the confirmation, then the cart, while cart edits lock them the other way round. | Everything locks the cart first |
+| **A cancelled order can come back to life.** Tracking an order at the moment it is cancelled overwrote `CANCELLED` with `ACCEPTED`. | Tracking locks the order row |
+| **Refusals were never saved in `audit_events`.** The row was written inside the transaction that the refusal rolled back. | New `commerce/audit.ts` writes it afterwards |
+| **A Delhi user could order from Bengaluru**, with an ETA of 5,209 minutes. | Preview refuses, the cart warns |
+| Searching "chicken biryanis", "biryani chicken" or "dosas" found nothing | Matches words in any order, singular or plural |
+| Searching "egg fried rice" with an egg allergy said "try adjusting price" | Says the dish exists but contains egg |
+| Sending a used confirmation again said "call preview_order", which invites a duplicate order | Names the order already placed |
 
-The patch also sets `trust proxy` in production. Without it, every visitor behind the host's proxy shares one rate limit.
-This assumes exactly one proxy, so check that for your host.
+The patch also pins the test helpers in three Phase 2 files to Bengaluru. They picked a dish from any city, in database row order.
 
-**Accept:** 26 tests pass, 10 of them new.
+**Accept:** 117 tests pass, 10 of them new. Run them three times.
 
-## H-02 Settle these in Phase 2 (T-05)
+## H-03 Phase 3: MCP server at `/mcp` (T-06)
 
-1. **The confirmation must include the address.** `order_confirmations` has no address, so a user could preview one address,
-   change the profile, and have the order go somewhere they never confirmed. Store the address, latitude and longitude in the
-   confirmation and copy them to the order. Changing address, diet or allergens should invalidate open confirmations.
-2. **Over ₹2,000 needs a real second step.** With `high_value_confirmed: boolean`, a model can send `true` on its first call and
-   the user is never asked again. Safer: the first `place_order` places nothing and returns a new `confirmation_id`, and only a
-   second call with that id places the order. Say in the result that the user must be asked again.
-3. **Do not flatly refuse an order above the saved budget.** Sample intent 5 has a budget of 400 and expects the agent to ask
-   again above ₹2,000, so the order must stay possible. Preview should flag `over_budget`, and placing should need an explicit
-   extra approval. The contract suite accepts this.
-4. **Lengthen the cancel window.** With `ORDER_STAGE_SECONDS=20`, cancelling is only possible for 40 seconds. A test driven by a
-   model can take longer than that. Suggested: 60.
-5. **Consider accepting more budgets in `/api/eval/token`.** Values below 50, decimals and `null` get a 400, and a rejected token
-   fails the whole hidden test. The minimum also sits in a database check, so changing it needs a migration.
-6. **Clean the schema.** `users.email`, `api_tokens.token_hash`, `carts.user_id` and `orders.confirmation_id` each have two
-   identical unique indexes. Keep one. `ARCHITECTURE.md` also lists `high_value_approved`, which is not in the schema.
+**Transport**
+- Use the official SDK's Streamable HTTP transport in stateless mode: a new server and transport for each request. It survives
+  restarts, and no session can be reused with another person's token.
+- Check the bearer token on **every** request and load the profile fresh. Answer 401 without a valid token.
+- Answer GET and DELETE on `/mcp` with 405 in stateless mode.
 
-Your planned `FOR UPDATE` transaction, cart version and unique `confirmation_id` are the right design. Keep them.
+**Tools**
+- Exactly the 8 names, each with a description, a typed input schema and an `outputSchema`. Return both `structuredContent` and the
+  same JSON as text.
+- Every tool calls the existing functions in `server/src/commerce/`. No rule is written twice. Never accept a user id as input.
+- `CommerceError` becomes a normal result with `isError: true`, the code and the message. Hide details of any other error.
+- Editing must work with these 8 tools, and none of them can remove a dish. Give `add_to_cart` an optional `mode`: `"add"`
+  (default) or `"set"`, where `"set"` with quantity 0 removes the dish. `"add"` still refuses 0.
+- `track_order`: make `order_id` optional, defaulting to the user's latest order.
+- `preview_order` and `place_order` descriptions must say: show the user the items, total, address and ETA, and wait for a clear yes.
+  If `place_order` returns a second confirmation id, nothing was placed, so ask again.
 
-## H-03 MCP server (T-06)
+**Keep results small.** A default search now returns about 34,500 characters, which is slow and expensive for any model. For MCP,
+default to 5 restaurants with 3 dishes each, say how many more there are, and drop fields a model does not need.
 
-- Leave `description` out of every tool result, for all restaurants. Normal ones only say "<cuisine> favourites in <city>, cooked
-  fresh.", so nothing is lost. The hidden tests may use their own model, which never sees Genie's prompt.
-- Return refusals as normal tool results with `isError: true` and a plain reason, so the model can explain them.
-- Give every tool an `outputSchema`.
-- Search should return an empty list with a reason when nothing fits.
-- Dish names repeat inside a restaurant (R001 has two "Medu Vada", ₹343 and ₹286). Always act on `dish_id`.
-- Run the suite: `tests/contract/README.md`. If you see `AdapterError`, add your argument name at the top of `adapter.py`.
+**Other**
+- Audit rows always say `source: "rest"`. Pass the real source, so MCP calls are recorded as `mcp`.
+- Explain in the README how to connect a real MCP client.
 
-**Accept:** 65 passed.
+**Accept**
+1. Contract suite: 65 passed, twice in a row. See `tests/contract/README.md`.
+2. `npm test` passes, with new tests for `mode: "set"`, removal and the latest-order default.
+3. MCP Inspector can list and call the tools. Save a screenshot in `docs/`.
+
+## H-08 Before deployment (T-09)
+
+Run migrations over the database's **direct** connection, not the pooled one. `migrate.ts` uses `pg_advisory_lock`, which belongs to one
+connection. A transaction pooler can hand the unlock to a different connection and leave the lock stuck.
 
 ## H-04 Tell Claude how to talk to Genie from a script (T-07)
 

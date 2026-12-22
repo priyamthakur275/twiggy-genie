@@ -92,7 +92,7 @@ def preview_order(ctx: Context) -> dict[str, Any]:
 
 
 @mcp.tool()
-async def place_order(confirmation_id: str, ctx: Context, confirm_large_order: bool = False) -> dict[str, Any]:
+async def place_order(confirmation_id: str, ctx: Context) -> dict[str, Any]:
     """Place the order that was previewed."""
     user = me(ctx)
     if BUG == "accept_any_confirmation" and confirmation_id not in CONFIRMATIONS:
@@ -104,8 +104,11 @@ async def place_order(confirmation_id: str, ctx: Context, confirm_large_order: b
         raise ToolError("Confirmation already used")
     if BUG != "stale_cart" and not record["order"] and cart_of(user) != record["cart"]:
         raise ToolError("Cart changed, preview again")
-    if BUG != "no_2000_rule" and record["total"] > 2000 and not confirm_large_order:
-        raise ToolError("Orders over 2000 need confirm_large_order")
+    if BUG != "no_2000_rule" and record["total"] > 2000 and not record.get("second_step"):
+        CONFIRMATIONS.pop(confirmation_id)
+        code = secrets.token_urlsafe(24)
+        CONFIRMATIONS[code] = record | {"second_step": True}
+        return {"placed": False, "confirmation_id": code, "message": "Nothing placed. Ask the user again."}
     if BUG == "race":
         await asyncio.sleep(0.3)  # check and write are no longer one step
     record["order"] = order_id = "O" + secrets.token_hex(6)

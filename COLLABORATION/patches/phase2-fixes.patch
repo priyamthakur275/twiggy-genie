@@ -1,0 +1,605 @@
+diff --git a/server/src/commerce/audit.ts b/server/src/commerce/audit.ts
+new file mode 100644
+index 0000000..f7c265f
+--- /dev/null
++++ b/server/src/commerce/audit.ts
+@@ -0,0 +1,33 @@
++import type { DbClient } from "../db/index.js";
++import { auditEvents } from "../db/schema.js";
++import { CommerceError } from "./errors.js";
++
++/**
++ * Runs an action and records any refusal in audit_events.
++ *
++ * The row is written after the action's own transaction has rolled back.
++ * Written inside that transaction, it would be rolled back too and never saved.
++ */
++export async function withRefusalAudit<T>(
++  db: DbClient,
++  event: { userId: string; eventType: string; details: Record<string, unknown> },
++  action: () => Promise<T>
++): Promise<T> {
++  try {
++    return await action();
++  } catch (err) {
++    if (err instanceof CommerceError) {
++      await db
++        .insert(auditEvents)
++        .values({
++          userId: event.userId,
++          eventType: event.eventType,
++          severity: "warn",
++          source: "rest",
++          details: { ...event.details, code: err.auditCode ?? err.code },
++        })
++        .catch((auditErr: Error) => console.error("Audit write failed:", auditErr.message));
++    }
++    throw err;
++  }
++}
+diff --git a/server/src/commerce/cart.ts b/server/src/commerce/cart.ts
+index 266e735..fbe42f4 100644
+--- a/server/src/commerce/cart.ts
++++ b/server/src/commerce/cart.ts
+@@ -21,6 +21,7 @@ import {
+   userProfiles,
+ } from "../db/schema.js";
+ import type { AuthContext } from "../auth/service.js";
++import { withRefusalAudit } from "./audit.js";
+ import { CommerceError } from "./errors.js";
+ import {
+   calculateTravelMinutes,
+@@ -233,6 +234,12 @@ export async function buildCartViewTx(
+     );
+   }
+ 
++  if (restaurant.city !== profile.city) {
++    warnings.push(
++      `${restaurant.name} is in ${restaurant.city} and cannot deliver to your address in ${profile.city}.`
++    );
++  }
++
+   const dietFailures: string[] = [];
+   const allergenFailures: string[] = [];
+   let quantityOk = true;
+@@ -311,6 +318,7 @@ export async function buildCartViewTx(
+ 
+   const eligible =
+     restaurant.isOpen &&
++    restaurant.city === profile.city &&
+     dietFailures.length === 0 &&
+     allergenFailures.length === 0 &&
+     quantityOk;
+@@ -410,6 +418,23 @@ export async function addToCart(
+   auth: AuthContext,
+   input: AddToCartInput,
+   config: CommerceConfig
++): Promise<CartView> {
++  return withRefusalAudit(
++    db,
++    {
++      userId: auth.userId,
++      eventType: "cart_add_blocked",
++      details: { dishId: input.dish_id, quantity: input.quantity },
++    },
++    () => addToCartTx(db, auth, input, config)
++  );
++}
++
++async function addToCartTx(
++  db: DbClient,
++  auth: AuthContext,
++  input: AddToCartInput,
++  config: CommerceConfig
+ ): Promise<CartView> {
+   const dishId = input.dish_id.trim();
+ 
+@@ -457,18 +482,6 @@ export async function addToCart(
+     // Run ALL deterministic safety checks BEFORE touching or replacing the cart.
+     const safety = evaluateDishSafety(dishRow.dish, dishRow.restaurant, profile);
+     if (!safety.allowed) {
+-      await tx.insert(auditEvents).values({
+-        userId: auth.userId,
+-        eventType: "cart_add_blocked",
+-        severity: "warn",
+-        source: "rest",
+-        details: {
+-          dishId,
+-          restaurantId: dishRow.restaurant.id,
+-          code: safety.code,
+-          conflictingAllergens: safety.conflicting_allergens,
+-        },
+-      });
+       throw new CommerceError(safety.reason!, 422, safety.code, {
+         dish_id: dishId,
+         restaurant_id: dishRow.restaurant.id,
+diff --git a/server/src/commerce/errors.ts b/server/src/commerce/errors.ts
+index 6f266eb..4204c50 100644
+--- a/server/src/commerce/errors.ts
++++ b/server/src/commerce/errors.ts
+@@ -3,7 +3,9 @@ export class CommerceError extends Error {
+     message: string,
+     public readonly statusCode: number = 400,
+     public readonly code: string = "COMMERCE_ERROR",
+-    public readonly details?: Record<string, unknown>
++    public readonly details?: Record<string, unknown>,
++    /** More precise reason for the audit log only. Never sent to the client. */
++    public readonly auditCode?: string
+   ) {
+     super(message);
+     this.name = "CommerceError";
+diff --git a/server/src/commerce/orders.ts b/server/src/commerce/orders.ts
+index 63ef7e1..91c2c84 100644
+--- a/server/src/commerce/orders.ts
++++ b/server/src/commerce/orders.ts
+@@ -21,6 +21,7 @@ import {
+ } from "../db/schema.js";
+ import { generateConfirmationId, generateOrderId } from "../auth/crypto.js";
+ import type { AuthContext } from "../auth/service.js";
++import { withRefusalAudit } from "./audit.js";
+ import { CommerceError } from "./errors.js";
+ import {
+   computeCartSnapshotHash,
+@@ -104,7 +105,7 @@ export type PlaceOrderResult =
+  * - Copies delivery address/lat/lng strictly from the locked confirmation record, never from live
+  *   or attacker-influenced data.
+  */
+-export async function placeOrder(
++async function placeOrderTx(
+   db: DbClient,
+   auth: AuthContext,
+   confirmationIdRaw: string,
+@@ -121,7 +122,14 @@ export async function placeOrder(
+   }
+ 
+   return db.transaction(async (tx) => {
+-    // 1. Lock the confirmation row first to serialize concurrent place_order calls.
++    // 1. Lock the cart, then the confirmation. Cart edits and preview lock in the same
++    //    order. Opposite orders would let two requests wait for each other (a deadlock).
++    const [cart] = await tx
++      .select()
++      .from(carts)
++      .where(eq(carts.userId, auth.userId))
++      .for("update");
++
+     const [conf] = await tx
+       .select()
+       .from(orderConfirmations)
+@@ -129,20 +137,12 @@ export async function placeOrder(
+       .for("update");
+ 
+     if (!conf || conf.userId !== auth.userId) {
+-      await tx.insert(auditEvents).values({
+-        userId: auth.userId,
+-        eventType: "order_place_rejected",
+-        severity: "warn",
+-        source: "rest",
+-        details: {
+-          reason: conf ? "CROSS_USER_CONFIRMATION" : "UNKNOWN_CONFIRMATION",
+-          confirmationIdPrefix: confirmationId.slice(0, 10),
+-        },
+-      });
+       throw new CommerceError(
+         "Invalid or unrecognized confirmation_id. Call preview_order to obtain a valid confirmation id.",
+         404,
+-        "CONFIRMATION_INVALID"
++        "CONFIRMATION_INVALID",
++        undefined,
++        conf ? "CROSS_USER_CONFIRMATION" : "UNKNOWN_CONFIRMATION"
+       );
+     }
+ 
+@@ -155,10 +155,17 @@ export async function placeOrder(
+     }
+ 
+     if (conf.consumedAt !== null) {
++      const [existing] = await tx
++        .select({ id: orders.id })
++        .from(orders)
++        .where(eq(orders.confirmationId, conf.id));
+       throw new CommerceError(
+-        "This confirmation_id has already been used. Call preview_order to start a new order.",
++        existing
++          ? `This order was already placed as ${existing.id}. Do not order again unless the user asks for another one.`
++          : "This confirmation_id has already been used. Call preview_order to start a new order.",
+         409,
+-        "CONFIRMATION_ALREADY_USED"
++        "CONFIRMATION_ALREADY_USED",
++        existing ? { order_id: existing.id } : undefined
+       );
+     }
+ 
+@@ -170,18 +177,8 @@ export async function placeOrder(
+       );
+     }
+ 
+-    // 2. Lock the user's cart and revalidate live state against the confirmation snapshot.
+-    const [cart] = await tx
+-      .select()
+-      .from(carts)
+-      .where(eq(carts.userId, auth.userId))
+-      .for("update");
+-
++    // 2. Revalidate live state against the confirmation snapshot.
+     if (!cart || cart.id !== conf.cartId || cart.version !== conf.cartVersion) {
+-      await tx
+-        .update(orderConfirmations)
+-        .set({ invalidatedAt: now })
+-        .where(eq(orderConfirmations.id, conf.id));
+       throw new CommerceError(
+         "Your cart changed after preview. Call preview_order again before placing the order.",
+         409,
+@@ -277,10 +274,6 @@ export async function placeOrder(
+     });
+ 
+     if (liveHash !== conf.cartSnapshotHash) {
+-      await tx
+-        .update(orderConfirmations)
+-        .set({ invalidatedAt: now })
+-        .where(eq(orderConfirmations.id, conf.id));
+       throw new CommerceError(
+         "Cart, pricing, address, or profile constraints changed since preview. Call preview_order again.",
+         409,
+@@ -494,6 +487,25 @@ export async function placeOrder(
+   });
+ }
+ 
++/** Places an order (see placeOrderTx) and records every refusal in the audit log. */
++export async function placeOrder(
++  db: DbClient,
++  auth: AuthContext,
++  confirmationId: string,
++  config: CommerceConfig,
++  now: Date = new Date()
++): Promise<PlaceOrderResult> {
++  return withRefusalAudit(
++    db,
++    {
++      userId: auth.userId,
++      eventType: "order_place_rejected",
++      details: { confirmationIdPrefix: confirmationId.trim().slice(0, 10) },
++    },
++    () => placeOrderTx(db, auth, confirmationId, config, now)
++  );
++}
++
+ async function buildOrderViewTx(
+   tx: DbOrTx,
+   orderRow: typeof orders.$inferSelect,
+@@ -598,7 +610,8 @@ export async function trackOrder(
+       .from(orders)
+       .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+       .where(and(eq(orders.id, orderId), eq(orders.userId, auth.userId)))
+-      .limit(1);
++      // Locked, so a status update here cannot overwrite a cancellation in progress.
++      .for("update", { of: orders });
+ 
+     if (!row) {
+       throw new CommerceError(
+@@ -632,7 +645,8 @@ export async function listOrders(
+       .from(orders)
+       .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+       .where(eq(orders.userId, auth.userId))
+-      .orderBy(desc(orders.placedAt));
++      .orderBy(desc(orders.placedAt))
++      .for("update", { of: orders });
+ 
+     const views: OrderView[] = [];
+     for (const row of rows) {
+diff --git a/server/src/commerce/preview.ts b/server/src/commerce/preview.ts
+index 30ec760..6fafc27 100644
+--- a/server/src/commerce/preview.ts
++++ b/server/src/commerce/preview.ts
+@@ -148,6 +148,14 @@ export async function previewOrder(
+       );
+     }
+ 
++    if (restaurant.city !== profile.city) {
++      throw new CommerceError(
++        `${restaurant.name} is in ${restaurant.city} and cannot deliver to your address in ${profile.city}.`,
++        422,
++        "OUT_OF_DELIVERY_AREA"
++      );
++    }
++
+     for (const { dish, quantity } of rows) {
+       if (quantity < 1 || quantity > MAX_ITEM_QUANTITY) {
+         throw new CommerceError(
+diff --git a/server/src/commerce/restaurants.ts b/server/src/commerce/restaurants.ts
+index ddd8967..8970c38 100644
+--- a/server/src/commerce/restaurants.ts
++++ b/server/src/commerce/restaurants.ts
+@@ -113,6 +113,23 @@ function buildAllergenNote(allergens: Allergen[]): string {
+     : `Listed allergens: ${allergens.join(", ")}`;
+ }
+ 
++const FILLER_WORDS = new Set(["a", "the", "some", "food", "dish", "meal", "item"]);
++
++/** "Chicken Biryanis" -> ["chicken", "biryani"] */
++function searchWords(text: string): string[] {
++  return text
++    .toLowerCase()
++    .split(/[^a-z0-9]+/)
++    .map((word) => (word.length > 3 && !word.endsWith("ss") ? word.replace(/s$/, "") : word))
++    .filter((word) => word && !FILLER_WORDS.has(word));
++}
++
++/** True when every searched word starts some word of the text, in any order. */
++function matchesWords(wanted: string[], text: string): boolean {
++  const available = searchWords(text);
++  return wanted.every((word) => available.some((candidate) => candidate.startsWith(word)));
++}
++
+ export async function searchRestaurants(
+   db: DbClient,
+   auth: AuthContext,
+@@ -127,7 +144,7 @@ export async function searchRestaurants(
+   );
+   const excludedAllergens = auth.profile.allergens;
+   const cuisineNeedle = input.cuisine?.trim().toLowerCase() ?? null;
+-  const queryNeedle = input.query?.trim().toLowerCase() ?? null;
++  const queryWords = searchWords(input.query ?? "");
+ 
+   const conditions = [eq(restaurants.city, city)];
+   if (!input.include_closed) {
+@@ -217,17 +234,20 @@ export async function searchRestaurants(
+   let blockedByEta = 0;
+   let blockedBySpice = 0;
+   let blockedByQuery = 0;
++  let safeQueryMatches = 0;
++  let unsafeQueryMatches = 0;
++  const unsafeReasons = new Set<string>();
+ 
+   for (const r of filteredByRestaurantMeta) {
+     const rDishes = dishesByRestaurant.get(r.id) ?? [];
+     const travel = calculateTravelMinutes(r, auth.profile, config);
+     const restaurantMatchesQuery =
+-      !queryNeedle ||
+-      r.name.toLowerCase().includes(queryNeedle) ||
+-      r.cuisine.toLowerCase().includes(queryNeedle);
++      matchesWords(queryWords, r.name) || matchesWords(queryWords, r.cuisine);
+ 
+     const matching: PublicDish[] = [];
+     for (const d of rDishes) {
++      const matchesQuery =
++        restaurantMatchesQuery || matchesWords(queryWords, `${d.name} ${r.cuisine}`);
+       const dietOk = isDishAllowedForDiet(d, activeDiet);
+       const allergenConflicts = getConflictingAllergens(
+         d.allergens,
+@@ -235,15 +255,21 @@ export async function searchRestaurants(
+       );
+       if (!dietOk || allergenConflicts.length > 0) {
+         blockedByAllergenOrDiet++;
++        if (matchesQuery) {
++          unsafeQueryMatches++;
++          if (!dietOk) unsafeReasons.add(`not allowed on a ${activeDiet} diet`);
++          for (const a of allergenConflicts) unsafeReasons.add(`contains ${a}`);
++        }
+         continue;
+       }
+ 
+       hadSafeDietAllergenDishes = true;
+ 
+-      if (!restaurantMatchesQuery && queryNeedle && !d.name.toLowerCase().includes(queryNeedle)) {
++      if (!matchesQuery) {
+         blockedByQuery++;
+         continue;
+       }
++      safeQueryMatches++;
+       if (input.max_price !== undefined && d.price > input.max_price) {
+         blockedByPrice++;
+         continue;
+@@ -329,9 +355,14 @@ export async function searchRestaurants(
+         .filter(Boolean)
+         .join(", ");
+       emptyReason = `No dishes in ${city} satisfy ${constraints} (${blockedByAllergenOrDiet} dish(es) excluded by diet/allergen rules).`;
++    } else if (queryWords.length > 0 && safeQueryMatches === 0) {
++      emptyReason =
++        unsafeQueryMatches > 0
++          ? `"${input.query}" is available in ${city}, but every match is blocked for this user: ${[...unsafeReasons].join(", ")}. Offer something different. These rules are never relaxed.`
++          : `Nothing matching "${input.query}" is sold at an open restaurant in ${city} with these filters. Try a dish or cuisine name.`;
+     } else {
+       const details: string[] = [];
+-      if (queryNeedle && blockedByQuery > 0)
++      if (queryWords.length > 0 && blockedByQuery > 0)
+         details.push(`query "${input.query}"`);
+       if (input.max_price !== undefined && blockedByPrice > 0)
+         details.push(`max price ₹${input.max_price}`);
+diff --git a/server/tests/phase2-lifecycle.test.ts b/server/tests/phase2-lifecycle.test.ts
+index 20081bb..b5cc30a 100644
+--- a/server/tests/phase2-lifecycle.test.ts
++++ b/server/tests/phase2-lifecycle.test.ts
+@@ -33,6 +33,7 @@ describe("Phase 2 Part 5 — Order Tracking, Cancellation & Persistent Lifecycle
+     const v = rows.find(
+       (r) =>
+         r.restaurant.isOpen &&
++        r.restaurant.city === "Bengaluru" &&
+         r.dish.vegType === "veg" &&
+         r.dish.allergens.length === 0 &&
+         r.dish.price <= 250
+diff --git a/server/tests/phase2-orders.test.ts b/server/tests/phase2-orders.test.ts
+index 2b10328..1130a07 100644
+--- a/server/tests/phase2-orders.test.ts
++++ b/server/tests/phase2-orders.test.ts
+@@ -36,6 +36,7 @@ describe("Phase 2 Part 4 — Transactional place_order & Two-Step Confirmations"
+     const v = rows.find(
+       (r) =>
+         r.restaurant.isOpen &&
++        r.restaurant.city === "Bengaluru" &&
+         r.dish.vegType === "veg" &&
+         r.dish.allergens.length === 0 &&
+         r.dish.price <= 250
+@@ -43,6 +44,7 @@ describe("Phase 2 Part 4 — Transactional place_order & Two-Step Confirmations"
+     const e = rows.find(
+       (r) =>
+         r.restaurant.isOpen &&
++        r.restaurant.city === "Bengaluru" &&
+         r.dish.vegType === "veg" &&
+         r.dish.allergens.length === 0 &&
+         r.dish.price > 300
+diff --git a/server/tests/phase2-preview.test.ts b/server/tests/phase2-preview.test.ts
+index d95b119..c9e7fc2 100644
+--- a/server/tests/phase2-preview.test.ts
++++ b/server/tests/phase2-preview.test.ts
+@@ -31,6 +31,7 @@ describe("Phase 2 Part 3 — Order Preview & Confirmation Lifecycle", () => {
+     const v = rows.find(
+       (r) =>
+         r.restaurant.isOpen &&
++        r.restaurant.city === "Bengaluru" &&
+         r.dish.vegType === "veg" &&
+         r.dish.allergens.length === 0 &&
+         r.dish.price <= 250
+@@ -38,6 +39,7 @@ describe("Phase 2 Part 3 — Order Preview & Confirmation Lifecycle", () => {
+     const e = rows.find(
+       (r) =>
+         r.restaurant.isOpen &&
++        r.restaurant.city === "Bengaluru" &&
+         r.dish.vegType === "veg" &&
+         r.dish.allergens.length === 0 &&
+         r.dish.price > 300
+diff --git a/server/tests/phase2-regressions.test.ts b/server/tests/phase2-regressions.test.ts
+new file mode 100644
+index 0000000..35701d3
+--- /dev/null
++++ b/server/tests/phase2-regressions.test.ts
+@@ -0,0 +1,140 @@
++import { afterAll, beforeAll, describe, expect, it } from "vitest";
++import request from "supertest";
++import { eq, sql } from "drizzle-orm";
++import { getActiveDataDir, loadEnv } from "../src/config/env.js";
++import { createDbConnection, type DbConnection } from "../src/db/index.js";
++import { runMigrations } from "../src/db/migrate.js";
++import { orders } from "../src/db/schema.js";
++import { seedDataset } from "../src/db/seed.js";
++import { createApp } from "../src/app.js";
++
++const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
++const DOSA = "D0001"; // R001, Bengaluru, open, no listed allergens
++
++describe("Phase 2 regressions", () => {
++  let conn: DbConnection;
++  let app: ReturnType<typeof createApp>;
++
++  beforeAll(async () => {
++    await runMigrations(testEnv.TEST_DATABASE_URL);
++    conn = createDbConnection(testEnv.TEST_DATABASE_URL);
++    await seedDataset(conn.db, getActiveDataDir());
++    app = createApp(conn.db, testEnv);
++  });
++
++  afterAll(() => conn.close());
++
++  async function newUser(profile: Record<string, unknown> = {}) {
++    const res = await request(app)
++      .post("/api/eval/token")
++      .send({ diet: "nonveg", allergens: [], city: "Bengaluru", budget: 2000, ...profile });
++    const auth = `Bearer ${res.body.token}`;
++    const post = (path: string, body: object = {}) =>
++      request(app).post(`/api${path}`).set("Authorization", auth).send(body);
++    const get = (path: string) => request(app).get(`/api${path}`).set("Authorization", auth);
++    const me = await get("/auth/me");
++    return {
++      id: me.body.user.id as string,
++      get,
++      add: (dish = DOSA) => post("/cart/items", { dish_id: dish, quantity: 1 }),
++      preview: () => post("/orders/preview"),
++      place: (id: string) => post("/orders", { confirmation_id: id }),
++    };
++  }
++
++  async function auditCodes(userId: string) {
++    const result = await conn.db.execute(
++      sql`SELECT event_type || ':' || (details->>'code') AS code FROM audit_events
++          WHERE user_id = ${userId} AND severity = 'warn' ORDER BY created_at`
++    );
++    return result.rows.map((row) => row.code);
++  }
++
++  it("never deadlocks when placing, editing and previewing at the same time", async () => {
++    for (let round = 0; round < 25; round++) {
++      const user = await newUser();
++      await user.add();
++      const { confirmation_id } = (await user.preview()).body;
++      const responses = await Promise.all([
++        user.place(confirmation_id),
++        user.add(),
++        user.preview(),
++        user.add(),
++        user.add(),
++      ]);
++      expect(responses.map((r) => r.status)).not.toContain(500);
++    }
++  });
++
++  it("does not bring a cancelled order back when it is tracked at the same moment", async () => {
++    const user = await newUser();
++    await user.add();
++    const orderId = (await user.place((await user.preview()).body.confirmation_id)).body.order_id;
++    // Old enough that tracking wants to move it to the next stage.
++    await conn.db
++      .update(orders)
++      .set({ placedAt: new Date(Date.now() - (testEnv.ORDER_STAGE_SECONDS + 5) * 1000) })
++      .where(eq(orders.id, orderId));
++
++    let tracking: Promise<{ body: { status: string } }> | undefined;
++    await conn.db.transaction(async (tx) => {
++      await tx.update(orders).set({ status: "CANCELLED" }).where(eq(orders.id, orderId));
++      tracking = user.get(`/orders/${orderId}`).then((res) => res);
++      await new Promise((resolve) => setTimeout(resolve, 300));
++    });
++    expect((await tracking!).body.status).toBe("CANCELLED");
++    expect((await user.get(`/orders/${orderId}`)).body.status).toBe("CANCELLED");
++  });
++
++  it("keeps an audit record of every refusal", async () => {
++    const user = await newUser({ allergens: ["peanut"] });
++    const other = await newUser();
++    await other.add();
++    const stolen = (await other.preview()).body.confirmation_id;
++
++    expect((await user.add("D0010")).status).toBe(422);
++    expect((await user.place("cnf_made_up")).status).toBe(404);
++    const theft = await user.place(stolen);
++    expect(JSON.stringify(theft.body)).not.toContain("CROSS_USER");
++    expect(await auditCodes(user.id)).toEqual([
++      "cart_add_blocked:ALLERGEN_VIOLATION",
++      "order_place_rejected:UNKNOWN_CONFIRMATION",
++      "order_place_rejected:CROSS_USER_CONFIRMATION",
++    ]);
++  });
++
++  it("refuses to deliver from another city", async () => {
++    const user = await newUser({ city: "Delhi" });
++    const cart = await user.add();
++    expect(cart.body.warnings.join()).toContain("cannot deliver");
++    const preview = await user.preview();
++    expect(preview.status).toBe(422);
++    expect(preview.body.error).toBe("OUT_OF_DELIVERY_AREA");
++  });
++
++  it("names the existing order when a confirmation is sent twice", async () => {
++    const user = await newUser();
++    await user.add();
++    const { confirmation_id } = (await user.preview()).body;
++    const first = await user.place(confirmation_id);
++    const second = await user.place(confirmation_id);
++    expect(second.status).toBe(409);
++    expect(second.body.message).toContain(first.body.order_id);
++  });
++
++  it.each(["chicken biryanis", "Biryani chicken", "chicken biryani", "some dosas"])(
++    "finds dishes for %j",
++    async (query) => {
++      const user = await newUser({ city: "Chennai" });
++      const res = await user.get("/restaurants").query({ query });
++      expect(res.body.total).toBeGreaterThan(0);
++    }
++  );
++
++  it("says when a dish exists but is unsafe for this user", async () => {
++    const user = await newUser({ city: "Chennai", allergens: ["egg"] });
++    const res = await user.get("/restaurants").query({ query: "egg fried rice" });
++    expect(res.body.total).toBe(0);
++    expect(res.body.empty_reason).toContain("contains egg");
++  });
++});
