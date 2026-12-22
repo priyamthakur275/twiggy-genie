@@ -13,4 +13,7 @@
 | D-07 | No delivery fee or added tax, so total equals subtotal | Keeps budget checks simple | Antigravity's choice, check the brief |
 | D-08 | Above ₹2,000: a second confirmation id instead of a yes/no flag | A model can set a flag without asking the user | Built in Phase 2 |
 | D-09 | Restaurants deliver only within their own city | Otherwise an order can have a 5,209 minute ETA | In the Phase 2 patch, check the brief |
-| D-10 | `add_to_cart` takes `mode: "set"`, and quantity 0 removes a dish | Editing must work with only the 8 required tools | PROPOSED, check the brief |
+| D-10 | `add_to_cart` takes `mode: "set"`, and quantity 0 removes a dish | Editing must work with only the 8 required tools | Built in Phase 3, check the brief |
+| D-11 | Neon for the live database | Render's free database expires after 30 days, before 31 January | PROPOSED |
+| D-12 | Deploy before building Genie | Only the live link is scored | PROPOSED |
+| D-13 | Genie cannot preview and place in the same turn, enforced in code | The user must see the preview before agreeing | PROPOSED |

@@ -1,19 +1,18 @@
 # Project state
 
-**Updated:** 22 Dec 2026, by Claude, at commit `a39027d`
+**Updated:** 22 Dec 2026, by Claude, at commit `6ad746c`
 
-**Phase:** 0, 1 and 2 reviewed. Phase 3 (MCP server) is next.
+**Phase:** 0 to 3 reviewed. Next: deploy, then Phase 4 (Genie).
 
 | Area | State |
 |---|---|
-| Phase 1, with fixes | Verified |
-| Phase 2: search, cart, preview, orders | The main flow works, and 107 tests pass on Claude's machine too |
-| Problems found in Phase 2 | 7, all fixed in `patches/phase2-fixes.patch`, **not applied yet** (H-06). 117 tests pass with it. |
-| MCP, Genie, UI, deployment | Not built |
-| Contract suite | 65 tests. 59 of them need `/mcp`. |
+| Accounts, search, cart, orders | Verified |
+| MCP server | Verified: 65 of 65 contract tests, official Inspector connects |
+| Problems found in Phase 3 | 4, all fixed in `patches/phase3-fixes.patch`, **not applied yet** (H-09) |
+| Deployment, Genie, UI, evals | Not built |
 
-**Blocker:** the full brief is not in the repo (T-02).
+**Blockers:** the full brief is not in the repo (T-02). Deployment waits for accounts and approval (T-16).
 
-**File ownership now:** nobody holds any files.
+**File ownership now:** Claude holds `tests/evals/`.
 
-**Next:** Antigravity applies H-06, then builds Phase 3 from H-03.
+**Next:** Antigravity applies H-09, deploys (H-08), then builds Genie (H-10). Claude builds the eval runner.

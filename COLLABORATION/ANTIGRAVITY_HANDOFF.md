@@ -1,69 +1,83 @@
 # Handoffs for Antigravity
 
-H-01 (Phase 1 fixes) and H-02 (Phase 2 design) are done and verified by Claude at `a39027d`. Details are in `CLAUDE_FINDINGS.md`.
+H-01, H-02, H-03 and H-06 (Phases 1 to 3) are done and verified by Claude at `6ad746c`. Details are in `CLAUDE_FINDINGS.md`.
+Work in this order: H-09, H-08, H-10.
 
-## H-06 Apply the Phase 2 fixes. Do this first.
+## H-09 Apply the Phase 3 fixes. Do this first.
 
 ```bash
-git apply --check COLLABORATION/patches/phase2-fixes.patch && git apply COLLABORATION/patches/phase2-fixes.patch
+git apply --check COLLABORATION/patches/phase3-fixes.patch && git apply COLLABORATION/patches/phase3-fixes.patch
 npm test
 ```
 
-| Problem, reproduced on `a39027d` | Fix |
+| Problem, reproduced on `6ad746c` | Fix |
 |---|---|
-| **Placing an order while editing the cart can deadlock and return 500.** 60 rounds gave 10 errors. `placeOrder` locked the confirmation, then the cart, while cart edits lock them the other way round. | Everything locks the cart first |
-| **A cancelled order can come back to life.** Tracking an order at the moment it is cancelled overwrote `CANCELLED` with `ACCEPTED`. | Tracking locks the order row |
-| **Refusals were never saved in `audit_events`.** The row was written inside the transaction that the refusal rolled back. | New `commerce/audit.ts` writes it afterwards |
-| **A Delhi user could order from Bengaluru**, with an ETA of 5,209 minutes. | Preview refuses, the cart warns |
-| Searching "chicken biryanis", "biryani chicken" or "dosas" found nothing | Matches words in any order, singular or plural |
-| Searching "egg fried rice" with an egg allergy said "try adjusting price" | Says the dish exists but contains egg |
-| Sending a used confirmation again said "call preview_order", which invites a duplicate order | Names the order already placed |
+| **`GET /mcp` shuts the whole server down if the database is unreachable.** `void methodNotAllowed()` left a rejected promise unhandled. | Express handles the promise, so the client gets a 500 |
+| **`mode: "set"` can add up.** Five parallel calls with quantity 2 gave 10. It looked for the dish before locking the cart. | Decided inside the locked transaction |
+| **Searching "dosa" returned Butter Chicken**, because restaurant names are random ("Dosa Junction 7" sells desserts). | A restaurant name counts only when no dish or cuisine matches |
+| Outside assistants got no guidance on asking first, budgets or confirming | Server `instructions`, plus read-only and destructive hints on each tool |
 
-The patch also pins the test helpers in three Phase 2 files to Bengaluru. They picked a dish from any city, in database row order.
+**Accept:** 130 tests pass, and the contract suite still gives 65 passed.
 
-**Accept:** 117 tests pass, 10 of them new. Run them three times.
+## H-08 Deploy now, before Genie (T-09)
 
-## H-03 Phase 3: MCP server at `/mcp` (T-06)
+Priyam must first approve the public GitHub repo and create the accounts.
 
-**Transport**
-- Use the official SDK's Streamable HTTP transport in stateless mode: a new server and transport for each request. It survives
-  restarts, and no session can be reused with another person's token.
-- Check the bearer token on **every** request and load the profile fresh. Answer 401 without a valid token.
-- Answer GET and DELETE on `/mcp` with 405 in stateless mode.
+- One web service that serves the API, `/mcp` and the built client.
+- **Database: Neon, not Render's free Postgres.** Render's free database expires after 30 days, and the link must work until 31 January.
+- **A free Render web service sleeps after 15 minutes** and takes about a minute to wake. A hidden test could time out. Use a paid
+  instance, or ping `/api/health` every 10 minutes and accept some risk. Priyam decides.
+- The build needs development packages: `npm ci --include=dev && npm run build`.
+- Run migrations and the seed over Neon's **direct** connection, not the pooled one. `migrate.ts` uses `pg_advisory_lock`, which
+  belongs to one connection, and a pooler can leave it stuck.
+- Put the live address in `CORS_ORIGINS` and `MCP_ALLOWED_ORIGINS`.
+- Never point the tests at the live database.
 
-**Tools**
-- Exactly the 8 names, each with a description, a typed input schema and an `outputSchema`. Return both `structuredContent` and the
-  same JSON as text.
-- Every tool calls the existing functions in `server/src/commerce/`. No rule is written twice. Never accept a user id as input.
-- `CommerceError` becomes a normal result with `isError: true`, the code and the message. Hide details of any other error.
-- Editing must work with these 8 tools, and none of them can remove a dish. Give `add_to_cart` an optional `mode`: `"add"`
-  (default) or `"set"`, where `"set"` with quantity 0 removes the dish. `"add"` still refuses 0.
-- `track_order`: make `order_id` optional, defaulting to the user's latest order.
-- `preview_order` and `place_order` descriptions must say: show the user the items, total, address and ETA, and wait for a clear yes.
-  If `place_order` returns a second confirmation id, nothing was placed, so ask again.
+**Accept:** contract suite gives 65 passed against the live URL.
 
-**Keep results small.** A default search now returns about 34,500 characters, which is slow and expensive for any model. For MCP,
-default to 5 restaurants with 3 dishes each, say how many more there are, and drop fields a model does not need.
+## H-10 Phase 4: Genie agent (T-07)
 
-**Other**
-- Audit rows always say `source: "rest"`. Pass the real source, so MCP calls are recorded as `mcp`.
-- Explain in the README how to connect a real MCP client.
+**Model**
+- **`gemini-2.5-flash` was shut down on 1 December 2026.** Google now sends those requests to `gemini-3.5-flash-lite`. Change the default in
+  `env.ts` and `.env.example`, and check the name against Google's current model list first.
+- Free limits differ a lot by model. Developers report about 20 requests a day on Flash and 500 on Flash-Lite. One full run of the 40
+  intents needs roughly 200. Check the real limits in AI Studio.
+- If the model fails or the quota runs out, say so clearly in the chat. Never invent an answer.
+
+**Behaviour**
+- Genie connects to this app's own `/mcp` as an MCP client with the user's token. It never calls the commerce code directly.
+- Ask one short question when the request is vague: "something nice", or "make it two" with an empty cart. With one dish in the cart,
+  "make it two" means `mode: "set"`, quantity 2.
+- When nothing fits, say so and offer an alternative (H-05).
+- Check price limits against the order total.
+
+**Confirmation must be enforced in code, not only in the prompt**
+- Remember each confirmation id and the user message during which it was issued.
+- Refuse `place_order` if that id was issued while answering the **current** message. The user must see the preview and reply first. The same
+  applies to the second id for orders above ₹2,000.
+- Test this with a fake model that calls preview and place in one turn. No order may be created.
+
+**Endpoint, so that evals can be scripted**
+
+`POST /api/chat` with `Authorization: Bearer <token>` and `{"message": "...", "session_id": "optional"}`. The response is a
+`text/event-stream` with these events:
+
+| Event | Data |
+|---|---|
+| `session` | `{"session_id"}` |
+| `text` | `{"delta"}` |
+| `tool_call` | `{"id", "name", "args"}` |
+| `tool_result` | `{"id", "name", "is_error", "data"}` |
+| `done` | `{"message", "tool_calls", "latency_ms"}` |
+| `error` | `{"code", "message"}` |
+
+- Save sessions in `chat_sessions` and `chat_messages`. Another user's `session_id` gets 404.
+- Limit tool steps per message (about 10), message length, and requests per user per minute.
+- If you must change this format, write it here, because Claude is building the eval runner against it.
 
 **Accept**
-1. Contract suite: 65 passed, twice in a row. See `tests/contract/README.md`.
-2. `npm test` passes, with new tests for `mode: "set"`, removal and the latest-order default.
-3. MCP Inspector can list and call the tools. Save a screenshot in `docs/`.
-
-## H-08 Before deployment (T-09)
-
-Run migrations over the database's **direct** connection, not the pooled one. `migrate.ts` uses `pg_advisory_lock`, which belongs to one
-connection. A transaction pooler can hand the unlock to a different connection and leave the lock stuck.
-
-## H-04 Tell Claude how to talk to Genie from a script (T-07)
-
-Fill in: URL, how to authenticate, how to continue a conversation, and how to read tool calls.
-
-> (Antigravity: answer here)
+1. Tests with a fake model cover the confirmation gate, session privacy, a failed model and the step limit. They need no API key.
+2. With a real key, these four work: sample intents 1, 4, 5 and 10. Paste the transcripts.
 
 ## H-05 Sixteen of the 40 sample intents cannot be met as asked (T-07)
 

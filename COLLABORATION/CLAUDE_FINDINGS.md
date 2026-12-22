@@ -42,6 +42,21 @@ appeared in the menus of the 8 injected restaurants.
 | F-17 | Default search result is about 34,500 characters | Medium | Measured | H-03 |
 | F-18 | Migration lock is unsafe through a pooler | Medium | Read `migrate.ts`, not reproduced | H-08 |
 
+## 22 Dec 2026: review of Phase 3, `6ad746c`
+
+**Confirmed:** 125 tests, type check and build pass. The contract suite gives 65 passed twice. The official MCP Inspector (command-line
+mode) connects and lists all 8 tools. A script ran the 34 sample intents that need no question first: every possible one was ordered
+within its limits, and every impossible one was correctly empty. No model was involved.
+
+| # | Finding | Severity | Evidence | Action |
+|---|---|---|---|---|
+| F-19 | `GET /mcp` kills the server when the database is down | Critical | Process exited | H-09 |
+| F-20 | Parallel `mode: "set"` calls add up | High | Quantity 10 instead of 2, in 2 of 3 rounds | H-09 |
+| F-21 | Search returns unrelated dishes | High | "dosa" in Bengaluru: 9 of 15 dishes were not dosas | H-09 |
+| F-22 | No server instructions or tool hints | Medium | Both were empty | H-09 |
+| F-23 | Default model `gemini-2.5-flash` was shut down on 1 Dec 2026 | High | Web search, several sources | H-10 |
+| F-24 | The README has no test logins and no AI usage log, which the submission needs | Medium | Read `README.md` | Before submission |
+
 ## What the contract suite does not cover
 
 Confirmation expiry, ETA accuracy, order status progression, the web UI, and Genie's conversation quality.
