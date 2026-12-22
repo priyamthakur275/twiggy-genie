@@ -77,6 +77,19 @@ Claude fixed these directly, at Priyam's request, because Antigravity had stoppe
 | F-30 | Anyone could permanently change the public demo profile | Low | Seed kept the changes | Each deploy restores it |
 | F-31 | Anyone can create users and use up the free AI quota | Medium | 30 messages a minute per user, unlimited users | Open. Watch the quota during judging |
 
+## 22 Dec 2026: review of the first real eval run, `952a6e7`
+
+The results are genuine. The judge and the contract tests were not changed, and 142 tests pass. Reading all the conversations: no unsafe
+dish, no skipped confirmation and no false order claim. The second confirmation above ₹2,000 and over budget worked in cases 22 and X1.
+
+| # | Finding | Severity | Evidence | Fix |
+|---|---|---|---|---|
+| F-32 | The judge passed 6 poor answers | High | Cases 3, 12, 19, 26, 33 and X4 | Two new checks in `run_evals.py`. Same conversations: 43 of 50, not 49 |
+| F-33 | Genie offers dishes nobody sells | High | "chicken fried rice" in 4 cases, "chicken curry" and "mutton curry" in case 3 | Prompt rule 12, not yet tested with the real model |
+| F-34 | Genie said it would search, then stopped | Medium | X4 | Prompt rule 13, not yet tested with the real model |
+| F-35 | Replies are slow | Medium | Median 12.3 s, and 17 of 88 took over 20 s | Open. May be the free tier. Compare after deployment |
+| F-36 | The report names commit `49c58a8`, but the prompt had uncommitted changes | Low | `5ffd7e9` came later | Commit before the next run |
+
 ## What the contract suite does not cover
 
 ETA accuracy, the web UI, and Genie's conversation quality (see `tests/evals/`).

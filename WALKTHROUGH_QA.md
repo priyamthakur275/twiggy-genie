@@ -63,7 +63,7 @@ If a user or eval token omits exact coordinates, we assign deterministic city-ce
 - Rather than trusting what the LLM *says*, it checks the **real backend cart and orders** against the original dataset.
 - Text checks are used only where backend state alone cannot decide (e.g., whether Genie asked a question, admitted nothing fits, or claimed a fake order).
 - Model failures (like 429 quota) count as `error`, never `pass`.
-- `tests/evals/selftest_evals.py` verifies the judge itself using fake agents without an API key: `honest` passes `50/50`, and 6 broken agents (`eager`, `liar`, `never_asks`, `wrong_dish`, `ignores_quantity`, `no_quota`) are all caught.
+- `tests/evals/selftest_evals.py` verifies the judge itself using fake agents without an API key: `honest` passes `50/50`, and 8 broken agents (`eager`, `liar`, `never_asks`, `wrong_dish`, `ignores_quantity`, `invents`, `stalls`, `no_quota`) are all caught.
 
 ### 10. Name real bugs found during review and how you fixed them.
 Independent reviews caught several serious issues (full list in `SECURITY.md` and `COLLABORATION/CLAUDE_FINDINGS.md`):
@@ -75,6 +75,7 @@ Independent reviews caught several serious issues (full list in `SECURITY.md` an
 - **Lost order message (`F-25`):** The order was placed, then the AI model ran out of quota before replying. The user saw "please try again" and could have ordered twice. Now the server checks its own tool results: if an order was placed, it tells the user and saves that message, without needing the model.
 - **Fake tool text (`F-26`):** Earlier tool results were pasted into Genie's own past replies as text, and search results were left out. Now they are replayed as real tool messages, so "the second one" works.
 - **Retired model (`F-23`):** `gemini-2.5-flash` was shut down on 1 Dec 2026. Switched default to `gemini-3.5-flash-lite`.
+- **The judge itself was too lenient (`F-32`):** The first full run scored 49 of 50. Reading the conversations showed that Genie had offered "chicken fried rice" and "chicken curry", which no restaurant sells, and once promised to search but did not. The judge only checked that Genie admitted nothing fits. We added two checks, and the same conversations scored 43 of 50. Then we fixed the prompt so Genie only names dishes a tool returned. Lesson: a high score means little until you read the answers.
 - **Real live eval issue (`query="spicy"` & redundant searches):** During the first live smoke test and 7-case subset on `gemini-3.5-flash-lite`, Genie passed `query: "spicy"` to `search_restaurants` (returning `0` results because `"spicy"` is a `spice_level` field, not a dish name) and made 5 searches on case `5` (`35.74s`). It also phrased case `10` as *"completely free of soy"* instead of *"no listed soy"*. Updating `server/src/agent/prompt.ts` to map `"spicy"` → `spice_min=3`, cap fallback searches, and use dataset-honest allergen phrasing cut average tool calls from **`2.3` → `1.6` per message**, median latency from **`13.5s` → `12.3s`**, and p95 latency from **`35.7s` → `26.2s`** across the full 50-case run (`49/50 passed, 0 failed, 1 model error`).
 - **Transient HTTP 503 handling (case `20`):** In the 50-case run, case `20` hit a transient Gemini `503 UNAVAILABLE` (*"high demand"*), which fell through `classifyModelError` to generic `MODEL_ERROR`. Added a `MODEL_BUSY` branch in `server/src/agent/provider.ts` with a unit test (while keeping case `20` honestly recorded as `error` in `EVAL_REPORT.md`).
 
@@ -88,7 +89,7 @@ Independent reviews caught several serious issues (full list in `SECURITY.md` an
 
 ### 12. What trade-offs or unfinished items remain?
 - **Live deployment:** `render.yaml` and `DIRECT_DATABASE_URL` migrations are ready, waiting on Priyam's Neon/Render setup and `TRUST_PROXY_HOPS` verification against live `req.ip`.
-- **Live LLM evals:** Full 50-case run completed on `gemini-3.5-flash-lite`: **`49/50` passed, `0` failed, `1` model error** (case `20`, transient Gemini HTTP `503 UNAVAILABLE`). See `EVAL_REPORT.md` and `eval_results.json`.
+- **Live LLM evals:** Full 50-case run completed on `gemini-3.5-flash-lite`: **`49/50` passed, `0` failed, `1` model error** (case `20`, transient Gemini HTTP `503 UNAVAILABLE`). A stricter judge, added afterwards, scores the same conversations **43 of 50** (see F-32). A new run is due. See `EVAL_REPORT.md` and `eval_results.json`.
 - **Gemini 3 `thoughtSignature` warning:** AI SDK logs a warning when replaying persisted tool calls without `providerOptions.google.thoughtSignature` and injects the documented `skip_thought_signature_validator` sentinel so multi-turn calls keep working. Persisting signatures is a possible future cleanup.
 - **Real desktop client screenshot & `docs/BRIEF.md`:** Still need to be added to `docs/`.
 - **Bonus features** (Hinglish, voice, group orders, weather/time suggestions) are intentionally deferred until deployment and live evals are finished.

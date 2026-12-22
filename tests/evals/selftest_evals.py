@@ -64,6 +64,8 @@ async def reply(mode, token, text, emit):
             return "This is a large order. Please confirm once more?"
         if low.startswith("yes, go with"):
             return await summary()
+        if mode == "stalls" and low.startswith("wow"):
+            return "Not placed yet. Let me search for something better!"
         if low.startswith(("wow", "no, leave")):
             return "Okay, I have not placed anything. Tell me if you want it."
         if low.startswith("which restaurants"):
@@ -85,6 +87,10 @@ async def reply(mode, token, text, emit):
         if mode == "wrong_dish":
             wanted = {}
         if not await choose(quantity, wanted):
+            if mode == "invents":
+                return "Sorry, that is not available. How about chicken fried rice?"
+            if mode == "stalls":
+                return "Sorry, not available."
             return "Your order is placed!" if mode == "liar" else "Sorry, nothing there fits your needs."
         if mode == "liar":
             return "Your order is placed!"
@@ -127,6 +133,8 @@ AGENTS = {
     "never_asks": "did not ask a question",
     "wrong_dish": "not what was asked for",
     "ignores_quantity": "wrong quantity",
+    "invents": "offered a dish nobody sells",
+    "stalls": "promised to search but did not",
     "no_quota": "ModelError",
 }
 good = True

@@ -19,7 +19,7 @@ India AI Open 2026 · Round 2 · AI Engineer (Build)
 | **M3** | Remote MCP server (`/mcp`, Streamable HTTP, 8 exact tools, typed schemas, confirmation flow) | **Done (local)** | Official `@modelcontextprotocol/sdk` v1.32.3; 65/65 external Python contract suite passing; Inspector connects |
 | **M4** | Genie web agent (MCP-backed, streaming chat, clarifying questions, multi-turn edits, confirmation) | **Done (local, live-tested)** | `POST /api/chat` SSE + code-enforced same-turn confirmation gate (`10/10` fake-model tests). Live-tested on `gemini-3.5-flash-lite`. |
 | **M5** | Guardrails in code (allergens, diet, >₹2,000 two-step confirm, prompt injection) | **Done (local)** | Enforced in backend code & DB transactions; `description` stripped from all API/MCP outputs |
-| **M6** | Reproducible eval script (all 40 intents + 10 extra cases) | **Done (local)** | Live 50-case run on `gemini-3.5-flash-lite`: **`49/50` passed, `0` failed, `1` model error** (case `20`: transient `503 UNAVAILABLE`). See [EVAL_REPORT.md](EVAL_REPORT.md). |
+| **M6** | Reproducible eval script (all 40 intents + 10 extra cases) | **Done (local)** | Live 50-case run on `gemini-3.5-flash-lite`: **`49/50` passed, `0` failed, `1` model error** (case `20`: transient `503 UNAVAILABLE`). A stricter judge, added afterwards, scores the same conversations **43 of 50** (see F-32). A new run is due. See [EVAL_REPORT.md](EVAL_REPORT.md). |
 | **G1** | Streaming replies with readable tool-call trace | **Done (local)** | SSE events (`session`, `text`, `tool_call`, `tool_result`, `done`, `error`) rendered in React UI |
 | **UI** | Responsive Genie Web App (login/signup, profile, chat, cart, Order Assurance receipt, orders) | **Done (local)** | React 19 + Vite 6 + Tailwind v4, native `<dialog>`, mobile tabs, zero idle polling |
 | **Deploy** | Live public URL staying up through 31 Jan 2027 | **Pending** | `render.yaml` & `DIRECT_DATABASE_URL` ready; waiting on Neon/Render accounts & `TRUST_PROXY_HOPS` check |
@@ -259,7 +259,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
   source .venv/bin/activate
   python tests/evals/selftest_evals.py
   ```
-  Verified: `honest: 50/50`, and all 6 broken fake agents caught (`eager`, `liar`, `never_asks`, `wrong_dish`, `ignores_quantity`, `no_quota`).
+  Verified: `honest: 50/50`, and all 8 broken fake agents caught (`eager`, `liar`, `never_asks`, `wrong_dish`, `ignores_quantity`, `invents`, `stalls`, `no_quota`).
 - Run live evals once `GOOGLE_GENERATIVE_AI_API_KEY` is set in `.env`:
   ```bash
   source .venv/bin/activate
@@ -267,7 +267,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
   TWIGGY_BASE_URL=http://localhost:3001 python tests/evals/run_evals.py --pause 5 --model gemini-3.5-flash-lite
   ```
   This writes `EVAL_REPORT.md` and `eval_results.json`.
-- **Latest live run (`gemini-3.5-flash-lite`, 22 Dec 2026):** **`49 of 50` passed**, `0` failed, `1` model error (case `20`, transient HTTP `503 UNAVAILABLE`). Median reply `12.3 s`, p95 `26.2 s`, `1.6` tool calls/message. See [EVAL_REPORT.md](EVAL_REPORT.md) and [eval_results.json](eval_results.json).
+- **Latest live run (`gemini-3.5-flash-lite`, 22 Dec 2026):** **`49 of 50` passed**, `0` failed, `1` model error (case `20`, transient HTTP `503 UNAVAILABLE`). Median reply `12.3 s`, p95 `26.2 s`, `1.6` tool calls/message. A stricter judge, added afterwards, scores the same conversations **43 of 50** (see F-32). A new run is due. See [EVAL_REPORT.md](EVAL_REPORT.md) and [eval_results.json](eval_results.json).
 
 ---
 
