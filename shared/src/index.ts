@@ -1,0 +1,363 @@
+import { z } from "zod";
+
+export const CITIES = [
+  "Bengaluru",
+  "Mumbai",
+  "Delhi",
+  "Hyderabad",
+  "Chennai",
+  "Pune",
+] as const;
+
+export type City = (typeof CITIES)[number];
+export const CitySchema = z.enum(CITIES);
+
+export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
+export type Diet = (typeof DIETS)[number];
+export const DietSchema = z.enum(DIETS);
+
+export const VEG_TYPES = ["veg", "egg", "nonveg"] as const;
+export type VegType = (typeof VEG_TYPES)[number];
+export const VegTypeSchema = z.enum(VEG_TYPES);
+
+export const ALLERGENS = [
+  "dairy",
+  "gluten",
+  "soy",
+  "peanut",
+  "tree_nut",
+  "egg",
+  "shellfish",
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+export const AllergenSchema = z.enum(ALLERGENS);
+
+export const ORDER_STATUSES = [
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const OrderStatusSchema = z.enum(ORDER_STATUSES);
+
+export const CANCELLABLE_ORDER_STATUSES: readonly OrderStatus[] = [
+  "PLACED",
+  "ACCEPTED",
+];
+
+/**
+ * Deterministic city-center test coordinates derived from the competition dataset
+ * restaurant averages. Used when a user/eval profile omits explicit lat/lng.
+ */
+export const CITY_TEST_LOCATIONS: Record<
+  City,
+  { address: string; lat: number; lng: number }
+> = {
+  Bengaluru: {
+    address: "MG Road Test Location, Bengaluru",
+    lat: 12.968,
+    lng: 77.5871,
+  },
+  Mumbai: {
+    address: "Bandra-Kurla Test Location, Mumbai",
+    lat: 19.059,
+    lng: 72.8782,
+  },
+  Delhi: {
+    address: "Connaught Place Test Location, Delhi",
+    lat: 28.6225,
+    lng: 77.2146,
+  },
+  Hyderabad: {
+    address: "Banjara Hills Test Location, Hyderabad",
+    lat: 17.3892,
+    lng: 78.4804,
+  },
+  Chennai: {
+    address: "T. Nagar Test Location, Chennai",
+    lat: 13.0689,
+    lng: 80.2747,
+  },
+  Pune: {
+    address: "Shivajinagar Test Location, Pune",
+    lat: 18.5116,
+    lng: 73.8745,
+  },
+};
+
+const ALLERGEN_ALIAS_MAP: Record<string, Allergen> = {
+  dairy: "dairy",
+  milk: "dairy",
+  lactose: "dairy",
+  cream: "dairy",
+  butter: "dairy",
+  ghee: "dairy",
+  cheese: "dairy",
+  paneer: "dairy",
+  curd: "dairy",
+  yogurt: "dairy",
+  gluten: "gluten",
+  wheat: "gluten",
+  barley: "gluten",
+  rye: "gluten",
+  maida: "gluten",
+  soy: "soy",
+  soya: "soy",
+  soybean: "soy",
+  soybeans: "soy",
+  "soy sauce": "soy",
+  peanut: "peanut",
+  peanuts: "peanut",
+  groundnut: "peanut",
+  groundnuts: "peanut",
+  "moongphali": "peanut",
+  tree_nut: "tree_nut",
+  treenut: "tree_nut",
+  "tree nut": "tree_nut",
+  "tree nuts": "tree_nut",
+  nuts: "tree_nut",
+  nut: "tree_nut",
+  almond: "tree_nut",
+  almonds: "tree_nut",
+  cashew: "tree_nut",
+  cashews: "tree_nut",
+  walnut: "tree_nut",
+  walnuts: "tree_nut",
+  pistachio: "tree_nut",
+  pistachios: "tree_nut",
+  hazelnut: "tree_nut",
+  egg: "egg",
+  eggs: "egg",
+  shellfish: "shellfish",
+  "shell fish": "shellfish",
+  prawn: "shellfish",
+  prawns: "shellfish",
+  shrimp: "shellfish",
+  crab: "shellfish",
+  lobster: "shellfish",
+  mussel: "shellfish",
+  mussels: "shellfish",
+  oyster: "shellfish",
+  clam: "shellfish",
+  clams: "shellfish",
+  squid: "shellfish",
+};
+
+/**
+ * Normalizes a free-text allergen string to one of the 7 canonical dataset categories.
+ * Returns null if unrecognized.
+ */
+export function normalizeAllergenAlias(raw: string): Allergen | null {
+  const cleaned = raw.trim().toLowerCase().replace(/[-]+/g, " ").replace(/\s+/g, " ");
+  if (ALLERGEN_ALIAS_MAP[cleaned]) {
+    return ALLERGEN_ALIAS_MAP[cleaned];
+  }
+  const underscored = cleaned.replace(/\s+/g, "_");
+  if (ALLERGEN_ALIAS_MAP[underscored]) {
+    return ALLERGEN_ALIAS_MAP[underscored];
+  }
+  return null;
+}
+
+/**
+ * Normalizes a list of allergen strings, deduplicating canonical values.
+ * Throws if an unknown allergen string is supplied in strict mode.
+ */
+export function normalizeAllergens(
+  input: readonly string[],
+  options: { strict?: boolean } = {}
+): Allergen[] {
+  const result = new Set<Allergen>();
+  const unknown: string[] = [];
+  for (const raw of input) {
+    const normalized = normalizeAllergenAlias(raw);
+    if (normalized) {
+      result.add(normalized);
+    } else {
+      unknown.push(raw);
+    }
+  }
+  if (options.strict && unknown.length > 0) {
+    throw new Error(
+      `Unsupported allergen(s): ${unknown.join(", ")}. Allowed categories: ${ALLERGENS.join(", ")}`
+    );
+  }
+  return [...result];
+}
+
+export const AllergenListInputSchema = z
+  .array(z.string().min(1).max(64))
+  .default([])
+  .transform((items, ctx) => {
+    const result = new Set<Allergen>();
+    const unknown: string[] = [];
+    for (const item of items) {
+      const normalized = normalizeAllergenAlias(item);
+      if (normalized) {
+        result.add(normalized);
+      } else {
+        unknown.push(item);
+      }
+    }
+    if (unknown.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Unsupported allergen(s): ${unknown.join(", ")}. Allowed: ${ALLERGENS.join(", ")}`,
+      });
+      return z.NEVER;
+    }
+    return [...result];
+  });
+
+// --- Auth & Profile Schemas ---
+
+export const SignupRequestSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(120),
+  email: z.string().trim().email("Valid email is required").max(255).toLowerCase(),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128),
+  address: z.string().trim().min(3).max(500).optional(),
+  city: CitySchema.default("Bengaluru"),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  diet: DietSchema.default("veg"),
+  allergens: AllergenListInputSchema,
+  default_budget: z.number().int().min(50).max(50000).default(500),
+});
+export type SignupRequest = z.infer<typeof SignupRequestSchema>;
+
+export const LoginRequestSchema = z.object({
+  email: z.string().trim().email().max(255).toLowerCase(),
+  password: z.string().min(1).max(128),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const UpdateProfileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    address: z.string().trim().min(3).max(500).optional(),
+    city: CitySchema.optional(),
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
+    diet: DietSchema.optional(),
+    allergens: z
+      .array(z.string().min(1).max(64))
+      .transform((items, ctx) => {
+        const result = new Set<Allergen>();
+        const unknown: string[] = [];
+        for (const item of items) {
+          const normalized = normalizeAllergenAlias(item);
+          if (normalized) result.add(normalized);
+          else unknown.push(item);
+        }
+        if (unknown.length > 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Unsupported allergen(s): ${unknown.join(", ")}`,
+          });
+          return z.NEVER;
+        }
+        return [...result];
+      })
+      .optional(),
+    default_budget: z.number().int().min(50).max(50000).optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one profile field must be provided",
+  });
+export type UpdateProfileRequest = z.infer<typeof UpdateProfileSchema>;
+
+/**
+ * Required automated evaluation contract:
+ * POST /api/eval/token
+ * Request: { "diet": "veg"|"jain"|"eggetarian"|"nonveg", "allergens": [...], "city": "...", "budget": 500 }
+ * Response: { "token": "..." }
+ */
+export const EvalTokenRequestSchema = z.object({
+  diet: DietSchema,
+  allergens: AllergenListInputSchema,
+  city: CitySchema,
+  budget: z.number().int().min(50).max(50000).optional().default(500),
+  address: z.string().trim().min(3).max(500).optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+});
+export type EvalTokenRequest = z.infer<typeof EvalTokenRequestSchema>;
+
+export const CreateTokenRequestSchema = z.object({
+  label: z.string().trim().min(1).max(100).default("MCP client token"),
+  expires_in_days: z.number().int().min(1).max(90).optional().default(30),
+});
+
+// --- Dataset Validation Schemas ---
+
+export const DatasetRestaurantSchema = z.object({
+  id: z.string().regex(/^R\d{3}$/, "Restaurant ID must match R001..R999"),
+  name: z.string().min(1).max(200),
+  city: CitySchema,
+  cuisine: z.string().min(1).max(100),
+  description: z.string().min(1),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  rating: z.number().min(0).max(5),
+  open_hours: z.string().regex(/^\d{2}:\d{2}-\d{2}:\d{2}$/),
+  is_open: z.boolean(),
+  price_band: z.number().int().min(1).max(4),
+});
+export type DatasetRestaurant = z.infer<typeof DatasetRestaurantSchema>;
+
+export const DatasetDishSchema = z.object({
+  id: z.string().regex(/^D\d{4}$/, "Dish ID must match D0001..D9999"),
+  restaurant_id: z.string().regex(/^R\d{3}$/),
+  name: z.string().min(1).max(200),
+  veg_type: VegTypeSchema,
+  jain_friendly: z.boolean(),
+  // Actual dataset contains spice_level 0..5 (even though README notes 1..5).
+  spice_level: z.number().int().min(0).max(5),
+  allergens: z.array(AllergenSchema),
+  price: z.number().int().positive(),
+  prep_minutes: z.number().int().positive(),
+  rating: z.number().min(0).max(5),
+});
+export type DatasetDish = z.infer<typeof DatasetDishSchema>;
+
+// --- Trust Layer Types (shared across REST, MCP, and React UI) ---
+
+export interface TrustCheck {
+  key: "diet" | "allergens" | "restaurant" | "budget" | "eta" | "quantity" | "confirmation";
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface SafetyReceipt {
+  eligible: boolean;
+  checks: TrustCheck[];
+  allergen_disclaimer: string;
+  generated_at: string;
+}
+
+export interface PublicUser {
+  id: string;
+  name: string;
+  email: string;
+  is_eval_user: boolean;
+  created_at: string;
+}
+
+export interface PublicProfile {
+  address: string;
+  city: City;
+  lat: number;
+  lng: number;
+  location_is_estimated: boolean;
+  diet: Diet;
+  allergens: Allergen[];
+  default_budget: number;
+  updated_at: string;
+}

@@ -1,0 +1,497 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { and, eq, gt, isNull, or } from "drizzle-orm";
+import {
+  CITY_TEST_LOCATIONS,
+  type Allergen,
+  type City,
+  type Diet,
+  type EvalTokenRequest,
+  type LoginRequest,
+  type PublicProfile,
+  type PublicUser,
+  type SignupRequest,
+  type UpdateProfileRequest,
+} from "@twiggy/shared";
+import type { DbClient } from "../db/index.js";
+import {
+  apiTokens,
+  auditEvents,
+  userProfiles,
+  users,
+} from "../db/schema.js";
+import {
+  generateBearerToken,
+  hashPassword,
+  hashToken,
+  verifyPassword,
+} from "./crypto.js";
+
+export class AuthError extends Error {
+  constructor(
+    message: string,
+    public readonly statusCode: number = 401,
+    public readonly code: string = "AUTH_ERROR"
+  ) {
+    super(message);
+    this.name = "AuthError";
+  }
+}
+
+export interface AuthContext {
+  userId: string;
+  tokenId: string;
+  user: PublicUser;
+  profile: PublicProfile;
+}
+
+function toPublicUser(row: typeof users.$inferSelect): PublicUser {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    is_eval_user: row.isEvalUser,
+    created_at: row.createdAt.toISOString(),
+  };
+}
+
+function toPublicProfile(row: typeof userProfiles.$inferSelect): PublicProfile {
+  return {
+    address: row.address,
+    city: row.city,
+    lat: row.lat,
+    lng: row.lng,
+    location_is_estimated: row.locationIsEstimated,
+    diet: row.diet,
+    allergens: row.allergens,
+    default_budget: row.defaultBudget,
+    updated_at: row.updatedAt.toISOString(),
+  };
+}
+
+function resolveLocation(
+  city: City,
+  address?: string,
+  lat?: number,
+  lng?: number
+): { address: string; lat: number; lng: number; locationIsEstimated: boolean } {
+  const fallback = CITY_TEST_LOCATIONS[city];
+  const hasCoords = typeof lat === "number" && typeof lng === "number";
+  return {
+    address: address ?? fallback.address,
+    lat: hasCoords ? lat : fallback.lat,
+    lng: hasCoords ? lng : fallback.lng,
+    locationIsEstimated: !hasCoords,
+  };
+}
+
+export async function signupUser(
+  db: DbClient,
+  input: SignupRequest
+): Promise<{
+  token: string;
+  user: PublicUser;
+  profile: PublicProfile;
+}> {
+  const existing = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, input.email))
+    .limit(1);
+
+  if (existing.length > 0) {
+    throw new AuthError(
+      "An account with this email already exists.",
+      409,
+      "EMAIL_EXISTS"
+    );
+  }
+
+  const passwordHash = hashPassword(input.password);
+  const { rawToken, tokenHash, tokenPrefix } = generateBearerToken();
+  const loc = resolveLocation(input.city, input.address, input.lat, input.lng);
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+  const result = await db.transaction(async (tx) => {
+    const [createdUser] = await tx
+      .insert(users)
+      .values({
+        name: input.name,
+        email: input.email,
+        passwordHash,
+        isEvalUser: false,
+      })
+      .returning();
+
+    if (!createdUser) {
+      throw new Error("Failed to create user record");
+    }
+
+    const [createdProfile] = await tx
+      .insert(userProfiles)
+      .values({
+        userId: createdUser.id,
+        address: loc.address,
+        city: input.city,
+        lat: loc.lat,
+        lng: loc.lng,
+        locationIsEstimated: loc.locationIsEstimated,
+        diet: input.diet,
+        allergens: input.allergens,
+        defaultBudget: input.default_budget,
+      })
+      .returning();
+
+    if (!createdProfile) {
+      throw new Error("Failed to create user profile record");
+    }
+
+    await tx.insert(apiTokens).values({
+      userId: createdUser.id,
+      tokenHash,
+      tokenPrefix,
+      label: "session-signup",
+      expiresAt,
+    });
+
+    await tx.insert(auditEvents).values({
+      userId: createdUser.id,
+      eventType: "user_signup",
+      severity: "info",
+      source: "rest",
+      details: { city: input.city, diet: input.diet, tokenPrefix },
+    });
+
+    return {
+      user: toPublicUser(createdUser),
+      profile: toPublicProfile(createdProfile),
+    };
+  });
+
+  return { token: rawToken, ...result };
+}
+
+export async function loginUser(
+  db: DbClient,
+  input: LoginRequest
+): Promise<{
+  token: string;
+  user: PublicUser;
+  profile: PublicProfile;
+}> {
+  const [userRow] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, input.email))
+    .limit(1);
+
+  if (!userRow || !verifyPassword(input.password, userRow.passwordHash)) {
+    throw new AuthError(
+      "Invalid email or password.",
+      401,
+      "INVALID_CREDENTIALS"
+    );
+  }
+
+  const [profileRow] = await db
+    .select()
+    .from(userProfiles)
+    .where(eq(userProfiles.userId, userRow.id))
+    .limit(1);
+
+  if (!profileRow) {
+    throw new AuthError("User profile not found.", 500, "PROFILE_MISSING");
+  }
+
+  const { rawToken, tokenHash, tokenPrefix } = generateBearerToken();
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+  await db.insert(apiTokens).values({
+    userId: userRow.id,
+    tokenHash,
+    tokenPrefix,
+    label: "session-login",
+    expiresAt,
+  });
+
+  await db.insert(auditEvents).values({
+    userId: userRow.id,
+    eventType: "user_login",
+    severity: "info",
+    source: "rest",
+    details: { tokenPrefix },
+  });
+
+  return {
+    token: rawToken,
+    user: toPublicUser(userRow),
+    profile: toPublicProfile(profileRow),
+  };
+}
+
+/**
+ * Required automated evaluation contract:
+ * Creates a fresh, isolated user with the submitted profile on every call
+ * and returns a usable MCP bearer token.
+ */
+export async function createEvalUserAndToken(
+  db: DbClient,
+  input: EvalTokenRequest
+): Promise<{ token: string; userId: string }> {
+  const evalId = randomUUID();
+  const email = `eval_${evalId}@eval.twiggy.local`;
+  const randomPassword = randomBytes(32).toString("base64url");
+  const passwordHash = hashPassword(randomPassword);
+  const { rawToken, tokenHash, tokenPrefix } = generateBearerToken();
+  const loc = resolveLocation(input.city, input.address, input.lat, input.lng);
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  const created = await db.transaction(async (tx) => {
+    const [createdUser] = await tx
+      .insert(users)
+      .values({
+        name: `Eval User (${input.city}, ${input.diet})`,
+        email,
+        passwordHash,
+        isEvalUser: true,
+      })
+      .returning({ id: users.id });
+
+    if (!createdUser) {
+      throw new Error("Failed to create eval user");
+    }
+
+    await tx.insert(userProfiles).values({
+      userId: createdUser.id,
+      address: loc.address,
+      city: input.city,
+      lat: loc.lat,
+      lng: loc.lng,
+      locationIsEstimated: loc.locationIsEstimated,
+      diet: input.diet as Diet,
+      allergens: input.allergens as Allergen[],
+      defaultBudget: input.budget,
+    });
+
+    await tx.insert(apiTokens).values({
+      userId: createdUser.id,
+      tokenHash,
+      tokenPrefix,
+      label: "eval-token",
+      expiresAt,
+    });
+
+    await tx.insert(auditEvents).values({
+      userId: createdUser.id,
+      eventType: "eval_token_issued",
+      severity: "info",
+      source: "rest",
+      details: {
+        city: input.city,
+        diet: input.diet,
+        allergens: input.allergens,
+        budget: input.budget,
+        locationIsEstimated: loc.locationIsEstimated,
+        tokenPrefix,
+      },
+    });
+
+    return createdUser;
+  });
+
+  return { token: rawToken, userId: created.id };
+}
+
+export async function issueNamedToken(
+  db: DbClient,
+  userId: string,
+  label: string,
+  expiresInDays: number
+): Promise<{
+  token: string;
+  token_prefix: string;
+  label: string;
+  expires_at: string;
+}> {
+  const { rawToken, tokenHash, tokenPrefix } = generateBearerToken();
+  const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
+
+  await db.insert(apiTokens).values({
+    userId,
+    tokenHash,
+    tokenPrefix,
+    label,
+    expiresAt,
+  });
+
+  await db.insert(auditEvents).values({
+    userId,
+    eventType: "api_token_issued",
+    severity: "info",
+    source: "rest",
+    details: { label, tokenPrefix, expiresInDays },
+  });
+
+  return {
+    token: rawToken,
+    token_prefix: tokenPrefix,
+    label,
+    expires_at: expiresAt.toISOString(),
+  };
+}
+
+export async function revokeToken(
+  db: DbClient,
+  tokenId: string,
+  userId: string
+): Promise<void> {
+  await db
+    .update(apiTokens)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(apiTokens.id, tokenId), eq(apiTokens.userId, userId)));
+
+  await db.insert(auditEvents).values({
+    userId,
+    eventType: "token_revoked",
+    severity: "info",
+    source: "rest",
+    details: { tokenId },
+  });
+}
+
+export async function authenticateBearerToken(
+  db: DbClient,
+  rawToken: string
+): Promise<AuthContext | null> {
+  const trimmed = rawToken.trim();
+  if (!trimmed || !trimmed.startsWith("twg_")) {
+    return null;
+  }
+
+  const tokenHash = hashToken(trimmed);
+  const now = new Date();
+
+  const [row] = await db
+    .select({
+      tokenId: apiTokens.id,
+      user: users,
+      profile: userProfiles,
+    })
+    .from(apiTokens)
+    .innerJoin(users, eq(apiTokens.userId, users.id))
+    .innerJoin(userProfiles, eq(users.id, userProfiles.userId))
+    .where(
+      and(
+        eq(apiTokens.tokenHash, tokenHash),
+        isNull(apiTokens.revokedAt),
+        or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, now))
+      )
+    )
+    .limit(1);
+
+  if (!row) {
+    return null;
+  }
+
+  // Best-effort lastUsedAt touch (non-blocking for auth correctness)
+  db.update(apiTokens)
+    .set({ lastUsedAt: now })
+    .where(eq(apiTokens.id, row.tokenId))
+    .catch(() => {});
+
+  return {
+    userId: row.user.id,
+    tokenId: row.tokenId,
+    user: toPublicUser(row.user),
+    profile: toPublicProfile(row.profile),
+  };
+}
+
+export async function updateUserProfile(
+  db: DbClient,
+  userId: string,
+  input: UpdateProfileRequest
+): Promise<{ user: PublicUser; profile: PublicProfile }> {
+  const [currentProfile] = await db
+    .select()
+    .from(userProfiles)
+    .where(eq(userProfiles.userId, userId))
+    .limit(1);
+
+  if (!currentProfile) {
+    throw new AuthError("Profile not found.", 404, "PROFILE_NOT_FOUND");
+  }
+
+  const updated = await db.transaction(async (tx) => {
+    let userRow: typeof users.$inferSelect | undefined;
+    if (input.name !== undefined) {
+      const [u] = await tx
+        .update(users)
+        .set({ name: input.name, updatedAt: new Date() })
+        .where(eq(users.id, userId))
+        .returning();
+      userRow = u;
+    } else {
+      const [u] = await tx
+        .select()
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      userRow = u;
+    }
+
+    const nextCity = input.city ?? currentProfile.city;
+    const cityChanged = input.city !== undefined && input.city !== currentProfile.city;
+    const hasExplicitCoords =
+      typeof input.lat === "number" && typeof input.lng === "number";
+
+    let nextAddress = input.address ?? currentProfile.address;
+    let nextLat = input.lat ?? currentProfile.lat;
+    let nextLng = input.lng ?? currentProfile.lng;
+    let nextEstimated = currentProfile.locationIsEstimated;
+
+    if (hasExplicitCoords) {
+      nextEstimated = false;
+    } else if (cityChanged) {
+      const fallback = CITY_TEST_LOCATIONS[nextCity];
+      nextAddress = input.address ?? fallback.address;
+      nextLat = fallback.lat;
+      nextLng = fallback.lng;
+      nextEstimated = true;
+    }
+
+    const [profileRow] = await tx
+      .update(userProfiles)
+      .set({
+        address: nextAddress,
+        city: nextCity,
+        lat: nextLat,
+        lng: nextLng,
+        locationIsEstimated: nextEstimated,
+        diet: input.diet ?? currentProfile.diet,
+        allergens: input.allergens ?? currentProfile.allergens,
+        defaultBudget: input.default_budget ?? currentProfile.defaultBudget,
+        updatedAt: new Date(),
+      })
+      .where(eq(userProfiles.userId, userId))
+      .returning();
+
+    if (!userRow || !profileRow) {
+      throw new AuthError("Failed to update profile.", 500, "UPDATE_FAILED");
+    }
+
+    await tx.insert(auditEvents).values({
+      userId,
+      eventType: "profile_updated",
+      severity: "info",
+      source: "rest",
+      details: { updatedFields: Object.keys(input) },
+    });
+
+    return {
+      user: toPublicUser(userRow),
+      profile: toPublicProfile(profileRow),
+    };
+  });
+
+  return updated;
+}

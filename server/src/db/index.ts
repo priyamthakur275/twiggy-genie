@@ -1,0 +1,43 @@
+import pg from "pg";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import * as schema from "./schema.js";
+
+const { Pool } = pg;
+
+export type DbClient = NodePgDatabase<typeof schema>;
+
+export interface DbConnection {
+  pool: pg.Pool;
+  db: DbClient;
+  close: () => Promise<void>;
+}
+
+function shouldUseSsl(connectionString: string): boolean {
+  return (
+    connectionString.includes("neon.tech") ||
+    connectionString.includes("sslmode=require") ||
+    connectionString.includes("supabase.co")
+  );
+}
+
+export function createDbConnection(connectionString: string): DbConnection {
+  const pool = new Pool({
+    connectionString,
+    ssl: shouldUseSsl(connectionString)
+      ? { rejectUnauthorized: true }
+      : undefined,
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+  });
+
+  const db = drizzle(pool, { schema });
+
+  return {
+    pool,
+    db,
+    close: async () => {
+      await pool.end();
+    },
+  };
+}
