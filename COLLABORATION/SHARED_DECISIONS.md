@@ -17,3 +17,4 @@
 | D-11 | Neon for the live database | Render's free database expires after 30 days, before 31 January | PROPOSED |
 | D-12 | Deploy before building Genie | Only the live link is scored | PROPOSED |
 | D-13 | Genie cannot preview and place in the same turn, enforced in code | The user must see the preview before agreeing | PROPOSED |
+| D-14 | Render's free plan with a monitor on `/`, and a health check that skips the database | Priyam has no paid plan. This stays within the free limits of Render and Neon | AGREED |

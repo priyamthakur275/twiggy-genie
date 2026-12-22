@@ -2,12 +2,15 @@ services:
   - type: web
     name: twiggy-genie
     runtime: node
-    plan: starter
+    plan: free
     region: singapore
-    buildCommand: npm ci --include=dev && npm run build
-    preDeployCommand: npm run db:migrate:prod && npm run db:seed:prod
+    # The free plan has no pre-deploy step, so the database is prepared during the build.
+    # If that fails, the build fails and the previous version stays live.
+    buildCommand: npm ci --include=dev && npm run build && npm run db:migrate:prod && npm run db:seed:prod
     startCommand: npm run start
-    healthCheckPath: /api/health
+    # Not /api/health: Render checks every few seconds, and a check that queries the database
+    # would keep Neon awake all month and use up its free compute hours.
+    healthCheckPath: /
     envVars:
       - key: NODE_VERSION
         value: "22"

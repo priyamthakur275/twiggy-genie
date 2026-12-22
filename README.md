@@ -205,11 +205,10 @@ A single Render Web Service hosts the Express API, `/mcp` Streamable HTTP endpoi
 
 A ready-to-use Blueprint is included in [render.yaml](render.yaml):
 
-- **Build command:** `npm ci --include=dev && npm run build`
-- **Pre-deploy command:** `npm run db:migrate:prod && npm run db:seed:prod` (uses `DIRECT_DATABASE_URL` so `pg_advisory_lock` runs on an unpooled connection)
+- **Build command:** `npm ci --include=dev && npm run build && npm run db:migrate:prod && npm run db:seed:prod` (the free plan has no pre-deploy step; migrations use `DIRECT_DATABASE_URL`)
 - **Start command:** `npm run start`
-- **Health check path:** `/api/health`
-- **Recommended plan:** Render **Starter** (avoids the 15-minute free-tier sleep & cold start during automated grading)
+- **Health check path:** `/`, which does not touch the database, so Neon can sleep and stay within its free compute hours
+- **Plan:** Render Free. It sleeps after 15 idle minutes, so an uptime monitor requests the home page (`/`, not `/api/health`) every 10 minutes
 
 Required secrets/URLs to enter directly in the Render dashboard (never commit them):
 - `DATABASE_URL` — Neon **pooled** connection string (`-pooler.` host, `sslmode=require`)

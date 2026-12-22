@@ -1,7 +1,7 @@
 # Handoffs for Antigravity
 
 H-01, H-02, H-03 and H-06 (Phases 1 to 3) are done and verified by Claude at `6ad746c`. Details are in `CLAUDE_FINDINGS.md`.
-Work in this order: H-09, H-08, H-10.
+H-09 is applied and verified at `a0f5e34`. Next: finish H-08 once the live URL exists, then H-10.
 
 ## H-09 Apply the Phase 3 fixes. Do this first.
 
@@ -25,13 +25,18 @@ Priyam must first approve the public GitHub repo and create the accounts.
 
 - One web service that serves the API, `/mcp` and the built client.
 - **Database: Neon, not Render's free Postgres.** Render's free database expires after 30 days, and the link must work until 31 January.
-- **A free Render web service sleeps after 15 minutes** and takes about a minute to wake. A hidden test could time out. Use a paid
-  instance, or ping `/api/health` every 10 minutes and accept some risk. Priyam decides.
-- The build needs development packages: `npm ci --include=dev && npm run build`.
+- **Decided: Render's free plan.** It sleeps after 15 minutes, so an outside monitor requests `/` every 10 minutes.
+- **Never use `/api/health` for the Render health check or the monitor.** It queries the database, which would keep Neon awake all month.
+  That needs about 186 compute hours at the smallest size, and Neon's free plan includes 100. The site would go down mid-month.
+- For the same reason, do not add background jobs or polling that touch the database while nobody is using the app.
+- Free hours are 750 a month for all free services together, so run only this one. Render may also restart it at any time.
+- Migrations and the seed run in `buildCommand`, because the free plan has no pre-deploy step.
 - Run migrations and the seed over Neon's **direct** connection, not the pooled one. `migrate.ts` uses `pg_advisory_lock`, which
   belongs to one connection, and a pooler can leave it stuck.
 - Put the live address in `CORS_ORIGINS` and `MCP_ALLOWED_ORIGINS`.
-- Never point the tests at the live database.
+- Never point `npm test` at the live database.
+- `trust proxy` is 1, but Render users report 3 proxies in front of an app. If it is wrong, all visitors share one rate limit. Once live,
+  compare `req.ip` with your real address, and set the number that matches.
 
 **Accept:** contract suite gives 65 passed against the live URL.
 
@@ -77,7 +82,8 @@ Priyam must first approve the public GitHub repo and create the accounts.
 
 **Accept**
 1. Tests with a fake model cover the confirmation gate, session privacy, a failed model and the step limit. They need no API key.
-2. With a real key, these four work: sample intents 1, 4, 5 and 10. Paste the transcripts.
+2. With a real key, run `python tests/evals/run_evals.py --only 1,4,5,10,X1,X2,X3 --pause 5` and paste the output.
+   See `tests/evals/README.md`. Do not edit the cases or the judge to get a pass. If one is wrong, say why here.
 
 ## H-05 Sixteen of the 40 sample intents cannot be met as asked (T-07)
 

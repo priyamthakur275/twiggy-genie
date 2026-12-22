@@ -1,18 +1,18 @@
 # Project state
 
-**Updated:** 22 Dec 2026, by Claude, at commit `6ad746c`
+**Updated:** 22 Dec 2026, by Claude, at commit `a0f5e34`
 
-**Phase:** 0 to 3 reviewed. Next: deploy, then Phase 4 (Genie).
+**Phase:** 0 to 3 verified. Waiting for the first deployment, then Phase 4 (Genie).
 
 | Area | State |
 |---|---|
-| Accounts, search, cart, orders | Verified |
-| MCP server | Verified: 65 of 65 contract tests, official Inspector connects |
-| Problems found in Phase 3 | 4, all fixed in `patches/phase3-fixes.patch`, **not applied yet** (H-09) |
-| Deployment, Genie, UI, evals | Not built |
+| Accounts, search, cart, orders, MCP | Verified on a fresh clone from GitHub: 131 tests, 65 of 65 contract tests |
+| Deployment files | Verified: the exact Render build, migrate, seed and start commands work on a clean database. Not deployed yet. |
+| Eval runner | Ready and self-tested. Waits for Genie. |
+| Genie, UI | Not built |
 
-**Blockers:** the full brief is not in the repo (T-02). Deployment waits for accounts and approval (T-16).
+**Blockers:** Priyam must create the Neon and Render services (T-16) and add the full brief (T-02).
 
-**File ownership now:** Claude holds `tests/evals/`.
+**File ownership now:** nobody holds any files.
 
-**Next:** Antigravity applies H-09, deploys (H-08), then builds Genie (H-10). Claude builds the eval runner.
+**Next:** deploy, run the contract suite on the live URL, then build Genie (H-10).
