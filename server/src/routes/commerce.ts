@@ -13,6 +13,7 @@ import {
   updateCartItem,
   viewCart,
 } from "../commerce/cart.js";
+import { previewOrder } from "../commerce/preview.js";
 import { getRestaurantMenu, searchRestaurants } from "../commerce/restaurants.js";
 import type { CommerceConfig } from "../commerce/rules.js";
 
@@ -164,6 +165,17 @@ export function createCommerceRouter(
     try {
       const cart = await clearCart(db, req.auth!, config);
       res.status(200).json(cart);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // --- Order Preview Route ---
+
+  router.post("/orders/preview", requireAuth, async (req, res, next) => {
+    try {
+      const preview = await previewOrder(db, req.auth!, config);
+      res.status(200).json(preview);
     } catch (err) {
       next(err);
     }

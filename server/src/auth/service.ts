@@ -16,6 +16,7 @@ import type { DbClient } from "../db/index.js";
 import {
   apiTokens,
   auditEvents,
+  orderConfirmations,
   userProfiles,
   users,
 } from "../db/schema.js";
@@ -480,12 +481,37 @@ export async function updateUserProfile(
       throw new AuthError("Failed to update profile.", 500, "UPDATE_FAILED");
     }
 
+    const safetySensitiveChange =
+      input.address !== undefined ||
+      input.city !== undefined ||
+      input.lat !== undefined ||
+      input.lng !== undefined ||
+      input.diet !== undefined ||
+      input.allergens !== undefined ||
+      input.default_budget !== undefined;
+
+    if (safetySensitiveChange) {
+      await tx
+        .update(orderConfirmations)
+        .set({ invalidatedAt: new Date() })
+        .where(
+          and(
+            eq(orderConfirmations.userId, userId),
+            isNull(orderConfirmations.consumedAt),
+            isNull(orderConfirmations.invalidatedAt)
+          )
+        );
+    }
+
     await tx.insert(auditEvents).values({
       userId,
       eventType: "profile_updated",
       severity: "info",
       source: "rest",
-      details: { updatedFields: Object.keys(input) },
+      details: {
+        updatedFields: Object.keys(input),
+        invalidatedConfirmations: safetySensitiveChange,
+      },
     });
 
     return {
