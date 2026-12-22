@@ -21,7 +21,7 @@ import {
 } from "../db/schema.js";
 import { generateConfirmationId, generateOrderId } from "../auth/crypto.js";
 import type { AuthContext } from "../auth/service.js";
-import { withRefusalAudit } from "./audit.js";
+import { withRefusalAudit, type AuditSource } from "./audit.js";
 import { CommerceError } from "./errors.js";
 import {
   computeCartSnapshotHash,
@@ -110,7 +110,8 @@ async function placeOrderTx(
   auth: AuthContext,
   confirmationIdRaw: string,
   config: CommerceConfig,
-  now: Date = new Date()
+  now: Date = new Date(),
+  source: AuditSource = "rest"
 ): Promise<PlaceOrderResult> {
   const confirmationId = confirmationIdRaw.trim();
   if (!confirmationId) {
@@ -333,7 +334,7 @@ async function placeOrderTx(
         userId: auth.userId,
         eventType: "order_second_confirmation_required",
         severity: "info",
-        source: "rest",
+        source,
         details: {
           parentPrefix: conf.id.slice(0, 10),
           secondaryPrefix: secondaryId.slice(0, 10),
@@ -428,7 +429,7 @@ async function placeOrderTx(
       userId: auth.userId,
       eventType: "order_placed",
       severity: "info",
-      source: "rest",
+      source,
       details: {
         orderId,
         restaurantId: restaurant.id,
@@ -493,16 +494,18 @@ export async function placeOrder(
   auth: AuthContext,
   confirmationId: string,
   config: CommerceConfig,
-  now: Date = new Date()
+  now: Date = new Date(),
+  source: AuditSource = "rest"
 ): Promise<PlaceOrderResult> {
   return withRefusalAudit(
     db,
     {
       userId: auth.userId,
       eventType: "order_place_rejected",
+      source,
       details: { confirmationIdPrefix: confirmationId.trim().slice(0, 10) },
     },
-    () => placeOrderTx(db, auth, confirmationId, config, now)
+    () => placeOrderTx(db, auth, confirmationId, config, now, source)
   );
 }
 
@@ -664,7 +667,8 @@ export async function cancelOrder(
   auth: AuthContext,
   input: { order_id: string; reason?: string },
   config: CommerceConfig,
-  now: Date = new Date()
+  now: Date = new Date(),
+  source: AuditSource = "rest"
 ): Promise<OrderView> {
   const orderId = input.order_id.trim();
   return db.transaction(async (tx) => {
@@ -735,7 +739,7 @@ export async function cancelOrder(
       userId: auth.userId,
       eventType: "order_cancelled",
       severity: "info",
-      source: "rest",
+      source,
       details: {
         orderId,
         previousStatus: currentStatus,

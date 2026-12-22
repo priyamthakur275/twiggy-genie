@@ -21,7 +21,7 @@ import {
   userProfiles,
 } from "../db/schema.js";
 import type { AuthContext } from "../auth/service.js";
-import { withRefusalAudit } from "./audit.js";
+import { withRefusalAudit, type AuditSource } from "./audit.js";
 import { CommerceError } from "./errors.js";
 import {
   calculateTravelMinutes,
@@ -417,16 +417,18 @@ export async function addToCart(
   db: DbClient,
   auth: AuthContext,
   input: AddToCartInput,
-  config: CommerceConfig
+  config: CommerceConfig,
+  source: AuditSource = "rest"
 ): Promise<CartView> {
   return withRefusalAudit(
     db,
     {
       userId: auth.userId,
       eventType: "cart_add_blocked",
+      source,
       details: { dishId: input.dish_id, quantity: input.quantity },
     },
-    () => addToCartTx(db, auth, input, config)
+    () => addToCartTx(db, auth, input, config, source)
   );
 }
 
@@ -434,7 +436,8 @@ async function addToCartTx(
   db: DbClient,
   auth: AuthContext,
   input: AddToCartInput,
-  config: CommerceConfig
+  config: CommerceConfig,
+  source: AuditSource
 ): Promise<CartView> {
   const dishId = input.dish_id.trim();
 
@@ -556,7 +559,7 @@ async function addToCartTx(
       userId: auth.userId,
       eventType: "cart_item_added",
       severity: "info",
-      source: "rest",
+      source,
       details: {
         dishId,
         restaurantId: dishRow.restaurant.id,

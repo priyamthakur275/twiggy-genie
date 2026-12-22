@@ -14,6 +14,7 @@ import { buildCommerceConfig } from "./commerce/rules.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createCommerceRouter } from "./routes/commerce.js";
 import { createEvalRouter } from "./routes/eval.js";
+import { createMcpRouter } from "./mcp/router.js";
 import { parseOriginList, type AppEnv } from "./config/env.js";
 
 function hostOf(origin: string): string | null {
@@ -89,6 +90,7 @@ export function createApp(db: DbClient, appEnv: AppEnv) {
   });
 
   const commerceConfig = buildCommerceConfig(appEnv);
+  app.use("/mcp", createMcpRouter(db, commerceConfig));
   app.use("/api", createAuthRouter(db));
   app.use("/api", createEvalRouter(db, appEnv.EVAL_TOKEN_RATE_LIMIT_MAX));
   app.use("/api", createCommerceRouter(db, commerceConfig));

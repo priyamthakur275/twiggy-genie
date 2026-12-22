@@ -19,6 +19,7 @@ import {
 import { generateConfirmationId } from "../auth/crypto.js";
 import type { AuthContext } from "../auth/service.js";
 import { invalidateOpenConfirmations, type CartItemView } from "./cart.js";
+import type { AuditSource } from "./audit.js";
 import { CommerceError } from "./errors.js";
 import {
   calculateTravelMinutes,
@@ -73,7 +74,8 @@ export async function previewOrder(
   db: DbClient,
   auth: AuthContext,
   config: CommerceConfig,
-  now: Date = new Date()
+  now: Date = new Date(),
+  source: AuditSource = "rest"
 ): Promise<PreviewOrderResult> {
   return db.transaction(async (tx) => {
     const [profile] = await tx
@@ -275,7 +277,7 @@ export async function previewOrder(
       userId: auth.userId,
       eventType: "order_preview_created",
       severity: "info",
-      source: "rest",
+      source,
       details: {
         confirmationIdPrefix: confirmationId.slice(0, 10),
         restaurantId: restaurant.id,

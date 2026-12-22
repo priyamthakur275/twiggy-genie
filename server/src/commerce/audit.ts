@@ -2,6 +2,8 @@ import type { DbClient } from "../db/index.js";
 import { auditEvents } from "../db/schema.js";
 import { CommerceError } from "./errors.js";
 
+export type AuditSource = "rest" | "mcp" | "agent" | "system";
+
 /**
  * Runs an action and records any refusal in audit_events.
  *
@@ -10,7 +12,12 @@ import { CommerceError } from "./errors.js";
  */
 export async function withRefusalAudit<T>(
   db: DbClient,
-  event: { userId: string; eventType: string; details: Record<string, unknown> },
+  event: {
+    userId: string;
+    eventType: string;
+    source?: AuditSource;
+    details: Record<string, unknown>;
+  },
   action: () => Promise<T>
 ): Promise<T> {
   try {
@@ -23,7 +30,7 @@ export async function withRefusalAudit<T>(
           userId: event.userId,
           eventType: event.eventType,
           severity: "warn",
-          source: "rest",
+          source: event.source ?? "rest",
           details: { ...event.details, code: err.auditCode ?? err.code },
         })
         .catch((auditErr: Error) => console.error("Audit write failed:", auditErr.message));
