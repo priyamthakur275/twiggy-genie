@@ -269,6 +269,11 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
    * the user must hear about it, or they will order again.
    */
   async function handleFailure(err: unknown) {
+    // The user sees a simple message, so the real reason must be in the server log.
+    const reason = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    console.error(
+      `[Genie] Reply failed after ${Date.now() - started} ms and ${toolTrace.length} tool calls. ${reason.slice(0, 500)}`
+    );
     const order = findPlacedOrder(toolTrace);
     if (order) {
       const notice = `Your order ${order.order_id} is placed: ₹${order.total_amount}, arriving in about ${order.eta_minutes} minutes at ${order.delivery_address}.`;

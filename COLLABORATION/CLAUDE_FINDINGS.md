@@ -89,7 +89,8 @@ dish, no skipped confirmation and no false order claim. The second confirmation 
 | F-34 | Genie said it would search, then stopped | Medium | X4 | Fixed: X4 passed in the 7-case run on `4a989e2` |
 | F-35 | Replies are slow | Medium | Median 12.3 s, and 17 of 88 took over 20 s | Open. May be the free tier. Compare after deployment |
 | F-36 | The report names commit `49c58a8`, but the prompt had uncommitted changes | Low | `5ffd7e9` came later | Fixed: the next report names `4a989e2` |
-| F-37 | Genie stops for everyone once the free quota of the day is used up | High | 14 of 50 cases got 429 and 2 got 503 in the run on `4a989e2` | `withBackup` in `provider.ts` and `AI_BACKUP_MODEL`, with a unit test. Not yet tested with real Gemini |
+| F-37 | Genie stops for everyone once the free quota of the day is used up | High | 14 of 50 cases got 429 and 2 got 503 in the run on `4a989e2` | `withBackup` in `provider.ts` and `AI_BACKUP_MODEL`, with a unit test. Worked with real Gemini on `46802e9`: 38 backup calls |
+| F-38 | The server never logged why a reply failed | Medium | X1 ended with `MODEL_NETWORK_ERROR` on `46802e9`, and the log had no reason. It could be a network error or the 90 s limit | `handleFailure` now logs the reason, the time and the number of tool calls. The cause of X1 is still open |
 
 ## What the contract suite does not cover
 
