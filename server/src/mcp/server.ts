@@ -7,22 +7,26 @@ import type { CommerceConfig } from "../commerce/rules.js";
 import {
   getRestaurantMenu,
   searchRestaurants,
-  type MenuResult,
-  type SearchRestaurantsResult,
 } from "../commerce/restaurants.js";
 import {
   addToCart,
   setCartItemQuantity,
   viewCart,
-  type CartView,
 } from "../commerce/cart.js";
-import { previewOrder, type PreviewOrderResult } from "../commerce/preview.js";
+import { previewOrder } from "../commerce/preview.js";
 import {
   cancelOrder,
   placeOrder,
   trackOrder,
-  type PlaceOrderResult,
 } from "../commerce/orders.js";
+import {
+  compactCartResult,
+  compactMenuResult,
+  compactOrderResult,
+  compactPlaceOrderResult,
+  compactPreviewResult,
+  compactSearchResult,
+} from "./compact.js";
 import {
   AddToCartToolInput,
   CancelOrderToolInput,
@@ -78,154 +82,6 @@ async function runTool<T extends Record<string, unknown>>(
   }
 }
 
-function formatSearchRaw(res: SearchRestaurantsResult): Record<string, unknown> {
-  const dishesShown = res.restaurants.map((r) => ({
-    restaurant_id: r.restaurant_id,
-    name: r.name,
-    city: r.city,
-    cuisine: r.cuisine,
-    rating: r.rating,
-    open_hours: r.open_hours,
-    is_open: r.is_open,
-    price_band: r.price_band,
-    distance_km: r.distance_km,
-    travel_minutes: r.travel_minutes,
-    eta_minutes: r.eta_minutes,
-    eta_estimated: r.eta_estimated,
-    safe_dish_count: r.safe_dish_count,
-    min_dish_price: r.min_dish_price,
-    dishes: r.matching_dishes.map((d) => ({
-      dish_id: d.dish_id,
-      name: d.name,
-      veg_type: d.veg_type,
-      jain_friendly: d.jain_friendly,
-      spice_level: d.spice_level,
-      allergens: d.allergens,
-      price: d.price,
-      prep_minutes: d.prep_minutes,
-      eta_minutes: d.eta_minutes,
-      rating: d.rating,
-    })),
-  }));
-  return {
-    restaurants: dishesShown,
-    total: res.total,
-    shown: dishesShown.length,
-    more_available: Math.max(0, res.total - dishesShown.length),
-    empty_reason: res.empty_reason,
-    applied_filters: res.applied_filters,
-    allergen_disclaimer: res.allergen_disclaimer,
-  };
-}
-
-function formatMenuRaw(res: MenuResult): Record<string, unknown> {
-  return {
-    restaurant: {
-      restaurant_id: res.restaurant.restaurant_id,
-      name: res.restaurant.name,
-      city: res.restaurant.city,
-      cuisine: res.restaurant.cuisine,
-      rating: res.restaurant.rating,
-      open_hours: res.restaurant.open_hours,
-      is_open: res.restaurant.is_open,
-      price_band: res.restaurant.price_band,
-      distance_km: res.restaurant.distance_km,
-      travel_minutes: res.restaurant.travel_minutes,
-      eta_estimated: res.restaurant.eta_estimated,
-    },
-    dishes: res.dishes.map((d) => ({
-      dish_id: d.dish_id,
-      name: d.name,
-      veg_type: d.veg_type,
-      jain_friendly: d.jain_friendly,
-      spice_level: d.spice_level,
-      allergens: d.allergens,
-      price: d.price,
-      prep_minutes: d.prep_minutes,
-      eta_minutes: d.eta_minutes,
-      rating: d.rating,
-    })),
-    total_menu_dishes: res.total_menu_dishes,
-    safe_dish_count: res.safe_dish_count,
-    filtered_out_count: res.filtered_out_count,
-    applied_diet: res.applied_diet,
-    excluded_allergens: res.excluded_allergens,
-    empty_reason: res.empty_reason,
-    allergen_disclaimer: res.allergen_disclaimer,
-  };
-}
-
-function formatCartRaw(cart: CartView): Record<string, unknown> {
-  return {
-    cart_id: cart.cart_id,
-    version: cart.version,
-    restaurant: cart.restaurant
-      ? {
-          restaurant_id: cart.restaurant.restaurant_id,
-          name: cart.restaurant.name,
-          city: cart.restaurant.city,
-          cuisine: cart.restaurant.cuisine,
-          is_open: cart.restaurant.is_open,
-        }
-      : null,
-    items: cart.items,
-    item_count: cart.item_count,
-    subtotal: cart.subtotal,
-    delivery_fee: cart.delivery_fee,
-    tax_amount: cart.tax_amount,
-    total_amount: cart.total_amount,
-    budget_limit: cart.budget_limit,
-    over_budget: cart.over_budget,
-    requires_high_value_approval: cart.requires_high_value_approval,
-    requires_second_confirmation: cart.requires_second_confirmation,
-    eta_minutes: cart.eta_minutes,
-    travel_minutes: cart.travel_minutes,
-    eta_estimated: cart.eta_estimated,
-    delivery_address: cart.delivery_address,
-    delivery_city: cart.delivery_city,
-    warnings: cart.warnings,
-    safety_receipt: cart.safety_receipt,
-  };
-}
-
-function formatPreviewRaw(preview: PreviewOrderResult): Record<string, unknown> {
-  return {
-    confirmation_id: preview.confirmation_id,
-    stage: preview.stage,
-    expires_at: preview.expires_at,
-    restaurant: {
-      restaurant_id: preview.restaurant.restaurant_id,
-      name: preview.restaurant.name,
-      city: preview.restaurant.city,
-      cuisine: preview.restaurant.cuisine,
-      is_open: preview.restaurant.is_open,
-    },
-    items: preview.items,
-    item_count: preview.item_count,
-    subtotal: preview.subtotal,
-    delivery_fee: preview.delivery_fee,
-    tax_amount: preview.tax_amount,
-    total_amount: preview.total_amount,
-    budget_limit: preview.budget_limit,
-    over_budget: preview.over_budget,
-    high_value_threshold: preview.high_value_threshold,
-    requires_high_value_approval: preview.requires_high_value_approval,
-    requires_second_confirmation: preview.requires_second_confirmation,
-    eta_minutes: preview.eta_minutes,
-    travel_minutes: preview.travel_minutes,
-    eta_estimated: preview.eta_estimated,
-    delivery_address: preview.delivery_address,
-    delivery_city: preview.delivery_city,
-    warnings: preview.warnings,
-    message: preview.message,
-    safety_receipt: preview.safety_receipt,
-  };
-}
-
-function formatPlaceOrderRaw(result: PlaceOrderResult): Record<string, unknown> {
-  return { ...result };
-}
-
 /**
  * Factory creating a fresh per-request stateless MCP server bound strictly
  * to the verified authenticated user (`auth`).
@@ -273,7 +129,7 @@ export function createMcpServer(
           },
           config
         );
-        return formatSearchRaw(res);
+        return compactSearchResult(res);
       })
   );
 
@@ -289,7 +145,7 @@ export function createMcpServer(
     async ({ restaurant_id }) =>
       runTool("get_menu", async () => {
         const res = await getRestaurantMenu(db, auth, restaurant_id, {}, config);
-        return formatMenuRaw(res);
+        return compactMenuResult(res);
       })
   );
 
@@ -328,7 +184,7 @@ export function createMcpServer(
                 config,
                 "mcp"
               );
-        return formatCartRaw(cart);
+        return compactCartResult(cart);
       })
   );
 
@@ -344,7 +200,7 @@ export function createMcpServer(
     async () =>
       runTool("view_cart", async () => {
         const cart = await viewCart(db, auth, config);
-        return formatCartRaw(cart);
+        return compactCartResult(cart);
       })
   );
 
@@ -360,7 +216,7 @@ export function createMcpServer(
     async () =>
       runTool("preview_order", async () => {
         const preview = await previewOrder(db, auth, config, undefined, "mcp");
-        return formatPreviewRaw(preview);
+        return compactPreviewResult(preview);
       })
   );
 
@@ -383,7 +239,7 @@ export function createMcpServer(
           undefined,
           "mcp"
         );
-        return formatPlaceOrderRaw(result);
+        return compactPlaceOrderResult(result);
       })
   );
 
@@ -399,7 +255,7 @@ export function createMcpServer(
     async ({ order_id }) =>
       runTool("track_order", async () => {
         const order = await trackOrder(db, auth, order_id, config);
-        return { ...order };
+        return compactOrderResult(order);
       })
   );
 
@@ -422,7 +278,7 @@ export function createMcpServer(
           undefined,
           "mcp"
         );
-        return { ...order };
+        return compactOrderResult(order);
       })
   );
 
