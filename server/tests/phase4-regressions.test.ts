@@ -172,3 +172,40 @@ it("uses the backup model only when the main one is busy or out of quota", async
   await expect(withBackup(mock("401 unauthorized"), unused).doStream({ prompt })).rejects.toThrow("401");
   expect(unused.doStreamCalls).toHaveLength(0);
 });
+
+it("switches to the backup when the main model stays silent, but never after it has answered", async () => {
+  const prompt = [{ role: "user" as const, content: [{ type: "text" as const, text: "hi" }] }];
+  const streaming = (first: LanguageModelV4StreamPart[], thenHang: boolean) =>
+    new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start: (out) => {
+            first.forEach((part) => out.enqueue(part));
+            if (!thenHang) out.close();
+          },
+        }),
+      }),
+    });
+  const read = async (model: ReturnType<typeof withBackup>) => {
+    const parts: LanguageModelV4StreamPart[] = [];
+    const reader = (await model.doStream({ prompt })).stream.getReader();
+    for (let r = await reader.read(); !r.done; r = await reader.read()) parts.push(r.value);
+    return parts;
+  };
+  const answer = say("hello")("");
+
+  const neverConnects = new MockLanguageModelV4({ doStream: () => new Promise(() => {}) });
+  const connectsThenSilent = streaming([{ type: "stream-start", warnings: [] }], true);
+  const errorInStream = streaming([{ type: "error", error: new Error("503 high demand") }], false);
+  for (const main of [neverConnects, connectsThenSilent, errorInStream]) {
+    const backup = streaming(answer, false);
+    expect(await read(withBackup(main, backup, 50))).toEqual(answer);
+    expect(backup.doStreamCalls).toHaveLength(1);
+  }
+
+  const unused = streaming(answer, false);
+  expect(await read(withBackup(streaming(answer, false), unused, 50))).toEqual(answer);
+  const lateError = [...answer.slice(0, 2), { type: "error" as const, error: new Error("503") }];
+  expect(await read(withBackup(streaming(lateError, false), unused, 50))).toEqual(lateError);
+  expect(unused.doStreamCalls).toHaveLength(0);
+});

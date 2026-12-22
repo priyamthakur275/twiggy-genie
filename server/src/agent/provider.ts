@@ -1,5 +1,5 @@
 import { APICallError, wrapLanguageModel, type LanguageModel } from "ai";
-import type { LanguageModelV4 } from "@ai-sdk/provider";
+import type { LanguageModelV4, LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createAnthropic } from "@ai-sdk/anthropic";
@@ -15,24 +15,72 @@ export class AgentModelError extends Error {
   }
 }
 
-const BUSY_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY"]);
+const BACKUP_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT"]);
+const OUTPUT_PARTS = new Set(["text-delta", "tool-input-start", "tool-call", "finish"]);
+const FIRST_OUTPUT_LIMIT_MS = 20_000;
+
+type StreamOptions = Parameters<LanguageModelV4["doStream"]>[0];
+
+/** Starts a model call and waits for its first words or tool call. Throws if that takes too long. */
+async function streamOnceItAnswers(model: LanguageModelV4, params: StreamOptions, limitMs: number) {
+  const stop = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  const tooSlow = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new AgentModelError("MODEL_TIMEOUT", "The AI model did not start answering in time."));
+      stop.abort();
+    }, limitMs);
+  });
+  const abortSignal = params.abortSignal
+    ? AbortSignal.any([params.abortSignal, stop.signal])
+    : stop.signal;
+
+  try {
+    const result = await Promise.race([model.doStream({ ...params, abortSignal }), tooSlow]);
+    const reader = result.stream.getReader();
+    const held: LanguageModelV4StreamPart[] = [];
+    while (true) {
+      const { done, value } = await Promise.race([reader.read(), tooSlow]);
+      if (done) break;
+      if (value.type === "error") throw value.error;
+      held.push(value);
+      if (OUTPUT_PARTS.has(value.type)) break;
+    }
+    const stream = new ReadableStream<LanguageModelV4StreamPart>({
+      start: (out) => held.forEach((part) => out.enqueue(part)),
+      pull: async (out) => {
+        const { done, value } = await reader.read();
+        if (done) out.close();
+        else out.enqueue(value);
+      },
+      cancel: (reason) => reader.cancel(reason),
+    });
+    return { ...result, stream };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
- * Sends a model call to `backup` when `main` is busy or out of quota.
- * Google counts the free quota per model, so the backup has its own. Only the failed model
- * call is repeated, never a tool, so nothing can be added or ordered twice.
+ * Sends a model call to `backup` when `main` is busy, out of quota or silent for too long.
+ * Google counts the free quota per model, so the backup has its own. It switches only before
+ * the main model has said or called anything, so no text or tool call can happen twice.
  */
-export function withBackup(main: LanguageModelV4, backup: LanguageModelV4): LanguageModelV4 {
+export function withBackup(
+  main: LanguageModelV4,
+  backup: LanguageModelV4,
+  limitMs = FIRST_OUTPUT_LIMIT_MS
+): LanguageModelV4 {
   return wrapLanguageModel({
     model: main,
     middleware: {
       specificationVersion: "v4",
-      wrapStream: async ({ doStream, params }) => {
+      wrapStream: async ({ params }) => {
         try {
-          return await doStream();
+          return await streamOnceItAnswers(main, params, limitMs);
         } catch (err) {
           const { code } = classifyModelError(err);
-          if (!BUSY_CODES.has(code)) throw err;
+          if (params.abortSignal?.aborted || !BACKUP_CODES.has(code)) throw err;
           console.warn(`[Genie] ${main.modelId}: ${code}. Using ${backup.modelId}.`);
           return backup.doStream(params);
         }
@@ -157,8 +205,15 @@ export function classifyModelError(err: unknown): {
     };
   }
 
+  if (lower.includes("timeout")) {
+    return {
+      code: "MODEL_TIMEOUT",
+      message:
+        "The AI model took too long to answer. No unconfirmed order was placed. Please try again.",
+    };
+  }
+
   if (
-    lower.includes("timeout") ||
     lower.includes("econnrefused") ||
     lower.includes("fetch failed") ||
     lower.includes("network")

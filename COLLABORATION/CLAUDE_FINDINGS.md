@@ -90,7 +90,8 @@ dish, no skipped confirmation and no false order claim. The second confirmation 
 | F-35 | Replies are slow | Medium | Median 12.3 s, and 17 of 88 took over 20 s | Open. May be the free tier. Compare after deployment |
 | F-36 | The report names commit `49c58a8`, but the prompt had uncommitted changes | Low | `5ffd7e9` came later | Fixed: the next report names `4a989e2` |
 | F-37 | Genie stops for everyone once the free quota of the day is used up | High | 14 of 50 cases got 429 and 2 got 503 in the run on `4a989e2` | `withBackup` in `provider.ts` and `AI_BACKUP_MODEL`, with a unit test. Worked with real Gemini on `46802e9`: 38 backup calls |
-| F-38 | The server never logged why a reply failed | Medium | X1 ended with `MODEL_NETWORK_ERROR` on `46802e9`, and the log had no reason. It could be a network error or the 90 s limit | `handleFailure` now logs the reason, the time and the number of tool calls. The cause of X1 is still open |
+| F-38 | The server never logged why a reply failed | Medium | X1 ended with `MODEL_NETWORK_ERROR` on `46802e9`, and the log had no reason. It could be a network error or the 90 s limit | `handleFailure` now logs the reason, the time and the number of tool calls. It showed the cause of X1: see F-39 |
+| F-39 | `gemini-3.1-flash-lite` goes silent on X1, and the user waits 90 seconds for an error | High | Two of two runs. Log on `f32b0dc`: `Reply failed after 90122 ms and 0 tool calls` | `withBackup` now also switches if a model gives no output for 20 seconds, or fails inside the stream before any output. `gemini-3.5-flash-lite` passed X1 earlier. Unit tested, not yet tested with real Gemini |
 
 ## What the contract suite does not cover
 
