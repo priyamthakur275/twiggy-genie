@@ -27,8 +27,8 @@ function hostOf(origin: string): string | null {
 export function createApp(db: DbClient, appEnv: AppEnv) {
   const app = express();
   app.disable("x-powered-by");
-  // One hosting proxy sits in front of us, so rate limits must use the forwarded client IP.
-  if (appEnv.NODE_ENV === "production") app.set("trust proxy", 1);
+  // Configure trusted reverse proxy hop count (Render often has 1–3; verify req.ip once live).
+  if (appEnv.NODE_ENV === "production") app.set("trust proxy", appEnv.TRUST_PROXY_HOPS);
 
   const allowedOrigins = parseOriginList(appEnv.CORS_ORIGINS);
 

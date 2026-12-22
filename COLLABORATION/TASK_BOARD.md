@@ -24,3 +24,38 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-13 | Ground truth for the 40 intents | Claude | REVIEW_REQUIRED | `tests/evals/` | none | Every intent has an expected outcome | 17 possible, 16 nothing fits, 6 ask first, 1 unknown restaurant |
 
 **Critical bugs:** none known.
+
+## Manual actions for Priyam
+
+Do NOT paste any secrets or database passwords into chat or commit them to git.
+
+1. **Neon Free Database (`T-16` / `T-09`):**
+   - Sign in at https://neon.tech → **New Project** → pick **Singapore (`aws-ap-southeast-1`)** → Postgres 16.
+   - Click **Connect** and copy **both** URLs privately:
+     - **Pooled** (`-pooler.` host, `?sslmode=require`) → `DATABASE_URL`
+     - **Direct** (toggle Connection pooling OFF, `?sslmode=require`) → `DIRECT_DATABASE_URL`
+2. **Google AI Studio API Key (`T-16`):**
+   - Sign in at https://aistudio.google.com → **Get API key** → **Create API key**.
+   - Paste it into your local `.env` as `GOOGLE_GENERATIVE_AI_API_KEY=...` (for Step 4 evals) and into Render's env vars.
+   - Check the daily free request limit shown in AI Studio for `gemini-3.5-flash-lite`.
+3. **Render Free Web Service (`T-09`):**
+   - Sign in at https://render.com → **New** → **Blueprint** → select `priyamthakur275/twiggy-genie` (`main` branch).
+   - Render reads `render.yaml` (`plan: free`, `healthCheckPath: /`, migrations + seed run during `buildCommand`).
+   - Fill in the 5 `sync: false` env vars directly in Render:
+     - `DATABASE_URL`: Neon **pooled** URL
+     - `DIRECT_DATABASE_URL`: Neon **direct** URL
+     - `CORS_ORIGINS`: your assigned Render URL (e.g. `https://twiggy-genie.onrender.com`, no trailing slash)
+     - `MCP_ALLOWED_ORIGINS`: same Render URL (plus `,http://localhost:6274` if using MCP Inspector)
+     - `GOOGLE_GENERATIVE_AI_API_KEY`: your Google AI Studio key
+   - Once **Live**, share the Render URL so Antigravity/Claude can run the 65-test contract suite against it and verify `TRUST_PROXY_HOPS` (Render sometimes uses `3` proxies instead of `1`).
+4. **Uptime Monitor (keeps Render Free awake without waking Neon):**
+   - On https://uptimerobot.com (free) → **Add New Monitor** → HTTP(s) → URL: `https://<your-render-url>/` (**NOT `/api/health`**, which queries Neon and would burn free compute hours!) → interval **10 minutes**.
+5. **Run live Genie evals once key is in `.env` (Step 4):**
+   - Start server: `EVAL_TOKEN_RATE_LIMIT_MAX=1000 npm run start`
+   - Subset first: `TWIGGY_BASE_URL=http://localhost:3001 .venv/bin/python tests/evals/run_evals.py --only 1,4,5,10,X1,X2,X3 --pause 5`
+   - Full 50: `TWIGGY_BASE_URL=http://localhost:3001 .venv/bin/python tests/evals/run_evals.py --pause 5 --model gemini-3.5-flash-lite`
+6. **Competition docs & screenshots (`T-02`, `T-03`, `T-17`):**
+   - Save the official "Read full brief" text as `docs/BRIEF.md`.
+   - Confirm with organisers whether deadline is 26 Dec or 27 Dec 2026.
+   - Connect Claude Desktop or Cursor to `<live-url>/mcp` and save a screenshot in `docs/`.
+   - Keep `https://<your-render-url>` live until **31 January 2027**.

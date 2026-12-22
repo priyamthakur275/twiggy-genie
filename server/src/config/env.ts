@@ -45,6 +45,7 @@ const EnvSchema = z.object({
     .default("false")
     .transform((v) => v === "true" || v === "1"),
   EVAL_TOKEN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

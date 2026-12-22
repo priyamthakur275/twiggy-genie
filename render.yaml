@@ -38,3 +38,5 @@ services:
         value: "2000"
       - key: EVAL_TOKEN_RATE_LIMIT_MAX
         value: "1000"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
