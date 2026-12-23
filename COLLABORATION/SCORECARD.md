@@ -15,7 +15,7 @@ These are the only items that are not verified.
 | Full 50-case run on the final code | Partly | `2fddbfd` hit both models' daily free quota at case 21: `19 passed, 0 wrong, 31 model errors` (`0` rules broken). Re-run after quota resets | Antigravity |
 | "My usual" with the real AI | Verified, live | `ORD-11D043BED8` → new chat `"my usual"` called `add_to_cart({"dish_id":"D2718"})` + `preview_order` with exact summary & confirm buttons | Antigravity |
 | Commits across the 5 days | Partly | 22 and 23 December so far | Everyone |
-| Uptime monitor on `/` | Not done | UptimeRobot, every 10 minutes, never `/api/health` | Priyam |
+| Uptime monitor on `/` | Verified, live | UptimeRobot Free (`Twiggy Genie`, `805142117`): `HTTP/S` on `https://twiggy-genie-l5l6.onrender.com/` every **5 minutes** (10 min not offered on Free). Confirmed **Up** (`Currently up for 0h 13m 26s`, avg `348 ms`; initial idle-sleep `502` `23:28:42–23:33:48 IST` resolved). Render `Priyam's workspace` has only `twiggy-genie` (`8.33/750` hrs used Dec 2026) | Priyam / Antigravity |
 
 ## Product
 
@@ -77,9 +77,10 @@ These are the only items that are not verified.
 |---|---|---|
 | Setup from zero, migrations, seed run twice | Verified | New clone from public GitHub (`1b76d97`, Phase 10) followed README word for word (`cp .env.example .env`, `npm install`, `db:migrate`, `db:seed`, `build`, `npm run start`); `/api/health` returned `ok` (`120` restaurants, `3000` dishes) |
 | Tests, type check, build | Verified | `186 of 186` (`f2a258c`, `cd047bf`), typecheck and production build passed |
-| GitHub Actions CI | Verified | `.github/workflows/ci.yml` (`cd047bf`): run `51389164870` **success** in `2m45s` (`186/186` Vitest, `65 passed in 7.83s` contract, `50/50` selftest, no secrets/AI). Badge added in `1b76d97` |
-| Cold start, load, free hours | Verified | Cold start after 22 min idle: `HTTP 200` on attempt 1 in `22.64 s` (no 502). Load (20 concurrent `/mcp` `search_restaurants`, once): `20/20` ok, `0` errors, wall `9.11 s` (min `5.10 s`, median `7.96 s`, max `9.05 s`). Free hours (Render 750 hrs/mo vs 744 hrs/mo 24/7; Neon 100 CU-hrs/mo, `/` never wakes DB) last through 31 Jan 2027 if no other free Render service shares the workspace |
-| Rate limits across two networks | Not done | Waiting for Priyam to test from a second network (mobile data) |
+| GitHub Actions CI | Verified | `.github/workflows/ci.yml` (`cd047bf`, `51389164870`, `2m45s`; `a5f4dac`, `51421431844`, `2m22s`) **success** (`186/186` Vitest, `65` contract, `50/50` selftest, no secrets/AI). Badge shows `CI \| passing` on GitHub |
+| Cold start, load, free hours | Verified | Cold start after 22 min idle: `HTTP 200` on attempt 1 in `22.64 s` (no 502). Load (20 concurrent `/mcp` `search_restaurants`, once): `20/20` ok, `0` errors, wall `9.11 s` (min `5.10 s`, median `7.96 s`, max `9.05 s`). Render `Priyam's workspace` (`8.33/750` hrs used Dec 2026, only `twiggy-genie`, no FixSaathi); Neon 100 CU-hrs/mo (`/` never wakes DB). Free hours last through 31 Jan 2027 if no second free web service is added |
+| Rate limits across two networks | Partly | `POST /api/auth/login` live returns `ratelimit-limit: 60; w=60`. Priyam logged in on mobile data (Wi-Fi off). Simultaneous 429 bucket-saturation test across Wi-Fi and mobile data was not run yet |
+| Phase 11 docs & GitHub rendering | Verified | `4d08565` (`phase11-docs.patch`) + `a5f4dac` pushed; CI `51421431844` green. All 3 `ARCHITECTURE.md` Mermaid iframes loaded on GitHub (`HTTP 200`, `is-render-ready`, `errorVisible: 0`), `README.md` badge (`CI \| passing`), 3 images (`HTTP 200`), and 19 markdown links verified |
 | Contract suite, eval self-test | Verified | Local `65 passed in 4.17s`, live `65 passed in 88.09s` (`1b76d97`), eval self-test honest `50/50` and all 8 bad agents caught |
 | Static assets, cache 404, manifest, link preview | Verified, live | `/preview.png` `200 image/png` (`177902` B, `1200x630`), `/manifest.webmanifest` `200 application/manifest+json`, missing `/assets/does-not-exist-test.js` `404` |
 
