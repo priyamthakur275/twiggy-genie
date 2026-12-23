@@ -353,3 +353,47 @@ export const auditEvents = pgTable(
     index("audit_events_type_idx").on(table.eventType),
   ]
 );
+
+// 15. group_orders (friends add dishes through a shared link, the host places the order)
+export const groupOrders = pgTable(
+  "group_orders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: text("code").notNull().unique(),
+    hostUserId: uuid("host_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id, { onDelete: "restrict" }),
+    status: text("status").$type<"open" | "closed">().notNull().default("open"),
+    closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("group_orders_host_idx").on(table.hostUserId),
+    check("group_orders_status_check", sql`${table.status} IN ('open', 'closed')`),
+  ]
+);
+
+// 16. group_order_items (each row belongs to the friend who added it)
+export const groupOrderItems = pgTable(
+  "group_order_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groupOrders.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id, { onDelete: "restrict" }),
+    quantity: integer("quantity").notNull(),
+  },
+  (table) => [
+    uniqueIndex("group_order_items_unique_idx").on(table.groupId, table.userId, table.dishId),
+    check("group_order_items_quantity_check", sql`${table.quantity} > 0`),
+  ]
+);

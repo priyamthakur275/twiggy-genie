@@ -257,7 +257,40 @@ export interface MenuData {
   empty_reason: string | null;
 }
 
+export interface GroupData {
+  code: string;
+  is_host: boolean;
+  can_finish: boolean;
+  host_name: string;
+  restaurant: { restaurant_id: string; name: string };
+  status: "open" | "closed";
+  closes_at: string;
+  people: Array<{
+    name: string;
+    is_me: boolean;
+    items: Array<{ dish_id: string; name: string; quantity: number; line_total: number }>;
+  }>;
+  total_amount: number;
+}
+
+const groupPath = (code: string) => `/api/groups/${encodeURIComponent(code)}`;
+
 export const api = {
+  startGroup: (restaurantId: string) =>
+    apiFetch<GroupData>("/api/groups", { method: "POST", body: JSON.stringify({ restaurant_id: restaurantId }) }),
+
+  getGroupMenu: (code: string) =>
+    apiFetch<Pick<MenuData, "dishes" | "filtered_out_count">>(`${groupPath(code)}/menu`),
+
+  setGroupItem: (code: string, dishId: string, quantity: number) =>
+    apiFetch<GroupData>(`${groupPath(code)}/items`, {
+      method: "POST",
+      body: JSON.stringify({ dish_id: dishId, quantity }),
+    }),
+
+  closeGroup: (code: string) =>
+    apiFetch<{ cart: CartData; left_out: string[] }>(`${groupPath(code)}/close`, { method: "POST" }),
+
   search: (filters: Record<string, string>) =>
     apiFetch<SearchData>(`/api/restaurants?${new URLSearchParams(filters)}`),
 
@@ -392,6 +425,23 @@ export async function followOrder(
   });
   if (!res.ok || !res.body) throw new ApiError(res.status, "STREAM_FAILED", "Live updates stopped.");
   await readEvents(res.body, (_event, data) => onUpdate(data as unknown as OrderData));
+}
+
+/** Follows a group order, so everyone sees each other's dishes appear. */
+export async function followGroup(
+  code: string,
+  onUpdate: (group: GroupData) => void,
+  signal: AbortSignal
+): Promise<void> {
+  const res = await fetch(`${groupPath(code)}/stream`, {
+    headers: { Authorization: `Bearer ${getStoredToken()}` },
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.error ?? "STREAM_FAILED", body.message ?? "This group order could not be opened.");
+  }
+  await readEvents(res.body, (_event, data) => onUpdate(data as unknown as GroupData));
 }
 
 export interface StreamHandlers {

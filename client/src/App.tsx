@@ -15,6 +15,7 @@ import { AuthScreen } from "./components/AuthScreen";
 import { BrowsePanel } from "./components/BrowsePanel";
 import { CartPanel } from "./components/CartPanel";
 import { ChatPanel } from "./components/ChatPanel";
+import { GroupPanel } from "./components/GroupPanel";
 import { OrdersPanel } from "./components/OrdersPanel";
 import { ProfileDialog } from "./components/ProfileDialog";
 import { allergenName, DIET_NAMES, primaryButton, quietButton, rupees } from "./components/ui";
@@ -25,10 +26,13 @@ const VIEWS = [
   ["cart", "Cart", ReceiptText],
   ["orders", "Orders", Package],
 ] as const;
-type View = (typeof VIEWS)[number][0];
+type View = (typeof VIEWS)[number][0] | "group";
+
+/** A group link looks like /#group=CODE. */
+const groupFromAddress = () => window.location.hash.match(/^#group=([\w-]+)$/)?.[1] ?? null;
 
 const viewFromAddress = (): View =>
-  VIEWS.find(([id]) => `#${id}` === window.location.hash)?.[0] ?? "genie";
+  groupFromAddress() ? "group" : VIEWS.find(([id]) => `#${id}` === window.location.hash)?.[0] ?? "genie";
 
 const isMoving = (order: OrderData) => order.status !== "DELIVERED" && order.status !== "CANCELLED";
 
@@ -40,6 +44,7 @@ export function App() {
   const [cart, setCart] = useState<CartData | null>(null);
   const [orders, setOrders] = useState<OrderData[]>([]);
   const [view, setView] = useState<View>(viewFromAddress);
+  const [groupCode, setGroupCode] = useState(groupFromAddress);
   const [profileOpen, setProfileOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [addingDish, setAddingDish] = useState<string | null>(null);
@@ -58,7 +63,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const onHash = () => setView(viewFromAddress());
+    const onHash = () => {
+      setView(viewFromAddress());
+      setGroupCode((last) => groupFromAddress() ?? last);
+    };
     window.addEventListener("hashchange", onHash);
     // Checked once. The page never polls, so an open tab costs the database nothing.
     fetch("/api/health")
@@ -105,6 +113,17 @@ export function App() {
     window.scrollTo({ top: 0 });
   }
 
+  async function startGroup(restaurantId: string) {
+    setAddProblem(null);
+    try {
+      const group = await api.startGroup(restaurantId);
+      window.location.hash = `group=${group.code}`;
+      window.scrollTo({ top: 0 });
+    } catch (err) {
+      setAddProblem(err instanceof ApiError ? err.message : "The group order was not started. Try again.");
+    }
+  }
+
   function handleAuthenticated(res: AuthResponse) {
     setStoredToken(res.token);
     setUser(res.user);
@@ -143,7 +162,7 @@ export function App() {
   if (booting) {
     return <main className="flex min-h-dvh items-center justify-center bg-leaf"><p className="sign working text-3xl text-turmeric">Twiggy Genie</p></main>;
   }
-  if (!user || !profile) return <AuthScreen onAuthenticated={handleAuthenticated} />;
+  if (!user || !profile) return <AuthScreen onAuthenticated={handleAuthenticated} joiningGroup={view === "group"} />;
 
   const count = cart?.item_count ?? 0;
   const badge = (id: View) => (id === "cart" ? count : id === "orders" ? orders.filter(isMoving).length : 0);
@@ -207,7 +226,25 @@ export function App() {
               onCartOrOrdersChanged={() => void refresh()}
             />
           </div>
-          {view === "browse" && <BrowsePanel {...dishProps} profile={profile} />}
+          {view === "browse" && groupCode && (
+            <a href={`#group=${groupCode}`} className="mx-4 my-3 block rounded-lg bg-turmeric px-4 py-3 font-semibold lg:mx-0 lg:mt-0">
+              Back to your group order
+            </a>
+          )}
+          {view === "browse" && <BrowsePanel {...dishProps} profile={profile} onStartGroup={(id) => void startGroup(id)} />}
+          {view === "group" && groupCode && (
+            <GroupPanel
+              key={groupCode}
+              code={groupCode}
+              cartHasItems={count > 0}
+              onFinished={(nextCart) => {
+                setCart(nextCart);
+                setGroupCode(null);
+                setAnnouncement("Everyone's dishes are in your cart.");
+                go("cart");
+              }}
+            />
+          )}
           {view === "orders" && <OrdersPanel orders={orders} onOrdersChanged={refresh} onAnnounce={setAnnouncement} />}
         </div>
         <aside

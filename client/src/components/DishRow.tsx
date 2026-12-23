@@ -7,10 +7,12 @@ interface DishRowProps {
   restaurantName?: string;
   inCart: number;
   busy: boolean;
+  /** Where the dish goes: the cart, or a group order. */
+  listName?: string;
   onAdd: () => void;
 }
 
-export function DishRow({ dish, restaurantName, inCart, busy, onAdd }: DishRowProps) {
+export function DishRow({ dish, restaurantName, inCart, busy, listName = "cart", onAdd }: DishRowProps) {
   return (
     <li className="flex items-start gap-3 py-3">
       <span className="mt-0.5">
@@ -44,11 +46,11 @@ export function DishRow({ dish, restaurantName, inCart, busy, onAdd }: DishRowPr
           type="button"
           disabled={busy}
           onClick={onAdd}
-          aria-label={`Add ${dish.name} to cart${inCart ? `, ${inCart} already in cart` : ""}`}
+          aria-label={`Add ${dish.name} to ${listName}${inCart ? `, ${inCart} already added` : ""}`}
           className="num inline-flex min-h-10 items-center gap-1 rounded-lg border-2 border-leaf bg-white px-3 font-semibold text-leaf hover:bg-leaf hover:text-white disabled:opacity-50"
         >
           <Plus aria-hidden="true" className="h-4 w-4" />
-          {inCart ? `${inCart} in cart` : "Add"}
+          {inCart ? `${inCart} ${listName === "cart" ? "in cart" : "added"}` : "Add"}
         </button>
       </div>
     </li>
