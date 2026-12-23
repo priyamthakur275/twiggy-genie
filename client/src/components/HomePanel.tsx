@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowUp, MapPin, Search } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
-import { api, ApiError, type CartData, type OrderData, type RestaurantData, type SearchData } from "../api";
+import { api, ApiError, type CartData, type OrderData, type RestaurantData, type SearchData, type Weather } from "../api";
 import { CUISINE_DISH, DishPic } from "./DishPic";
 import { DishRow } from "./DishRow";
+import { STATUS_TEXT } from "./OrderTrack";
 import { LoadingCards, RestaurantCard } from "./RestaurantCard";
 import { CUISINES, field, Notice, primaryButton, quietButton } from "./ui";
 
@@ -40,8 +41,6 @@ function mealNow(date: Date) {
   if (hour >= 19) return { greeting: "Good evening", asks: ["Dinner for two, nothing too heavy", "Something spicy under ₹300 in 30 minutes"] };
   return { greeting: "Up late", asks: ["A late-night bite that arrives fast", "Kuch meetha chahiye, ₹150 ke andar"] };
 }
-
-type Weather = { temperature_c: number; raining: boolean };
 
 /** Something to ask Genie because of the weather, when the weather stands out. */
 function weatherAsk({ temperature_c, raining }: Weather): string | null {
@@ -89,6 +88,9 @@ export function HomePanel(props: HomePanelProps) {
 
   useEffect(() => {
     let current = true;
+    // The old city's food must not stay on screen under the new city's name.
+    setAll(null);
+    setCheap(null);
     Promise.all([api.search({ limit: "50" }), api.search({ limit: "50", max_price: String(CHEAP) })]).then(
       ([everything, affordable]) => {
         if (!current) return;
@@ -151,8 +153,8 @@ export function HomePanel(props: HomePanelProps) {
         {weather && (
           <p className="num mt-2 text-white/85">
             {weather.temperature_c}°C{weather.raining && " and raining"} in {profile.city},{" "}
-            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline underline-offset-4">
-              Open-Meteo
+            <a href={weather.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+              {weather.source.name}
             </a>
           </p>
         )}
@@ -182,7 +184,7 @@ export function HomePanel(props: HomePanelProps) {
       <div className="px-4 pt-5 pb-7 sm:px-7">
         {moving.length > 0 && (
           <button type="button" onClick={props.onSeeOrders} className="mb-5 flex min-h-12 w-full items-center justify-between gap-3 rounded-lg bg-turmeric px-4 text-left font-semibold">
-            <span>{moving.length === 1 ? `Your order from ${moving[0]!.restaurant_name} is on its way` : `${moving.length} orders are on their way`}</span>
+            <span>{moving.length === 1 ? `${moving[0]!.restaurant_name}: ${STATUS_TEXT[moving[0]!.status]}` : `You have ${moving.length} orders in progress`}</span>
             <span className="shrink-0 underline underline-offset-4">Track</span>
           </button>
         )}

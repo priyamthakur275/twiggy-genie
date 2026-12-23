@@ -158,6 +158,9 @@ export interface OrderData {
   delivery_address: string;
   delivery_city: City;
   placed_at: string;
+  status_updated_at: string;
+  /** When the simulator moves the order on. Null once it is delivered or cancelled. */
+  next_stage_at: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
   high_value_confirmed: boolean;
@@ -273,6 +276,12 @@ export interface GroupData {
   total_amount: number;
 }
 
+export interface Weather {
+  temperature_c: number;
+  raining: boolean;
+  source: { name: string; url: string };
+}
+
 const groupPath = (code: string) => `/api/groups/${encodeURIComponent(code)}`;
 
 export const api = {
@@ -281,7 +290,7 @@ export const api = {
     apiFetch<{ cart: CartData; left_out: string[] }>(`/api/orders/${encodeURIComponent(orderId)}/reorder`, { method: "POST" }),
 
   /** Null when the weather service does not answer. */
-  getWeather: () => apiFetch<{ weather: { temperature_c: number; raining: boolean } | null }>("/api/weather"),
+  getWeather: () => apiFetch<{ weather: Weather | null }>("/api/weather"),
 
   getFavourites: () => apiFetch<{ restaurant_ids: string[] }>("/api/favourites"),
 

@@ -53,6 +53,9 @@ export function BrowsePanel(props: BrowsePanelProps) {
   const [error, setError] = useState<string | null>(null);
   const filtered = openOnly || savedOnly || Object.values(filters).some(Boolean);
 
+  // The old city's restaurants must not stay on screen under the new city's name.
+  useEffect(() => setFound(null), [profile]);
+
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {

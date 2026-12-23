@@ -18,7 +18,7 @@ import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
 import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
-import { cityWeather } from "../weather.js";
+import { cityWeatherSoon } from "../weather.js";
 import { classifyModelError, resolveLanguageModel } from "./provider.js";
 
 export interface ToolTraceEntry {
@@ -308,7 +308,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       mcpInstructions,
       await findUsualDishes(opts.db, opts.auth.userId, opts.auth.profile.city),
       new Date(),
-      await cityWeather(opts.auth.profile.city)
+      await cityWeatherSoon(opts.auth.profile.city)
     );
 
     const aiTools: ToolSet = {};

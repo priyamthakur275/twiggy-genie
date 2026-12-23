@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import type { OrderData } from "../api";
 
@@ -9,7 +10,7 @@ const STAGES = [
   ["DELIVERED", "Delivered"],
 ] as const;
 
-const NOW: Record<OrderData["status"], string> = {
+export const STATUS_TEXT: Record<OrderData["status"], string> = {
   PLACED: "Waiting for the restaurant to accept",
   ACCEPTED: "The restaurant has accepted your order",
   PREPARING: "Your food is being cooked",
@@ -18,14 +19,32 @@ const NOW: Record<OrderData["status"], string> = {
   CANCELLED: "This order was cancelled",
 };
 
+/** Counts down to the next step. Reads the clock only while an order is moving. */
+function NextStep({ at }: { at: string }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.ceil((new Date(at).getTime() - now) / 1000));
+  return (
+    <p className="num text-[0.95rem] text-soft">
+      {seconds > 0 ? `Next step in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "Moving to the next step…"}
+    </p>
+  );
+}
+
 /** The five steps of one order. It moves by itself, because the server pushes each change. */
 export function OrderTrack({ order }: { order: OrderData }) {
   const reached = STAGES.findIndex(([status]) => status === order.status);
   return (
     <div>
-      <p role="status" className="font-semibold">
-        {NOW[order.status]}
-      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p role="status" className="font-semibold">
+          {STATUS_TEXT[order.status]}
+        </p>
+        {order.next_stage_at && <NextStep at={order.next_stage_at} />}
+      </div>
       {reached >= 0 && (
         <ol className="mt-3 grid grid-cols-5">
           {STAGES.map(([status, label], i) => {

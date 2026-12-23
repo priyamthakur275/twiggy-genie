@@ -17,6 +17,7 @@ import { CartPanel } from "./components/CartPanel";
 import { ChatPanel } from "./components/ChatPanel";
 import { GroupPanel } from "./components/GroupPanel";
 import { HomePanel, type BrowseStart } from "./components/HomePanel";
+import { STATUS_TEXT } from "./components/OrderTrack";
 import { OrdersPanel } from "./components/OrdersPanel";
 import { ProfileDialog } from "./components/ProfileDialog";
 import { allergenName, DIET_NAMES, primaryButton, quietButton, rupees } from "./components/ui";
@@ -54,6 +55,7 @@ export function App() {
   const [addingDish, setAddingDish] = useState<string | null>(null);
   const [addProblem, setAddProblem] = useState<string | null>(null);
   const [switchTo, setSwitchTo] = useState<{ dishId: string } | { orderId: string } | null>(null);
+  const [orderNews, setOrderNews] = useState<OrderData | null>(null);
   const [favourites, setFavourites] = useState<string[]>([]);
   const switchDialog = useRef<HTMLDialogElement>(null);
 
@@ -107,10 +109,16 @@ export function App() {
   useEffect(() => {
     if (!moving) return;
     const stop = new AbortController();
+    const seen = new Map<string, OrderData["status"]>();
     for (const id of moving.split(" ")) {
       followOrder(
         id,
-        (next) => setOrders((all) => all.map((o) => (o.order_id === next.order_id ? next : o))),
+        (next) => {
+          // The first message repeats the status this page already shows.
+          if (seen.has(id) && seen.get(id) !== next.status) setOrderNews(next);
+          seen.set(id, next.status);
+          setOrders((all) => all.map((o) => (o.order_id === next.order_id ? next : o)));
+        },
         stop.signal
       ).catch(() => {
         // Offline or logged out. The order list is read again on the next action.
@@ -118,6 +126,12 @@ export function App() {
     }
     return () => stop.abort();
   }, [moving]);
+
+  useEffect(() => {
+    if (!orderNews) return;
+    const timer = setTimeout(() => setOrderNews(null), 8000);
+    return () => clearTimeout(timer);
+  }, [orderNews]);
 
   function go(next: View, start: BrowseStart | null = null) {
     setBrowseStart(start);
@@ -151,6 +165,7 @@ export function App() {
     setProfile(null);
     setCart(null);
     setOrders([]);
+    setOrderNews(null);
     window.location.hash = "";
   }
 
@@ -340,6 +355,25 @@ export function App() {
           />
         </aside>
       </main>
+
+      {orderNews && view !== "orders" && !addProblem && (
+        <div role="status" className="fixed inset-x-4 bottom-36 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
+          <p className="min-w-0 flex-1">
+            <strong className="block truncate">{orderNews.restaurant_name}</strong>
+            {STATUS_TEXT[orderNews.status]}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setOrderNews(null);
+              go("orders");
+            }}
+            className="min-h-10 font-semibold text-turmeric"
+          >
+            Track
+          </button>
+        </div>
+      )}
 
       {addProblem && (
         <div role="alert" className="fixed inset-x-4 bottom-36 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">

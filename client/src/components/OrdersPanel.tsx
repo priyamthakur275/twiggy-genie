@@ -86,7 +86,7 @@ export function OrdersPanel({
                 <div className="mt-4 max-w-xl">
                   <OrderTrack order={order} />
                   <p className="num mt-3 text-[0.95rem] text-soft">
-                    About {order.eta_minutes} min to {order.delivery_address}
+                    A real delivery to {order.delivery_address} would take about {order.eta_minutes} min. This demo moves faster.
                   </p>
                 </div>
               )}

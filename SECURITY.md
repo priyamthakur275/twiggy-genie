@@ -99,6 +99,8 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 - **`F-46`–`F-48`:** Fixed primary stream abort on timeout (`e0a709d`), logged backup failures explicitly, shortened silence timeout to `10 s`, and enforced English/Hinglish/Devanagari Hindi language matching in prompt rule 14.
 - **`F-49`:** Genie told a user that an open restaurant did not exist, because it passed the name to `get_menu`, which only took an ID. `get_menu` now also takes the exact name, in the user's own city only.
 - **`F-50`:** A silent backup model used up the whole 90 seconds of a reply (timeouts in cases 19, X1 and X10 of the `accf357` eval). Each model now has a limit for its first words, and the main model gets one last try. No live eval has measured this fix yet.
+- **`F-51`:** With no weather data, Genie still said "a pleasant evening in Bengaluru". The prompt now states when the weather is NOT KNOWN and forbids describing it.
+- **`F-52`:** After a city change, the old city's restaurants stayed on Home until the new ones loaded. They are now cleared at once.
 
 ---
 

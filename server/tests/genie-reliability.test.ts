@@ -12,7 +12,7 @@ import { runMigrations } from "../src/db/migrate.js";
 import { seedDataset } from "../src/db/seed.js";
 import { getActiveDataDir, loadEnv } from "../src/config/env.js";
 import { restaurants } from "../src/db/schema.js";
-import { cityWeather } from "../src/weather.js";
+import { cityWeather, cityWeatherSoon } from "../src/weather.js";
 
 const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
 let conn: DbConnection;
@@ -72,25 +72,47 @@ it("stops after three tries when nothing answers", async () => {
   expect([main.doStreamCalls.length, backup.doStreamCalls.length]).toEqual([2, 1]);
 });
 
-it("reads the weather once per city, and carries on without it when the service fails", async () => {
-  const good = vi.fn(async (_url: string) => Response.json({ current: { temperature_2m: 21.6, precipitation: 0.4 } }));
-  const now = Date.now();
+const asFetch = (f: (url: string) => Promise<Response>) => vi.fn(f) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+const openMeteo = { current: { temperature_2m: 21.6, precipitation: 0.4 } };
+const metNorway = {
+  properties: {
+    timeseries: [{ data: { instant: { details: { air_temperature: 33.2 } }, next_1_hours: { details: { precipitation_amount: 0 } } } }],
+  },
+};
+
+it("reads the weather once per city", async () => {
+  const good = asFetch(async () => Response.json(openMeteo));
   for (let i = 0; i < 3; i++) {
-    expect(await cityWeather("Pune", good as unknown as typeof fetch, now)).toEqual({ temperature_c: 22, raining: true });
+    expect(await cityWeather("Pune", good)).toMatchObject({ temperature_c: 22, raining: true, source: { name: "Open-Meteo" } });
   }
   expect(good).toHaveBeenCalledTimes(1);
-
-  const down = vi.fn(async () => Promise.reject(new Error("offline")));
-  expect(await cityWeather("Chennai", down as unknown as typeof fetch, now)).toBeNull();
-  expect(await cityWeather("Chennai", down as unknown as typeof fetch, now + 60_000)).toBeNull();
-  expect(down).toHaveBeenCalledTimes(1);
-  await cityWeather("Chennai", good as unknown as typeof fetch, now + 6 * 60_000);
-  expect(good).toHaveBeenCalledTimes(2);
 });
 
-it("tells Genie about the weather only when it is known", () => {
+it("asks the second weather service when the first refuses", async () => {
+  const limited = asFetch(async (url) => (url.includes("open-meteo") ? new Response("", { status: 429 }) : Response.json(metNorway)));
+  expect(await cityWeather("Mumbai", limited)).toMatchObject({ temperature_c: 33, raining: false, source: { name: "MET Norway" } });
+});
+
+it("carries on without the weather when both services fail, and tries again later", async () => {
+  const now = Date.now();
+  const down = asFetch(async () => Promise.reject(new Error("offline")));
+  expect(await cityWeather("Chennai", down, now)).toBeNull();
+  expect(await cityWeather("Chennai", down, now + 60_000)).toBeNull();
+  expect(down).toHaveBeenCalledTimes(2);
+  expect(await cityWeather("Chennai", asFetch(async () => Response.json(openMeteo)), now + 6 * 60_000)).not.toBeNull();
+});
+
+it("does not keep Genie waiting for slow weather, but has it for the next message", async () => {
+  const slow = asFetch(() => new Promise((resolve) => setTimeout(() => resolve(Response.json(openMeteo)), 80)));
+  expect(await cityWeatherSoon("Hyderabad", 10, slow)).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  expect(await cityWeatherSoon("Hyderabad", 10, slow)).toMatchObject({ temperature_c: 22 });
+  expect(slow).toHaveBeenCalledTimes(1);
+});
+
+it("tells Genie plainly when the weather is not known", () => {
   const profile = { city: "Pune", diet: "veg", allergens: [], default_budget: 500, address: "FC Road", location_is_estimated: false } as never;
   const text = (w: Parameters<typeof buildGenieSystemPrompt>[4]) => buildGenieSystemPrompt(profile, undefined, [], new Date(), w);
-  expect(text({ temperature_c: 22, raining: true })).toContain("Weather in Pune now: 22°C, raining");
-  expect(text(null)).not.toContain("Weather in Pune now");
+  expect(text({ temperature_c: 22, raining: true, source: { name: "", url: "" } })).toContain("Weather in Pune now: 22°C, raining");
+  expect(text(null)).toContain("Weather in Pune now: NOT KNOWN");
 });

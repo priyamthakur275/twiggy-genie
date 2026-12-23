@@ -57,32 +57,32 @@ export const CITY_TEST_LOCATIONS: Record<
   { address: string; lat: number; lng: number }
 > = {
   Bengaluru: {
-    address: "MG Road Test Location, Bengaluru",
+    address: "MG Road, Bengaluru",
     lat: 12.968,
     lng: 77.5871,
   },
   Mumbai: {
-    address: "Bandra-Kurla Test Location, Mumbai",
+    address: "Bandra-Kurla, Mumbai",
     lat: 19.059,
     lng: 72.8782,
   },
   Delhi: {
-    address: "Connaught Place Test Location, Delhi",
+    address: "Connaught Place, Delhi",
     lat: 28.6225,
     lng: 77.2146,
   },
   Hyderabad: {
-    address: "Banjara Hills Test Location, Hyderabad",
+    address: "Banjara Hills, Hyderabad",
     lat: 17.3892,
     lng: 78.4804,
   },
   Chennai: {
-    address: "T. Nagar Test Location, Chennai",
+    address: "T. Nagar, Chennai",
     lat: 13.0689,
     lng: 80.2747,
   },
   Pune: {
-    address: "Shivajinagar Test Location, Pune",
+    address: "Shivajinagar, Pune",
     lat: 18.5116,
     lng: 73.8745,
   },
