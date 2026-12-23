@@ -25,8 +25,17 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-11 | `SECURITY.md`, `WALKTHROUGH_QA.md`, `DEMO_SCRIPT.md` | Antigravity | REVIEW_REQUIRED | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEMO_SCRIPT.md`, `WALKTHROUGH_QA.md` | T-06 | Every statement points to real code | Updated with `b3dad45` production proof, `/tmp/ev-pair2` stats, backup verification, Devanagari fix, and explicit status labels. |
 | T-12 | Contract suite and self-test | Claude | REVIEW_REQUIRED | `tests/contract/` | none | Passes on a correct server, fails on each broken one | `run_selftest.py`: 65 passed, 17 of 17 bugs caught |
 | T-13 | Ground truth for the 40 intents | Claude | REVIEW_REQUIRED | `tests/evals/` | none | Every intent has an expected outcome | 17 possible, 16 nothing fits, 6 ask first, 1 unknown restaurant |
+| T-21 | Home page, reorder, favourites, sorting, menu sections, dish pictures | Claude | VERIFIED | `client/src/`, `server/src/commerce/again.ts` | T-18 | Works live on a throwaway account | `fc240f3`, `4c0dce3`, checked live by Antigravity and Claude |
+| T-22 | Genie finds restaurants by name, no silent waits, weather | Claude | VERIFIED | `server/src/agent/`, `server/src/weather.ts` | T-07 | Real weather and correct menus live | `831eb6b`, `84bfbde`, checked live |
+| T-23 | Live tracking countdown and pop-ups | Claude | VERIFIED | `client/src/App.tsx`, `OrderTrack.tsx` | T-18 | All four stages appear by themselves | `84bfbde`, `ORD-E9A9DE58A7` |
+| T-24 | Voice replies to spoken messages | Claude | BLOCKED | `client/src/useVoice.ts` | none | A real order spoken in Hindi | `e41e4df`, live. Needs Priyam's microphone |
+| T-25 | Search in Hindi and with spelling slips | Claude | VERIFIED | `server/src/commerce/words.ts` | none | Live search for four words | `176252d`. 276 searches, 0 wrong locally. Four searches checked live |
+| T-26 | Checklist gaps: stop, retry, diet filter, full receipt, bills | Claude | REVIEW_REQUIRED | `client/src/`, `server/src/agent/service.ts` | none | Live check | 173 tests, browser test at two sizes |
+| T-27 | Full 50-case eval on the final code | Antigravity | READY | `eval-runs/` | T-25, T-26 | Report saved, whatever the score | After 1:30 PM on 24 Dec |
+| T-29 | Real alternatives when nothing fits, and quota handling | Claude | REVIEW_REQUIRED | `server/src/mcp/`, `server/src/agent/provider.ts` | none | Cases 3 and 33 pass with real AI | 177 tests. 1,179 alternatives checked, 0 unsafe |
+| T-28 | Two practice interviews | Priyam | READY | none | none | The three brief questions answered without notes | none yet |
 
-**Critical bugs:** none known.
+**Critical bugs:** none known. The full checklist with evidence is in [SCORECARD.md](SCORECARD.md).
 
 ## Manual actions for Priyam
 
