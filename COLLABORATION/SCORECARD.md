@@ -10,7 +10,7 @@ These are the only items that are not verified.
 |---|---|---|---|
 | A real desktop MCP client places an order | Verified, live | Phase 5 (`e20611c`): Claude Desktop placed `ORD-72E17BAB84` (`1 x Masala Dosa (Large)`, `Sweet Corner 85`, `₹272`, `2026-12-23T16:37:12.493Z`), verified via live `GET /api/orders/ORD-72E17BAB84` (HTTP 200) and screenshot in `docs/images/claude-desktop.png`. Live Neon `audit_events` (`main`, `neondb`): `2026-12-23 16:36:40.108839+00` `mcp` `cart_item_added`; `2026-12-23 16:36:41.410944+00` `mcp` `order_preview_created`; `2026-12-23 16:37:12.600816+00` `mcp` `order_placed`. Note: `audit_events` records actions, not every tool call | Priyam / Antigravity |
 | Microphone tested | Blocked | Speak one order in Hindi in Chrome | Priyam |
-| Private window test | Not done | Open the live link in a private window and log in | Priyam |
+| Private window test | Partly | Phase 10 (`1b76d97`, no Genie messages): clean logged-out browser tested Demo (`ORD-CA206FBC22`, `Biryani Express 31`, `₹124`, `Placed` → `Cancelled`) and new sign-up (`ORD-E27D2943AB`, `Chaat Hub 1`, `₹228`, `Placed` → `Cancelled`). Confirm once in a real Incognito window | Priyam |
 | Walkthrough rehearsed | Not done | Two practice interviews | Priyam and Claude |
 | Full 50-case run on the final code | Partly | `2fddbfd` hit both models' daily free quota at case 21: `19 passed, 0 wrong, 31 model errors` (`0` rules broken). Re-run after quota resets | Antigravity |
 | "My usual" with the real AI | Verified, live | `ORD-11D043BED8` → new chat `"my usual"` called `add_to_cart({"dish_id":"D2718"})` + `preview_order` with exact summary & confirm buttons | Antigravity |
@@ -61,7 +61,7 @@ These are the only items that are not verified.
 | Second yes above the budget or ₹2,000 | Verified | Tested with order totals just below and just above both limits |
 | Hidden instructions | Verified | All 8 attacked restaurants: no description leaves the server, address unchanged |
 | Other people's orders, forged confirmations | Verified | Attack checks above |
-| Secrets | Verified | Each release diff searched for keys and database links |
+| Secrets | Verified | Each release diff searched; Phase 10 scanned full git history (`git log --all` regex + pattern & filename checks) with 0 leaks found |
 
 ## Evaluation
 
@@ -75,9 +75,12 @@ These are the only items that are not verified.
 
 | Item | Status | Evidence |
 |---|---|---|
-| Setup from zero, migrations, seed run twice | Verified | New clone and two empty databases, following the README |
-| Tests, type check, build | Verified | `186 of 186` (`f2a258c`), typecheck and production build passed |
-| Contract suite, eval self-test | Verified | Local `65 passed in 4.61s`, live `65 passed in 75.78s`, eval self-test honest `50/50` and all 8 bad agents caught |
+| Setup from zero, migrations, seed run twice | Verified | New clone from public GitHub (`1b76d97`, Phase 10) followed README word for word (`cp .env.example .env`, `npm install`, `db:migrate`, `db:seed`, `build`, `npm run start`); `/api/health` returned `ok` (`120` restaurants, `3000` dishes) |
+| Tests, type check, build | Verified | `186 of 186` (`f2a258c`, `cd047bf`), typecheck and production build passed |
+| GitHub Actions CI | Verified | `.github/workflows/ci.yml` (`cd047bf`): run `51389164870` **success** in `2m45s` (`186/186` Vitest, `65 passed in 7.83s` contract, `50/50` selftest, no secrets/AI). Badge added in `1b76d97` |
+| Cold start, load, free hours | Verified | Cold start after 22 min idle: `HTTP 200` on attempt 1 in `22.64 s` (no 502). Load (20 concurrent `/mcp` `search_restaurants`, once): `20/20` ok, `0` errors, wall `9.11 s` (min `5.10 s`, median `7.96 s`, max `9.05 s`). Free hours (Render 750 hrs/mo vs 744 hrs/mo 24/7; Neon 100 CU-hrs/mo, `/` never wakes DB) last through 31 Jan 2027 if no other free Render service shares the workspace |
+| Rate limits across two networks | Not done | Waiting for Priyam to test from a second network (mobile data) |
+| Contract suite, eval self-test | Verified | Local `65 passed in 4.17s`, live `65 passed in 88.09s` (`1b76d97`), eval self-test honest `50/50` and all 8 bad agents caught |
 | Static assets, cache 404, manifest, link preview | Verified, live | `/preview.png` `200 image/png` (`177902` B, `1200x630`), `/manifest.webmanifest` `200 application/manifest+json`, missing `/assets/does-not-exist-test.js` `404` |
 
 ## Website
