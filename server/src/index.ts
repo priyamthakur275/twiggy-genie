@@ -5,9 +5,14 @@ import { createApp } from "./app.js";
 const conn = createDbConnection(env.DATABASE_URL);
 const app = createApp(conn.db, env);
 
-const server = app.listen(env.PORT, () => {
+const port = Number(process.env.PORT || env.PORT);
+const host = "0.0.0.0";
+
+console.log(`Starting Twiggy Genie server on http://${host}:${port} (env=${env.NODE_ENV})...`);
+
+const server = app.listen(port, host, () => {
   console.log(
-    `Twiggy Genie server listening on http://localhost:${env.PORT} (env=${env.NODE_ENV})`
+    `Twiggy Genie server listening on http://${host}:${port} (env=${env.NODE_ENV})`
   );
 });
 

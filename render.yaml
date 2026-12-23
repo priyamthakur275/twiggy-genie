@@ -7,7 +7,7 @@ services:
     # The free plan has no pre-deploy step, so the database is prepared during the build.
     # If that fails, the build fails and the previous version stays live.
     buildCommand: npm ci --include=dev && npm run build && npm run db:migrate:prod && npm run db:seed:prod
-    startCommand: npm run start
+    startCommand: node server/dist/index.js
     # Not /api/health: Render checks every few seconds, and a check that queries the database
     # would keep Neon awake all month and use up its free compute hours.
     healthCheckPath: /
