@@ -5,7 +5,7 @@ Order food from any AI assistant, safely and verifiably, over **Model Context Pr
 India AI Open 2026 · Round 2 · AI Engineer (Build)
 
 - **Repository:** `https://github.com/priyamthakur275/twiggy-genie`
-- **Live URL:** *(Pending Priyam's Render Free + Neon Free setup — see [Deployment](#deployment-render-free--neon-free))*
+- **Live URL:** `https://twiggy-genie-l5l6.onrender.com` *(Render Free + Neon Free, `aws-ap-southeast-1`)*
 - **Docs:** [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md)
 
 ---
@@ -22,7 +22,7 @@ India AI Open 2026 · Round 2 · AI Engineer (Build)
 | **M6** | Reproducible eval script (all 40 intents + 10 extra cases) | **Done (local)** | Latest stricter-judge 50-case run on commit `4a989e2` (`gemini-3.5-flash-lite`): **`34/50` passed, `0` failed, `16` model errors** (`9, 21`: `MODEL_BUSY` 503; `37–40, X1–X10`: `MODEL_QUOTA_EXCEEDED` 429 — all `34/34` reached cases passed). Earlier 50-case run (`49/50` old judge / `43/50` strict judge) preceded the rule 12 fix. See [EVAL_REPORT.md](EVAL_REPORT.md). |
 | **G1** | Streaming replies with readable tool-call trace | **Done (local)** | SSE events (`session`, `text`, `tool_call`, `tool_result`, `done`, `error`) rendered in React UI |
 | **UI** | Website: sign-up, food profile, Genie chat, restaurant browser with filters and menus, live cart, orders | **Done (local)** | React 19, Vite 6, Tailwind v4. Checked in Chrome at 1360 and 375 pixels wide |
-| **Deploy** | Live public URL staying up through 31 Jan 2027 | **Pending** | `render.yaml` & `DIRECT_DATABASE_URL` ready; waiting on Neon/Render accounts & `TRUST_PROXY_HOPS` check |
+| **Deploy** | Live public URL staying up through 31 Jan 2027 | **Live** | `https://twiggy-genie-l5l6.onrender.com` (`4c492e3` live: `65/65` contract suite, demo login, signup, search, cart, preview, order `ORD-A2F4300548` & spoofed `X-Forwarded-For` check passed). `f646e0b` (redesign/G2/G3) deploy & UptimeRobot monitor pending Hub window check. |
 | **Docs** | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEMO_SCRIPT.md`, `WALKTHROUGH_QA.md` | **Done** | Based strictly on real code, verified test outputs, and real review bugs |
 | **G3** | Live order tracking pushed into the chat | **Done (local)** | `GET /api/orders/:id/stream` (SSE). The server sleeps until the next stage, so it does not poll the database |
 | **G2** | Preference memory from past orders ("my usual") | **Built, not yet tested with the real model** | `findUsualDishes` in `server/src/agent/habits.ts`. The cart still checks diet, allergens and opening |
