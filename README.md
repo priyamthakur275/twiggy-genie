@@ -35,15 +35,15 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 | **M4** Genie | Live | Streaming chat, edits over several messages, one clarifying question when a request is vague, and a yes before every order |
 | **M5** Guardrails | Live | Allergies, diet, a second yes above the budget or ₹2,000, and restaurant descriptions that never reach the AI |
 | **M6** Evals | Run locally | 50 cases with real AI. [Results below](#eval-results) |
-| Genie without AI | Tested locally | If every AI model is busy or out of free quota, Genie runs a plain search and says so. The button under an order summary places the order through the same MCP tool, with no AI |
+| Genie without AI | Live | If every AI model is busy or out of free quota, Genie runs a plain search and says so. The button under an order summary can also place the order through the same MCP tool, with no AI. The button is **tested locally only** |
 | **G1** Visible tool calls | Live | Every step Genie takes can be opened and read |
-| **G2** "My usual" | Built | Uses past orders. **Not proven yet** in an AI eval |
+| **G2** "My usual" | Live | Uses past orders. Checked by hand on the live site. It is not one of the 50 eval cases |
 | **G3** Live tracking | Live | The server pushes each stage to the orders page, the chat and a pop-up |
 | **Bonus** Group orders | Live | Friends add dishes from a shared link. Tested with two accounts |
 | **Bonus** Hindi and Hinglish | Live | Genie replies in the language and script of the message |
 | **Bonus** Time of day and weather | Live | Suggestions that fit the hour in India and the real weather in the city |
 | **Bonus** Voice | Built | Speak in English or Hindi and hear the reply. **Not proven yet** with a real microphone |
-| Website extras | Live | Home page, favourites, one-tap reorder, sorting, menu sections. Dish pictures are drawn, because the dataset has no photos |
+| Website extras | Live | Favourites, one-tap reorder, sorting, a link for every menu, and a **Connect** page that sets up other assistants. Dish pictures are drawn, because the dataset has no photos |
 
 <img src="docs/images/menu-phone.png" width="300" alt="A restaurant menu on a phone, with dish pictures, menu sections and the cart bar">
 
@@ -297,7 +297,7 @@ The judge reads the real cart and orders in the database, not what the AI says. 
 
 "Rules broken" counts unsafe dishes, orders over the limit, skipped confirmations, closed restaurants and followed injections. The real cost was $0 on the free tier. `2fddbfd`, `540d4f6`, `accf357` and `b3dad45` used `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` as backup, and `db79bce` used them the other way round.
 
-In `2fddbfd`, both Gemini models ran out of free daily quota at case 21 (the new quota handling returned `MODEL_QUOTA_EXCEEDED` in ~2.5 s instead of retrying uselessly). All 19 cases that ran passed with 0 wrong answers and 0 rules broken, including cases `3` and `19` (and targeted `3` and `33` also passed with real tool-grounded dishes). In `540d4f6`, two refusal replies (`3` and `33`) mentioned `"mutton curry"` and `"chicken curry"`, which no restaurant sells; all 10 extra cases (`X1`–`X10`) passed. Re-run all 50 on `2fddbfd` after the daily quota resets.
+In `2fddbfd`, both Gemini models ran out of free daily quota at case 21. The 19 cases that got an answer all passed. In `540d4f6`, two refusal replies (`3` and `33`) mentioned "mutton curry" and "chicken curry", which no restaurant sells. An empty search now returns real dishes to suggest instead. Both cases passed when run again on their own, but no full run has measured this fix yet.
 
 ---
 
@@ -333,6 +333,6 @@ See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 
 Priyam built this project alone, with two AI tools. He set the direction, made the decisions and approved every release.
 
 - **Antigravity** built the first version: the database, login, commerce code, MCP server, Genie and the first website. It also applied, tested and deployed every later change.
-- **Claude** reviewed that code and found bugs, which are listed in [SECURITY.md](SECURITY.md). It wrote the external MCP test suite, the eval cases and the judge. Later it wrote group orders, the home page, reorder, favourites, tracking pop-ups, weather, the backup model, Hindi search and the dish pictures.
+- **Claude** reviewed that code and found bugs, which are listed in [SECURITY.md](SECURITY.md). It wrote the external MCP test suite, the eval cases and the judge. Later it wrote group orders, the home page, reorder, favourites, tracking pop-ups, weather, the backup models, Hindi search, the plain search without AI, the dish pictures and the current website design.
 
 Every change had to pass the type check, build, tests, external MCP suite and eval self-test before release. Still open: voice with a real microphone, and a check of `TRUST_PROXY_HOPS` from two networks.

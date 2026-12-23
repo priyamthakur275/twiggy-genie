@@ -106,7 +106,7 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 - **`F-55`:** Closing the page or stopping a reply did not stop Genie on the server, so it could go on filling the cart with nobody watching. A stopped reply now runs no further tools.
 - **`F-56`:** A cart from another city could not be ordered, and nothing said why. The safety receipt now has an address check that explains it.
 - **`F-57`:** When nothing matched, Genie suggested dishes that nobody sells ("mutton curry", cases 3 and 33 of the `540d4f6` eval). An empty search now returns real, safe dishes within the same limits, and Genie may name only those.
-- **`F-58`:** A model with no quota left was asked again on every call, more than 300 times in one eval run, which used up time and tries. It now rests, and the last try waits if the pause is short. Neither fix has been measured in a full eval run yet.
+- **`F-58`:** A model with no quota left was asked again on every call, more than 300 times in one eval run, which used up time and tries. It now rests, and the last try waits if the pause is short. No full eval run has measured this yet.
 - **`F-59`:** On the live site the AI ran out of quota exactly when a user said yes to an order. The button under the summary now places the order without AI, through the same `place_order` tool and checks. With no AI, typed words can search or track, but can never add a dish or place an order (`server/src/agent/without-ai.ts`).
 
 ---
@@ -115,5 +115,7 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 
 - `npm audit` reports 4 moderate advisories inside `drizzle-kit` (dev-time migration tool only; left unforced to avoid downgrading `drizzle-kit`).
 - Spoofed `X-Forwarded-For` headers did not bypass rate limits on Render Free (`TRUST_PROXY_HOPS=1`); testing from two separate external networks remains unverified from a single host.
-- Real live evaluations have been committed across three runs (most recent: [eval-runs/2026-12-23-accf357/EVAL_REPORT.md](eval-runs/2026-12-23-accf357/EVAL_REPORT.md), `46/50` passed, `0` failed, `4` model errors, `0` constraint violations). Backup calls use the outer `90 s` timeout rather than the `10 s` first-output limit, which caused `3` backup timeouts under heavy load.
+- The AI can still word something badly. Across the five eval reports in the README it broke no ordering rule, but it did name dishes that nobody sells. The code stops unsafe orders, not clumsy sentences.
+- Anyone who has a user's MCP token can order as that user until it runs out after 30 days. There is no page to cancel a token yet.
+- The shared demo account is public on purpose, so its cart and orders can be changed by any visitor.
 - All allergen data comes from the competition dataset and is not a medical guarantee.

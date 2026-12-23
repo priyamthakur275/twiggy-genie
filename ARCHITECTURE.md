@@ -14,7 +14,7 @@ REST endpoints, the remote MCP server (`/mcp`), and the Genie web agent never im
 - **AI interprets language.**
 - **Backend enforces truth.**
 
-Genie connects to the same `/mcp` Streamable HTTP endpoint used by external assistants (Claude Desktop, Cursor, MCP Inspector) using the authenticated user's bearer token. It never imports commerce functions directly.
+Genie is a real MCP client. It connects to the same `/mcp` endpoint as Claude Desktop, Cursor and MCP Inspector, with the user's own bearer token. Every search, cart change and order that Genie makes goes through those 8 tools, so it has no private way in.
 
 ---
 
@@ -25,17 +25,22 @@ flowchart TB
     subgraph Clients["Clients"]
         SPA["Genie React 19 Web App (client/src/)"]
         EXT["External MCP Clients (Claude / Cursor / MCP Inspector)"]
-        EVAL["Automated Evaluator & Eval Runner"]
+        EVAL["Contract tests and eval runner"]
     end
 
     subgraph Service["Node.js + Express 5 Single Web Service (Render Free)"]
         STATIC["Static SPA Hosting (client/dist, GET / health check)"]
-        REST["REST API (/api/auth, /api/profile, /api/eval/token, /api/restaurants, /api/cart, /api/orders)"]
+        REST["REST API (/api/auth, profile, restaurants, cart, orders, groups, favourites, weather, eval token)"]
         CHAT["Genie Chat Route (POST /api/chat SSE, /api/chat/sessions)"]
         AGENT["Genie Agent (server/src/agent/: Vercel AI SDK + confirmation gate)"]
         MCP["Stateless Streamable HTTP MCP Server (/mcp)"]
         DOMAIN["Shared Domain & Safety Layer (server/src/commerce/)"]
         AUTH["Auth & Token Service (scrypt + SHA-256 hashed tokens)"]
+    end
+
+    subgraph OUT["Outside services"]
+        LLM["Gemini models: one main, then backups"]
+        WX["Weather: Open-Meteo, then MET Norway"]
     end
 
     subgraph DB["PostgreSQL 16 (Local / Neon Free)"]
@@ -58,7 +63,9 @@ flowchart TB
     MCP --> DOMAIN
     AUTH --> POOLED
     DOMAIN --> POOLED
-    DIRECT -.->|pg_advisory_lock| POOLED
+    AGENT --> LLM
+    AGENT --> WX
+    DIRECT -.->|same database, used only while building| POOLED
 ```
 
 ---
@@ -73,8 +80,9 @@ flowchart TB
 | Database Layer | `server/src/db/{schema,index,migrate,seed}.ts` | Drizzle ORM schema (17 tables), Neon-ready pooled `pg` client with `pool.on("error")`, advisory-locked migrations over `DIRECT_DATABASE_URL`, idempotent seeder (120 restaurants, 3,000 dishes, `demo@twiggy.app`). |
 | Commerce Domain | `server/src/commerce/{errors,rules,restaurants,cart,preview,orders,audit}.ts` | Dish/cuisine-first search with plural/word-order matching, Haversine ETA, cart CRUD with atomic `setCartItemQuantity`, Trust Layer receipts, DB-backed confirmations, `FOR UPDATE` transactional placement, persistent lifecycle simulator, cancellation, out-of-transaction refusal auditing (`withRefusalAudit`). |
 | MCP Server | `server/src/mcp/{router,server,schemas,compact}.ts` | Stateless `StreamableHTTPServerTransport` at `/mcp` (`POST` only; `405` on `GET`/`DELETE`), fresh bearer auth & profile reload per request, 8 exact tools with `SERVER_INSTRUCTIONS` and safety annotations, compact search results (default 5 restaurants × 3 dishes). |
-| Genie Agent | `server/src/agent/{provider,prompt,service}.ts`, `server/src/routes/chat.ts` | Provider-agnostic Vercel AI SDK v7 loop (`google` / `anthropic` / `openai`), connects to loopback `http://127.0.0.1:<port>/mcp`, streams H-10 SSE events, enforces same-turn confirmation gate (`issuedInCurrentTurn`) and `maxSteps = 10`, classifies model errors honestly without fabricating replies. |
-| Frontend SPA | `client/src/` | React 19, Vite 6 and Tailwind v4. `App` holds the page layout, cart and orders. `ChatPanel` shows replies, readable tool steps, dishes with Add buttons and live order tracking. `BrowsePanel` searches restaurants and shows menus. `CartPanel` is the order slip with the safety checks and the two-step confirmation. `OrdersPanel`, `ProfileDialog` and `AuthScreen` cover the rest. `useVoice` handles speech. Order changes are pushed over SSE, so an idle page never polls. |
+| Genie Agent | `server/src/agent/{provider,prompt,service,habits,without-ai}.ts`, `server/src/routes/chat.ts` | Runs the AI loop with the Vercel AI SDK (Google, Anthropic or OpenAI), over loopback `/mcp`. Streams each step, blocks an order in the same turn as its summary, stops after 10 steps, tries the backup models, and falls back to a plain search when no model answers. |
+| Extras | `server/src/commerce/{again,groups,words}.ts`, `server/src/weather.ts` | Reorder and favourites, group orders, Hindi and misspelled dish names, and the weather. |
+| Website | `client/src/` | React 19, Vite 6 and Tailwind v4. `App` chooses the page from the address, for example `#menu=R085`, and holds the cart and orders. One component per page: `HomePanel`, `BrowsePanel`, `MenuPanel`, `ChatPanel`, `CartSide` with `CartPanel`, `OrdersPanel`, `GroupPanel`, `ConnectPanel`. The server pushes order changes, so an idle page asks for nothing. |
 
 ---
 
@@ -120,7 +128,7 @@ Table summary:
 10. `order_items`: Immutable line-item snapshot at placement time.
 11. `chat_sessions`: Per-user conversation containers.
 12. `chat_messages`: Messages (`user` / `assistant`) with structured `tool_trace` (`jsonb`) so multi-turn context preserves `confirmation_id`, `dish_id`, `restaurant_id`, and `order_id`.
-13. `evaluation_runs`: Storage table for persisted eval runs.
+13. `evaluation_runs`: Made for eval results in the first version. Not used today, because each eval report is a file in the repository.
 14. `audit_events`: Append-only log of placements, invalidations, and refusals (written outside rolled-back transactions via `withRefusalAudit`).
 15. `group_orders`: One shared link per row: secret code, host, restaurant, open or closed, and closing time.
 16. `group_order_items`: Each friend's dishes. Closing the group adds them up into the host's cart, and nothing is ordered.
@@ -129,6 +137,8 @@ Table summary:
 ---
 
 ## 5. Genie Agent & Same-Turn Confirmation Gate
+
+When no AI model answers, Genie still works in three small ways, by plain rules in `without-ai.ts`: it can search, it can track, and the button under an order summary can place that order. The button sends the `confirmation_id` with the message, and the order goes through the same `place_order` tool and checks. Typed words can never add a dish or place an order without the AI.
 
 ```mermaid
 sequenceDiagram
@@ -139,7 +149,7 @@ sequenceDiagram
     participant D as Commerce Domain + Postgres
 
     U->>C: "Order spicy veg under 300"
-    C->>G: runGenieTurn (session validated first; 404 if foreign)
+    C->>G: runGenieTurn (session checked first, 404 if it is not yours)
     G->>M: connect + listTools (Bearer user token)
     G->>M: search_restaurants / add_to_cart / preview_order
     M->>D: validate diet, allergens, closed, city, compute ETA
@@ -208,7 +218,23 @@ PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
 | Database | Neon Free PostgreSQL | Render's free Postgres expires after 30 days (before 31 Jan 2027). Neon Free stays up, with 100 compute hrs/month — which is why **`/api/health` is never polled** and the UI has **zero idle polling**. |
 | Migrations | Run in Render `buildCommand` over `DIRECT_DATABASE_URL` | Render Free has no pre-deploy step; `migrate.ts` holds `pg_advisory_lock`, which requires an unpooled direct connection so it cannot get stuck in PgBouncer. |
 | MCP Mode | Stateless Streamable HTTP (`sessionIdGenerator: undefined`) | No in-memory session state to leak between users or break when Render restarts. Slightly more overhead per POST, well worth the safety and simplicity. |
-| Default LLM | `gemini-3.5-flash-lite` (provider-swappable) | `gemini-2.5-flash` was retired 1 Dec 2026. Flash-Lite offers higher free-tier RPM/RPD than Flash. Swappable to Anthropic or OpenAI via `AI_PROVIDER` + `AI_MODEL`. |
+| AI model | `gemini-3.5-flash-lite`, then the list in `AI_BACKUP_MODEL` | It is free, but Google limits each model per day and is sometimes busy. Several models give several limits. The cost is that a backup model may answer in a slightly different style. |
 | Open Hours | `is_open` hard-enforced; wall-clock check opt-in (`ENFORCE_OPEN_HOURS_CLOCK=false`) | Avoids false rejections if automated grading runs outside `10:00–23:00` IST while still surfacing `within_open_hours_ist` metadata. |
 | Data Quirk | `spice_level` accepts `0..5` | Dataset README says `1..5`, but actual `dishes.json` contains `0..5`. Schema accepts `0..5` to preserve every record verbatim. |
 | Proxy Trust | Configurable `TRUST_PROXY_HOPS` (default `1`) | Render can place 1–3 proxies in front of the app; configurable so `req.ip` rate limits can be tuned accurately once live. |
+| Maps and payments | Straight-line distance × 1.25, and no payment | A maps API and a payment gateway need keys, money and real merchants. The dataset has no real shops, so both would only look real. |
+| Dish pictures | Drawn in code | The dataset has no photos. A stock photo would claim to show a dish that nobody has photographed. |
+
+---
+
+## 9. What would change for 100,000 users
+
+This version is one small server and one small database, which is right for a contest. These parts would have to change, in this order:
+
+1. **AI limits.** The free daily quota runs out first. Use a paid model, and answer simple requests ("where is my order?") without a model.
+2. **More than one server.** Three things live in the memory of one process: group order updates, rate limits, and the list of models that are out of quota. They would move to Redis, so that every server sees the same.
+3. **Search.** One search reads the city's restaurants and dishes and ranks them in code. That is fast for 3,000 dishes. For millions, the filters move into SQL indexes or a search engine.
+4. **Database.** Menus change rarely, so cache them. Orders keep their row locks, which already work with many servers because PostgreSQL holds them.
+5. **Order stages.** Today they are worked out from the time since the order. With real restaurants, a worker would receive their updates.
+
+The 8 MCP tools, the confirmation flow and the safety checks would stay as they are.
