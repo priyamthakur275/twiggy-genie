@@ -25,10 +25,11 @@ type StreamOptions = Parameters<LanguageModelV4["doStream"]>[0];
 async function streamOnceItAnswers(model: LanguageModelV4, params: StreamOptions, limitMs: number) {
   const stop = new AbortController();
   let timer: NodeJS.Timeout | undefined;
+  let reader: ReadableStreamDefaultReader<LanguageModelV4StreamPart> | undefined;
   const tooSlow = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      reject(new AgentModelError("MODEL_TIMEOUT", "The AI model did not start answering in time."));
       stop.abort();
+      reject(new AgentModelError("MODEL_TIMEOUT", "The AI model did not start answering in time."));
     }, limitMs);
   });
   const abortSignal = params.abortSignal
@@ -37,7 +38,7 @@ async function streamOnceItAnswers(model: LanguageModelV4, params: StreamOptions
 
   try {
     const result = await Promise.race([model.doStream({ ...params, abortSignal }), tooSlow]);
-    const reader = result.stream.getReader();
+    reader = result.stream.getReader();
     const held: LanguageModelV4StreamPart[] = [];
     while (true) {
       const { done, value } = await Promise.race([reader.read(), tooSlow]);
@@ -46,16 +47,21 @@ async function streamOnceItAnswers(model: LanguageModelV4, params: StreamOptions
       held.push(value);
       if (OUTPUT_PARTS.has(value.type)) break;
     }
+    const activeReader = reader;
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       start: (out) => held.forEach((part) => out.enqueue(part)),
       pull: async (out) => {
-        const { done, value } = await reader.read();
+        const { done, value } = await activeReader.read();
         if (done) out.close();
         else out.enqueue(value);
       },
-      cancel: (reason) => reader.cancel(reason),
+      cancel: (reason) => activeReader.cancel(reason),
     });
     return { ...result, stream };
+  } catch (err) {
+    stop.abort();
+    await reader?.cancel().catch(() => {});
+    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -93,7 +99,14 @@ export function withBackup(
           const { code } = classifyModelError(err);
           if (params.abortSignal?.aborted || !BACKUP_CODES.has(code)) throw err;
           console.warn(`[Genie] ${main.modelId}: ${code}. Using ${backup.modelId}.`);
-          return withModelName(await backup.doStream(params), backup.modelId);
+          try {
+            return withModelName(await backup.doStream(params), backup.modelId);
+          } catch (backupErr) {
+            const backupStatus = APICallError.isInstance(backupErr) && backupErr.statusCode ? ` HTTP ${backupErr.statusCode}` : "";
+            const { code: backupCode } = classifyModelError(backupErr);
+            console.warn(`[Genie] Backup ${backup.modelId} failed: ${backupCode}${backupStatus}.`);
+            throw backupErr;
+          }
         }
       },
     },
