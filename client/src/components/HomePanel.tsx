@@ -41,6 +41,16 @@ function mealNow(date: Date) {
   return { greeting: "Up late", asks: ["A late-night bite that arrives fast", "Kuch meetha chahiye, ₹150 ke andar"] };
 }
 
+type Weather = { temperature_c: number; raining: boolean };
+
+/** Something to ask Genie because of the weather, when the weather stands out. */
+function weatherAsk({ temperature_c, raining }: Weather): string | null {
+  if (raining) return "It's raining. Something hot and crispy?";
+  if (temperature_c >= 32) return "It's hot outside. Something light or sweet?";
+  if (temperature_c < 20) return "It's chilly. Something warm and spicy?";
+  return null;
+}
+
 interface ShelfProps {
   title: string;
   restaurants: RestaurantData[];
@@ -75,6 +85,7 @@ export function HomePanel(props: HomePanelProps) {
   const [cheap, setCheap] = useState<SearchData | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [weather, setWeather] = useState<Weather | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -92,7 +103,18 @@ export function HomePanel(props: HomePanelProps) {
     };
   }, [profile]);
 
-  const { greeting, asks } = mealNow(new Date());
+  useEffect(() => {
+    let current = true;
+    setWeather(null);
+    api.getWeather().then((r) => current && setWeather(r.weather), () => {});
+    return () => {
+      current = false;
+    };
+  }, [profile.city]);
+
+  const { greeting, asks: mealAsks } = mealNow(new Date());
+  const forWeather = weather && weatherAsk(weather);
+  const asks = forWeather ? [forWeather, ...mealAsks] : mealAsks;
   const open = all?.restaurants ?? [];
   const best = [...open].sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes).slice(0, 4);
   const fastest = [...open].sort((a, b) => a.eta_minutes - b.eta_minutes || b.rating - a.rating).slice(0, 4);
@@ -126,6 +148,14 @@ export function HomePanel(props: HomePanelProps) {
         <h2 id="home-title" className="sign mt-3 text-[clamp(2rem,5vw,3.1rem)] text-turmeric">
           {greeting}, {firstName}
         </h2>
+        {weather && (
+          <p className="num mt-2 text-white/85">
+            {weather.temperature_c}°C{weather.raining && " and raining"} in {profile.city},{" "}
+            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline underline-offset-4">
+              Open-Meteo
+            </a>
+          </p>
+        )}
         <form role="search" onSubmit={search} className="mt-5 flex max-w-xl gap-2">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search dishes or restaurants</span>

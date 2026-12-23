@@ -79,9 +79,10 @@ function withModelName(
 }
 
 /**
- * Sends a model call to `backup` when `main` is busy, out of quota or silent for too long.
- * Google counts the free quota per model, so the backup has its own. It switches only before
- * the main model has said or called anything, so no text or tool call can happen twice.
+ * Sends a model call to `backup` when `main` is busy, out of quota or silent for too long, and
+ * then gives `main` one last, longer try. Google counts the free quota per model, so the backup
+ * has its own. It switches only before a model has said or called anything, so no text or tool
+ * call can happen twice.
  */
 export function withBackup(
   main: LanguageModelV4,
@@ -93,21 +94,23 @@ export function withBackup(
     middleware: {
       specificationVersion: "v4",
       wrapStream: async ({ params }) => {
-        try {
-          return await streamOnceItAnswers(main, params, limitMs);
-        } catch (err) {
-          const { code } = classifyModelError(err);
-          if (params.abortSignal?.aborted || !BACKUP_CODES.has(code)) throw err;
-          console.warn(`[Genie] ${main.modelId}: ${code}. Using ${backup.modelId}.`);
+        const tries = [
+          { model: main, limit: limitMs },
+          { model: backup, limit: limitMs },
+          { model: main, limit: limitMs * 2 },
+        ];
+        for (const [i, { model, limit }] of tries.entries()) {
           try {
-            return withModelName(await backup.doStream(params), backup.modelId);
-          } catch (backupErr) {
-            const backupStatus = APICallError.isInstance(backupErr) && backupErr.statusCode ? ` HTTP ${backupErr.statusCode}` : "";
-            const { code: backupCode } = classifyModelError(backupErr);
-            console.warn(`[Genie] Backup ${backup.modelId} failed: ${backupCode}${backupStatus}.`);
-            throw backupErr;
+            const result = await streamOnceItAnswers(model, params, limit);
+            return model === backup ? withModelName(result, backup.modelId) : result;
+          } catch (err) {
+            const { code } = classifyModelError(err);
+            const status = APICallError.isInstance(err) && err.statusCode ? ` HTTP ${err.statusCode}` : "";
+            console.warn(`[Genie] ${model.modelId}: ${code}${status} (try ${i + 1} of ${tries.length}).`);
+            if (params.abortSignal?.aborted || !BACKUP_CODES.has(code) || i === tries.length - 1) throw err;
           }
         }
+        throw new AgentModelError("MODEL_BUSY", "The AI model is temporarily busy.");
       },
     },
   });

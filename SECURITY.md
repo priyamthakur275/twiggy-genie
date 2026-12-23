@@ -97,6 +97,8 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 - **`F-21` (High):** Restaurant name matching returned unrelated dishes (e.g., "dosa" returning Butter Chicken from "Dosa Junction") → dish/cuisine-first ranking.
 - **`F-25` (Critical):** If the AI model failed right after placing an order, the user saw "please try again" and the chat never mentioned the order, inviting a duplicate → Genie now reports the placed order itself and saves it.
 - **`F-46`–`F-48`:** Fixed primary stream abort on timeout (`e0a709d`), logged backup failures explicitly, shortened silence timeout to `10 s`, and enforced English/Hinglish/Devanagari Hindi language matching in prompt rule 14.
+- **`F-49`:** Genie told a user that an open restaurant did not exist, because it passed the name to `get_menu`, which only took an ID. `get_menu` now also takes the exact name, in the user's own city only.
+- **`F-50`:** A silent backup model used up the whole 90 seconds of a reply (timeouts in cases 19, X1 and X10 of the `accf357` eval). Each model now has a limit for its first words, and the main model gets one last try. No live eval has measured this fix yet.
 
 ---
 

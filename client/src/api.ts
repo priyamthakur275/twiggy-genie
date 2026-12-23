@@ -280,6 +280,9 @@ export const api = {
   reorder: (orderId: string) =>
     apiFetch<{ cart: CartData; left_out: string[] }>(`/api/orders/${encodeURIComponent(orderId)}/reorder`, { method: "POST" }),
 
+  /** Null when the weather service does not answer. */
+  getWeather: () => apiFetch<{ weather: { temperature_c: number; raining: boolean } | null }>("/api/weather"),
+
   getFavourites: () => apiFetch<{ restaurant_ids: string[] }>("/api/favourites"),
 
   setFavourite: (restaurantId: string, saved: boolean) =>

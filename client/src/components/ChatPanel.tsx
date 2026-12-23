@@ -253,7 +253,8 @@ export function ChatPanel(props: ChatPanelProps) {
         {m.content ? (
           <RichText text={m.content} />
         ) : (
-          trace.length === 0 && <p className="working text-soft">Genie is thinking…</p>
+          // A running step already says what is happening.
+          isLast && sending && !trace.some((t) => t.data === undefined && !t.is_error) && <p className="working text-soft">Genie is thinking…</p>
         )}
         {idle && dishes.length > 0 && (
           <ul className="divide-y divide-line rounded-lg border border-line px-4">

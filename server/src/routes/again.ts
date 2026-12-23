@@ -3,8 +3,9 @@ import { listFavourites, reorder, setFavourite } from "../commerce/again.js";
 import type { CommerceConfig } from "../commerce/rules.js";
 import type { DbClient } from "../db/index.js";
 import { createRequireAuth } from "../middleware/auth.js";
+import { cityWeather } from "../weather.js";
 
-/** Coming back for more: saved restaurants, and past orders put back in the cart. */
+/** What makes the home page personal: saved restaurants, past orders put back in the cart, and the weather. */
 export function createAgainRouter(db: DbClient, config: CommerceConfig): Router {
   const router = Router();
   const requireAuth = createRequireAuth(db);
@@ -20,6 +21,9 @@ export function createAgainRouter(db: DbClient, config: CommerceConfig): Router 
   });
   router.delete("/favourites/:id", requireAuth, async (req, res) => {
     res.json({ restaurant_ids: await setFavourite(db, req.auth!, String(req.params.id), false) });
+  });
+  router.get("/weather", requireAuth, async (req, res) => {
+    res.json({ weather: await cityWeather(req.auth!.profile.city) });
   });
   return router;
 }

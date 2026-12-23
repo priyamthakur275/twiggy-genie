@@ -153,7 +153,7 @@ export const SearchRestaurantsToolOutput = {
 // --- 2. get_menu ---
 
 export const GetMenuToolInput = {
-  restaurant_id: z.string().trim().min(1).max(20).describe("Restaurant ID from search_restaurants (e.g. R001)."),
+  restaurant_id: z.string().trim().min(1).max(60).describe("Restaurant ID from search_restaurants (e.g. R001), or the exact name of a restaurant in the user's city."),
 };
 
 export const GetMenuToolOutput = {

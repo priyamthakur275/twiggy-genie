@@ -17,7 +17,7 @@ India AI Open 2026 · Round 2 · AI Engineer (Build)
 | **M1** | Auth, profile (diet, allergens, address, budget), per-user isolation | **Verified in production** | `scrypt` password hashing, SHA-256 hashed bearer tokens, `POST /api/eval/token` creates fresh isolated users |
 | **M2** | Commerce API (search, filters, ETA, menu, cart, lifecycle simulator, cancel, closed-restaurant guard) | **Verified in production** | Shared deterministic layer in `server/src/commerce/`; 120 restaurants & 3,000 dishes imported verbatim |
 | **M3** | Remote MCP server (`/mcp`, Streamable HTTP, 8 exact tools, typed schemas, confirmation flow) | **Verified in production** *(external Python client)* | Official `@modelcontextprotocol/sdk` v1.32.3; **`65/65` live contract suite (`76.97s`)** on `4c0dce3`. Real desktop app screenshot still pending (`T-17`). |
-| **M4** | Genie web agent (MCP-backed, streaming chat, clarifying questions, multi-turn edits, confirmation) | **Tested locally** | `POST /api/chat` SSE + code-enforced same-turn confirmation gate (`158/158` Vitest). Latest 50-case eval on `accf357` ([report](eval-runs/2026-12-23-accf357/EVAL_REPORT.md)): **`46/50` passed, `0` failed, `4` errors** (3× `MODEL_TIMEOUT`, 1× `MODEL_BUSY`), `0` constraint violations, backup `gemini-3.1-flash-lite` answered 36 calls across 15 cases. |
+| **M4** | Genie web agent (MCP-backed, streaming chat, clarifying questions, multi-turn edits, confirmation) | **Tested locally** | `POST /api/chat` SSE + code-enforced same-turn confirmation gate (`163/163` Vitest). Latest 50-case eval on `accf357` ([report](eval-runs/2026-12-23-accf357/EVAL_REPORT.md)): **`46/50` passed, `0` failed, `4` errors** (3× `MODEL_TIMEOUT`, 1× `MODEL_BUSY`), `0` constraint violations, backup `gemini-3.1-flash-lite` answered 36 calls across 15 cases. |
 | **M5** | Guardrails in code (allergens, diet, >₹2,000 two-step confirm, prompt injection) | **Verified in production** | Enforced in backend code & DB transactions; `description` stripped from all API/MCP outputs; `0` constraint violations across evals |
 | **M6** | Reproducible eval script (all 40 intents + 10 extra cases) | **Tested locally** | **Current code (`accf357`):** [eval-runs/2026-12-23-accf357/EVAL_REPORT.md](eval-runs/2026-12-23-accf357/EVAL_REPORT.md) (`46/50` passed, `0` failed, `4` errors, `0` constraint violations, median `3.7 s`, p95 `11.9 s`, `1.6` tools/msg, `$0.3211`). **Earlier runs (retained):** [b3dad45](eval-runs/2026-12-23-b3dad45/EVAL_REPORT.md) (`49/50`, `0` failed, `1` error, `$0.3669`) and [db79bce](EVAL_REPORT.md) (`47/50`, `2` failed, `1` error, `$0.2797`). |
 | **G1** | Streaming replies with readable tool-call trace | **Tested locally** | SSE events (`session`, `text`, `tool_call`, `tool_result`, `done`, `error`) rendered in React UI |
@@ -31,7 +31,7 @@ India AI Open 2026 · Round 2 · AI Engineer (Build)
 | **Bonus: Hinglish & Hindi** | Genie replies in English, Hinglish, or Devanagari Hindi matching the user's message | **Tested locally** | Verified across `EN`, `HINGLISH`, `HINDI` (`devanagari=True`), `MIXED`, and `SWITCH`; `0` Hinglish leaks across all 50 English eval cases in [eval_results.json](eval-runs/2026-12-23-b3dad45/eval_results.json). |
 | **Bonus: time of day** | Suggestions that fit breakfast, lunch, snacks or dinner in India | **Implemented** | `describeIndianTime` and prompt rule 16 |
 | **Bonus: group orders** | Friends add items from a shared link | **Verified in production** *(new-group SSE fix tested locally)* | `commerce/groups.ts`: 128-bit link, first names only, host's diet/allergen rules intentionally apply to every dish (shown to the host when sharing, hidden from friends), `MAX_PEOPLE=10` (includes host), live SSE updates. No separate "cancel group" button: a group ends when the host closes it, starts a new one (open pages on the old link are notified), or after 60 minutes. Host closes into normal `preview_order` + `place_order`. Verified live with 2 accounts (`ORD-C058A64014`). |
-| **Bonus: weather suggestions** | Suggest dishes based on weather | **Not implemented** | Deferred |
+| **Bonus: weather suggestions** | Suggest dishes based on weather | **Tested locally** *(against a fake weather service)* | `server/src/weather.ts` reads Open-Meteo for the city centre, at most once per city every 30 minutes. Home offers a matching request, and Genie is told the weather. If the service fails, everything else still works. |
 | **Real desktop MCP client** | Screenshot from Claude Desktop or Cursor in `docs/` | **Blocked** *(pending Priyam)* | Ready to connect at `https://twiggy-genie-l5l6.onrender.com/mcp` |
 
 ---
@@ -191,7 +191,7 @@ Every tool exposes a description, safety annotations, typed Zod input schema (no
 | Tool | Purpose | Key Inputs |
 |---|---|---|
 | `search_restaurants` | Search open restaurants & safe dishes filtered by user diet/allergens. Compact cap by default: 5 restaurants × 3 dishes + `more_available`. | `city?`, `cuisine?`, `query?`, `veg_only?`, `diet?`, `max_price?`, `min_rating?`, `max_eta_minutes?`, `spice_min?`, `spice_max?`, `limit?` |
-| `get_menu` | Full safe menu for a restaurant (preserves original `dish_id`s). | `restaurant_id` |
+| `get_menu` | Full safe menu for a restaurant (preserves original `dish_id`s). | `restaurant_id` (the ID, or the restaurant's exact name in the user's city) |
 | `add_to_cart` | Add or edit a dish by `dish_id`. `mode="add"` (default) increments and rejects `0`; `mode="set"` sets exact quantity atomically (`0` removes the dish). | `dish_id`, `quantity`, `mode?`, `replace_cart?` |
 | `view_cart` | Active cart, line totals, ETA, delivery address, warnings, and Order Assurance safety receipt. | *(none)* |
 | `preview_order` | Validates the entire cart and issues a single-use expiring `confirmation_id` bound to items, total, address, diet, and allergens. | *(none)* |
@@ -243,7 +243,7 @@ npm run build
 ```
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **15 test files, 158 passed (158)** (includes group-order, Genie, and provider tests).
+- `npm test`: **16 test files, 163 passed (163)** (includes group-order, Genie, and provider tests).
 
 ### External MCP Contract Suite (`tests/contract/`)
 

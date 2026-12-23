@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   ALLERGEN_DISCLAIMER,
   type Allergen,
@@ -395,7 +395,7 @@ export async function searchRestaurants(
 export async function getRestaurantMenu(
   db: DbClient,
   auth: AuthContext,
-  restaurantId: string,
+  idOrName: string,
   options: { include_unsafe?: boolean } = {},
   config: CommerceConfig,
   now: Date = new Date()
@@ -414,12 +414,18 @@ export async function getRestaurantMenu(
       priceBand: restaurants.priceBand,
     })
     .from(restaurants)
-    .where(eq(restaurants.id, restaurantId.trim()))
+    // People and assistants say the name. Names are unique within a city.
+    .where(
+      or(
+        eq(restaurants.id, idOrName.trim()),
+        and(eq(restaurants.city, auth.profile.city), sql`lower(${restaurants.name}) = ${idOrName.trim().toLowerCase()}`)
+      )
+    )
     .limit(1);
 
   if (!restaurant) {
     throw new CommerceError(
-      `Restaurant '${restaurantId}' was not found.`,
+      `Restaurant '${idOrName}' was not found.`,
       404,
       "RESTAURANT_NOT_FOUND"
     );
