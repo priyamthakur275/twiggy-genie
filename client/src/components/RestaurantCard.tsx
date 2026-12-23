@@ -1,7 +1,7 @@
-import { Clock, Heart, Star } from "lucide-react";
+import { Heart } from "lucide-react";
 import type { RestaurantData } from "../api";
-import { baseName, CUISINE_DISH, DishPic } from "./DishPic";
-import { rupees } from "./ui";
+import { baseName, CUISINE_DISH, PlateScene } from "./DishPic";
+import { Rating, rupees } from "./ui";
 
 export function FavouriteButton({ name, saved, onToggle, className = "" }: { name: string; saved: boolean; onToggle: () => void; className?: string }) {
   return (
@@ -10,9 +10,9 @@ export function FavouriteButton({ name, saved, onToggle, className = "" }: { nam
       aria-pressed={saved}
       aria-label={`Save ${name} as a favourite`}
       onClick={onToggle}
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-steel ${className}`}
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white hover:bg-steel ${className}`}
     >
-      <Heart aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-chilli text-chilli" : "text-soft"}`} />
+      <Heart aria-hidden="true" className={`h-5 w-5 ${saved ? "pop fill-chilli text-chilli" : "text-ink"}`} />
     </button>
   );
 }
@@ -22,49 +22,52 @@ interface RestaurantCardProps {
   saved: boolean;
   onOpen: () => void;
   onToggleSaved: () => void;
+  className?: string;
 }
 
 /** One restaurant. The whole card opens the menu, and the heart sits on top of it. */
-export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved }: RestaurantCardProps) {
+export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, className = "" }: RestaurantCardProps) {
   const names = [...new Set(r.matching_dishes.map((d) => baseName(d.name)))];
   return (
-    <li className="relative flex gap-3 rounded-xl border border-line p-3 hover:border-leaf sm:gap-4 sm:p-4">
-      <DishPic name={names[0] ?? CUISINE_DISH[r.cuisine] ?? ""} className={`h-20 w-20 ${r.is_open ? "" : "grayscale"}`} />
-      <div className="min-w-0 flex-1">
-        <button type="button" onClick={onOpen} className="block max-w-[calc(100%-2.25rem)] text-left text-lg leading-tight font-bold after:absolute after:inset-0">
-          {r.name}
-        </button>
-        <p className="text-[0.95rem] text-soft">
-          {r.cuisine}
-          {!r.is_open && <strong className="ml-2 font-semibold text-chilli">Closed now</strong>}
-        </p>
-        <p className="line-clamp-1 text-[0.95rem]">{names.slice(0, 3).join(", ")}</p>
-        <p className="num mt-1.5 flex flex-wrap items-center gap-x-3 text-[0.95rem] text-soft">
-          <span className="inline-flex items-center gap-1 font-semibold text-ink">
-            <Star aria-hidden="true" className="h-4 w-4 fill-turmeric" />
-            <span className="sr-only">Rated</span>
-            {r.rating}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-            {r.eta_minutes} min
-          </span>
-          <span>from {rupees(r.min_dish_price)}</span>
+    <li className={`card relative ${className}`}>
+      <div className={`relative overflow-hidden rounded-2xl ${r.is_open ? "" : "opacity-70 grayscale"}`}>
+        <PlateScene names={names.length > 0 ? names : [CUISINE_DISH[r.cuisine] ?? ""]} className="aspect-[16/10]" />
+        <p className="num absolute bottom-2.5 left-2.5 rounded-lg bg-ink px-2.5 py-1 font-bold text-white">
+          {r.is_open ? `From ${rupees(r.min_dish_price)}` : `Opens at ${r.open_hours.split("-")[0]}`}
         </p>
       </div>
-      <FavouriteButton name={r.name} saved={saved} onToggle={onToggleSaved} className="absolute top-1.5 right-1.5" />
+      <div className="mt-2.5 px-0.5">
+        <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-xl leading-tight font-bold after:absolute after:inset-0 after:rounded-2xl">
+          {r.name}
+        </button>
+        <p className="num mt-1 flex items-center gap-2 font-semibold">
+          <Rating value={r.rating} />
+          {r.eta_minutes} min
+          <span className="font-normal text-soft">{r.distance_km} km</span>
+        </p>
+        <p className="mt-1 truncate text-soft">
+          {r.cuisine}: {names.slice(0, 3).join(", ")}
+        </p>
+      </div>
+      <FavouriteButton name={r.name} saved={saved} onToggle={onToggleSaved} className="absolute top-2.5 right-2.5" />
     </li>
   );
 }
 
-/** Grey shapes while restaurants load, so the page does not jump. */
+/** Shapes of the cards to come, so the page does not jump when they load. */
 export function LoadingCards({ count }: { count: number }) {
   return (
-    <div role="status" className="grid gap-3 sm:grid-cols-2">
+    <div role="status" className={cardGrid}>
       <span className="sr-only">Finding restaurants…</span>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="working h-28 rounded-xl bg-steel" />
+        <div key={i} className="working">
+          <div className="aspect-[16/10] rounded-2xl bg-steel" />
+          <div className="mt-3 h-5 w-2/3 rounded bg-steel" />
+          <div className="mt-2 h-4 w-1/2 rounded bg-steel" />
+        </div>
       ))}
     </div>
   );
 }
+
+export const cardGrid = "grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";

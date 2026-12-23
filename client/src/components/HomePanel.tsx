@@ -1,18 +1,17 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowUp, MapPin, Search } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Heart, MapPin, MessageSquare, Plug, Search } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
-import { api, ApiError, type CartData, type OrderData, type RestaurantData, type SearchData, type Weather } from "../api";
-import { CUISINE_DISH, DishPic } from "./DishPic";
-import { DishRow } from "./DishRow";
+import { api, ApiError, type CartData, type OrderData, type SearchData, type Weather } from "../api";
+import { CuisineRow } from "./CuisineRow";
+import { baseName, DishPic } from "./DishPic";
+import { DishTile } from "./DishRow";
+import { LeafTable, type ServedDish } from "./LeafTable";
 import { STATUS_TEXT } from "./OrderTrack";
 import { LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { CUISINES, field, Notice, primaryButton, quietButton } from "./ui";
+import { allergenName, DIET_NAMES, Notice, page, primaryButton, quietButton, Rail } from "./ui";
 
-/** Where a tap on the home page leads in the restaurant list. */
-export interface BrowseStart {
-  filters?: Partial<Record<"query" | "cuisine" | "max_price" | "max_eta_minutes" | "min_rating", string>>;
-  restaurantId?: string;
-}
+/** Filters that a tap on the home page sets in the restaurant list. */
+export type BrowseStart = Partial<Record<"query" | "cuisine", string>>;
 
 interface HomePanelProps {
   firstName: string;
@@ -25,21 +24,23 @@ interface HomePanelProps {
   onToggleFavourite: (restaurantId: string) => void;
   onReorder: (order: OrderData) => void;
   onBrowse: (start: BrowseStart) => void;
+  onOpenMenu: (restaurantId: string) => void;
   onAskGenie: (message: string) => void;
   onChangeAddress: () => void;
   onSeeOrders: () => void;
+  onConnect: () => void;
 }
 
 const CHEAP = 150;
 
-/** The greeting and three things to ask Genie, for the time of day in India. */
+/** The question and two things to ask Genie, for the time of day in India. */
 function mealNow(date: Date) {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(date));
-  if (hour >= 5 && hour < 11) return { greeting: "Good morning", asks: ["A light breakfast under ₹200", "South Indian breakfast that arrives fast"] };
-  if (hour >= 11 && hour < 16) return { greeting: "Good afternoon", asks: ["A filling lunch under ₹250", "Something healthy for lunch"] };
-  if (hour >= 16 && hour < 19) return { greeting: "Good evening", asks: ["An evening snack, something crispy", "Kuch meetha chahiye, ₹150 ke andar"] };
-  if (hour >= 19) return { greeting: "Good evening", asks: ["Dinner for two, nothing too heavy", "Something spicy under ₹300 in 30 minutes"] };
-  return { greeting: "Up late", asks: ["A late-night bite that arrives fast", "Kuch meetha chahiye, ₹150 ke andar"] };
+  if (hour >= 5 && hour < 11) return { question: "What's for breakfast", asks: ["A light breakfast under ₹200", "South Indian breakfast that arrives fast"] };
+  if (hour >= 11 && hour < 16) return { question: "What's for lunch", asks: ["A filling lunch under ₹250", "Something healthy for lunch"] };
+  if (hour >= 16 && hour < 19) return { question: "Time for a snack", asks: ["An evening snack, something crispy", "Kuch meetha chahiye, ₹150 ke andar"] };
+  if (hour >= 19 && hour < 23) return { question: "What's for dinner", asks: ["Dinner for two, nothing too heavy", "Something spicy under ₹300 in 30 minutes"] };
+  return { question: "Hungry this late", asks: ["A late-night bite that arrives fast", "Kuch meetha chahiye, ₹150 ke andar"] };
 }
 
 /** Something to ask Genie because of the weather, when the weather stands out. */
@@ -50,39 +51,73 @@ function weatherAsk({ temperature_c, raining }: Weather): string | null {
   return null;
 }
 
-interface ShelfProps {
-  title: string;
-  restaurants: RestaurantData[];
-  favourites: string[];
-  onOpen: (id: string) => void;
-  onToggleFavourite: (id: string) => void;
+/** One box with two uses: ask Genie in your own words, or search the menus by name. */
+function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "onBrowse">) {
+  const [mode, setMode] = useState<"ask" | "search">("ask");
+  const [text, setText] = useState("");
+  const asking = mode === "ask";
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const wanted = text.trim();
+    if (!asking) onBrowse({ query: wanted });
+    else if (wanted) onAskGenie(wanted);
+  }
+
+  const tab = (id: "ask" | "search", label: string, Icon: typeof Search) => (
+    <button
+      type="button"
+      aria-pressed={mode === id}
+      onClick={() => setMode(id)}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-t-xl px-4 font-semibold ${mode === id ? "bg-white text-ink" : "text-white/85 hover:text-white"}`}
+    >
+      <Icon aria-hidden="true" className="h-4 w-4" />
+      {label}
+    </button>
+  );
+
+  return (
+    <form role="search" onSubmit={submit} className="mt-6 max-w-2xl">
+      {tab("ask", "Ask Genie", MessageSquare)}
+      {tab("search", "Search menus", Search)}
+      <div className={`flex items-center gap-2 rounded-xl bg-white p-2 ${asking ? "rounded-tl-none" : ""}`}>
+        <input
+          type={asking ? "text" : "search"}
+          aria-label={asking ? "Ask Genie for food" : "Search dishes or restaurants"}
+          maxLength={asking ? 2000 : 100}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={asking ? "Something spicy under ₹300" : "Dosa, biryani or a restaurant"}
+          className="min-h-12 min-w-0 flex-1 bg-transparent px-2.5 text-lg text-ink !shadow-none !outline-none placeholder:text-soft sm:px-3"
+        />
+        <button type="submit" className="min-h-12 shrink-0 rounded-lg bg-turmeric px-5 text-lg font-bold text-ink hover:brightness-95 sm:px-7">
+          {asking ? "Ask" : "Search"}
+        </button>
+      </div>
+    </form>
+  );
 }
 
-function Shelf({ title, restaurants, favourites, onOpen, onToggleFavourite }: ShelfProps) {
-  if (restaurants.length === 0) return null;
+/** A restaurant you have ordered from or saved. */
+function UsualCard({ dish, name, line, onOpen, children }: { dish: string; name: string; line: string; onOpen: () => void; children: ReactNode }) {
   return (
-    <section aria-label={title} className="mt-9">
-      <h3 className="sign text-2xl">{title}</h3>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-        {restaurants.map((r) => (
-          <RestaurantCard
-            key={r.restaurant_id}
-            restaurant={r}
-            saved={favourites.includes(r.restaurant_id)}
-            onOpen={() => onOpen(r.restaurant_id)}
-            onToggleSaved={() => onToggleFavourite(r.restaurant_id)}
-          />
-        ))}
-      </ul>
-    </section>
+    <li className="flex w-[19rem] shrink-0 snap-start items-center gap-4 rounded-2xl border border-line p-4 sm:w-[25.4rem]">
+      <DishPic name={dish} className="h-22 w-22" />
+      <div className="min-w-0 flex-1">
+        <button type="button" aria-label={`Open the menu of ${name}`} onClick={onOpen} className="max-w-full truncate text-left text-xl leading-tight font-bold underline-offset-4 hover:underline">
+          {name}
+        </button>
+        <p className="mb-2 truncate text-soft">{line}</p>
+        {children}
+      </div>
+    </li>
   );
 }
 
 export function HomePanel(props: HomePanelProps) {
-  const { firstName, profile, cart, orders, addingDish, onDishQuantity, favourites, onToggleFavourite, onBrowse, onAskGenie } = props;
+  const { firstName, profile, cart, orders, addingDish, onDishQuantity, favourites, onToggleFavourite, onBrowse, onOpenMenu, onAskGenie } = props;
   const [all, setAll] = useState<SearchData | null>(null);
   const [cheap, setCheap] = useState<SearchData | null>(null);
-  const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [weather, setWeather] = useState<Weather | null>(null);
 
@@ -114,146 +149,176 @@ export function HomePanel(props: HomePanelProps) {
     };
   }, [profile.city]);
 
-  const { greeting, asks: mealAsks } = mealNow(new Date());
+  const { question, asks: mealAsks } = mealNow(new Date());
   const forWeather = weather && weatherAsk(weather);
-  const asks = forWeather ? [forWeather, ...mealAsks] : mealAsks;
+  const asks = forWeather ? [forWeather, mealAsks[0]!] : mealAsks;
   const open = all?.restaurants ?? [];
-  const best = [...open].sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes).slice(0, 4);
-  const fastest = [...open].sort((a, b) => a.eta_minutes - b.eta_minutes || b.rating - a.rating).slice(0, 4);
-  const cuisines = CUISINES.map((name) => ({ name, count: open.filter((r) => r.cuisine === name).length })).filter((c) => c.count > 0);
+  const best = [...open].sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes);
+  const fastest = [...open].sort((a, b) => a.eta_minutes - b.eta_minutes || b.rating - a.rating).slice(0, 8);
+  const counts: Record<string, number> = {};
+  for (const r of open) counts[r.cuisine] = (counts[r.cuisine] ?? 0) + 1;
+
+  // The leaf shows different kinds of food, each from the best open restaurant that has it.
+  const served: ServedDish[] = [];
+  for (const r of best) {
+    const dish = r.matching_dishes[0];
+    if (dish && !served.some((s) => baseName(s.dish.name) === baseName(dish.name))) {
+      served.push({ dish, restaurantId: r.restaurant_id, restaurantName: r.name });
+    }
+  }
+
   // One dish from each restaurant, so the list is not all from one kitchen.
   const cheapDishes = (cheap?.restaurants ?? [])
     .flatMap((r) => r.matching_dishes.slice(0, 1).map((dish) => ({ dish, restaurant: r.name })))
     .sort((a, b) => b.dish.rating - a.dish.rating || a.dish.price - b.dish.price)
-    .slice(0, 6);
+    .slice(0, 10);
   const again = orders
     .filter((o) => o.status !== "CANCELLED" && o.restaurant_city === profile.city)
     .filter((o, i, list) => list.findIndex((x) => x.restaurant_id === o.restaurant_id) === i)
-    .slice(0, 3);
+    .slice(0, 6);
+  const saved = open.filter((r) => favourites.includes(r.restaurant_id) && !again.some((o) => o.restaurant_id === r.restaurant_id));
   const moving = orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
 
-  const shelf = { favourites, onToggleFavourite, onOpen: (id: string) => onBrowse({ restaurantId: id }) };
-
-  function search(e: FormEvent) {
-    e.preventDefault();
-    onBrowse({ filters: { query: query.trim() } });
-  }
+  const shelf = (title: string, restaurants: typeof open) =>
+    restaurants.length > 0 && (
+      <Rail title={title}>
+        {restaurants.map((r) => (
+          <RestaurantCard
+            key={r.restaurant_id}
+            restaurant={r}
+            saved={favourites.includes(r.restaurant_id)}
+            onOpen={() => onOpenMenu(r.restaurant_id)}
+            onToggleSaved={() => onToggleFavourite(r.restaurant_id)}
+            className="w-[17rem] shrink-0 snap-start sm:w-[18.5rem]"
+          />
+        ))}
+      </Rail>
+    );
 
   return (
-    <section aria-labelledby="home-title" className="bg-white lg:rounded-xl">
-      <div className="bg-leaf px-4 py-6 text-white sm:px-7 sm:py-8 lg:rounded-t-xl">
-        <button type="button" onClick={props.onChangeAddress} className="flex min-h-11 max-w-full items-center gap-2 text-left text-white/85 hover:text-white">
-          <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
-          <span className="truncate">{profile.address.includes(profile.city) ? profile.address : `${profile.address}, ${profile.city}`}</span>
-          <span className="shrink-0 font-semibold underline underline-offset-4">Change</span>
-        </button>
-        <h2 id="home-title" className="sign mt-3 text-[clamp(2rem,5vw,3.1rem)] text-turmeric">
-          {greeting}, {firstName}
-        </h2>
-        {weather && (
-          <p className="num mt-2 text-white/85">
-            {weather.temperature_c}°C{weather.raining && " and raining"} in {profile.city},{" "}
-            <a href={weather.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-              {weather.source.name}
-            </a>
-          </p>
-        )}
-        <form role="search" onSubmit={search} className="mt-5 flex max-w-xl gap-2">
-          <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Search dishes or restaurants</span>
-            <Search aria-hidden="true" className="absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-soft" />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dosa or biryani" className={`${field} pl-10`} />
-          </label>
-          <button type="submit" className="min-h-12 rounded-lg bg-turmeric px-5 font-semibold text-ink hover:brightness-95">
-            Search
-          </button>
-        </form>
-        <p className="mt-5 text-white/85">Or just tell Genie what you want:</p>
-        <ul className="mt-2 flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
-          {asks.map((ask) => (
-            <li key={ask}>
-              <button type="button" onClick={() => onAskGenie(ask)} className="flex min-h-11 items-center gap-2 rounded-full border border-white/35 px-4 text-left font-medium hover:border-turmeric hover:bg-leaf-dark">
-                {ask}
-                <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 rotate-45 text-turmeric" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+    <div>
+      <section aria-labelledby="home-title" className="overflow-hidden bg-leaf text-white">
+        <div className={`${page} grid items-center gap-x-6 pt-5 pb-8 lg:grid-cols-[1.12fr_1fr] lg:pt-6 lg:pb-9`}>
+          <div className="relative z-10 min-w-0">
+            <button type="button" onClick={props.onChangeAddress} className="flex min-h-11 max-w-full items-center gap-2 text-left text-white/85 hover:text-white lg:hidden">
+              <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
+              <span className="truncate">{profile.address.includes(profile.city) ? profile.address : `${profile.address}, ${profile.city}`}</span>
+              <span className="shrink-0 font-semibold underline underline-offset-4">Change</span>
+            </button>
+            <h2 id="home-title" className="sign mt-3 [overflow-wrap:anywhere] text-[clamp(2.3rem,5.2vw,4.1rem)] text-turmeric lg:mt-0">
+              {question}, {firstName}?
+            </h2>
+            <p className="num mt-3 text-lg text-white/85">
+              Every dish here fits you: {DIET_NAMES[profile.diet].toLowerCase()}
+              {profile.allergens.length > 0 && `, no ${profile.allergens.map(allergenName).join(", no ")}`}.
+              {weather && (
+                <>
+                  {" "}
+                  It is {weather.temperature_c}°C{weather.raining && " and raining"} in {profile.city} (
+                  <a href={weather.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                    {weather.source.name}
+                  </a>
+                  ).
+                </>
+              )}
+            </p>
+            <AskBox onAskGenie={onAskGenie} onBrowse={onBrowse} />
+            <ul aria-label="Things to ask Genie" className="mt-4 flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
+              {asks.map((ask) => (
+                <li key={ask}>
+                  <button type="button" onClick={() => onAskGenie(ask)} className="min-h-11 rounded-full border border-white/40 px-4 py-1.5 text-left font-medium hover:border-turmeric hover:bg-leaf-dark">
+                    {ask}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="-mr-10 mt-4 -mb-16 sm:mx-auto sm:mb-0 sm:w-[34rem] lg:mt-0 lg:-mr-16 lg:ml-0 lg:w-auto">
+            <LeafTable served={served} onOpen={onOpenMenu} />
+          </div>
+        </div>
+      </section>
 
-      <div className="px-4 pt-5 pb-7 sm:px-7">
+      <div className={`${page} space-y-12 pt-7 pb-14`}>
         {moving.length > 0 && (
-          <button type="button" onClick={props.onSeeOrders} className="mb-5 flex min-h-12 w-full items-center justify-between gap-3 rounded-lg bg-turmeric px-4 text-left font-semibold">
+          <button type="button" onClick={props.onSeeOrders} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-turmeric px-5 text-left text-lg font-semibold">
             <span>{moving.length === 1 ? `${moving[0]!.restaurant_name}: ${STATUS_TEXT[moving[0]!.status]}` : `You have ${moving.length} orders in progress`}</span>
             <span className="shrink-0 underline underline-offset-4">Track</span>
           </button>
         )}
 
         {error && <Notice tone="error">{error}</Notice>}
-        {!all && !error && <LoadingCards count={6} />}
+        {!all && !error && <LoadingCards count={8} />}
         {all && open.length === 0 && <p className="text-lg">{all.empty_reason}</p>}
 
-        {cuisines.length > 0 && (
+        {open.length > 0 && (
           <section aria-label="Food categories">
-            <h3 className="sign text-2xl">What are you in the mood for?</h3>
-            <ul className="no-bar mt-3 flex gap-2 overflow-x-auto pb-1 sm:gap-4">
-              {cuisines.map((c) => (
-                <li key={c.name} className="shrink-0">
-                  <button type="button" onClick={() => onBrowse({ filters: { cuisine: c.name } })} className="flex w-27 flex-col items-center rounded-xl px-1 py-2 text-center hover:bg-leaf-pale sm:w-32">
-                    <DishPic name={CUISINE_DISH[c.name] ?? ""} className="h-22 w-22 sm:h-26 sm:w-26" />
-                    <span className="mt-2 leading-tight font-bold">{c.name}</span>
-                    <span className="num text-sm text-soft">{c.count} open now</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <h3 className="sign mb-3 text-2xl sm:text-[1.7rem]">What are you in the mood for?</h3>
+            <CuisineRow counts={counts} onPick={(cuisine) => onBrowse({ cuisine })} />
           </section>
         )}
 
-        {again.length > 0 && (
-          <section aria-label="Order again" className="mt-9">
-            <h3 className="sign text-2xl">Order again</h3>
-            <ul className="mt-3 divide-y divide-line border-y border-line">
-              {again.map((o) => (
-                <li key={o.restaurant_id} className="flex items-center justify-between gap-3 py-3">
-                  <DishPic name={o.items[0]?.name ?? ""} className="h-14 w-14" />
-                  <div className="min-w-0 flex-1">
-                    <button type="button" aria-label={`Open the menu of ${o.restaurant_name}`} onClick={() => onBrowse({ restaurantId: o.restaurant_id })} className="text-left font-bold underline-offset-4 hover:underline">
-                      {o.restaurant_name}
-                    </button>
-                    <p className="truncate text-[0.95rem] text-soft">{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
-                  </div>
-                  <button type="button" aria-label={`Reorder from ${o.restaurant_name}`} onClick={() => props.onReorder(o)} className={`${primaryButton} shrink-0`}>
-                    Reorder
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
+        {(again.length > 0 || saved.length > 0) && (
+          <Rail title="Your usuals">
+            {again.map((o) => (
+              <UsualCard key={o.restaurant_id} dish={o.items[0]?.name ?? ""} name={o.restaurant_name} line={o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")} onOpen={() => onOpenMenu(o.restaurant_id)}>
+                <button type="button" aria-label={`Reorder from ${o.restaurant_name}`} onClick={() => props.onReorder(o)} className={primaryButton}>
+                  Reorder
+                </button>
+              </UsualCard>
+            ))}
+            {saved.map((r) => (
+              <UsualCard key={r.restaurant_id} dish={r.matching_dishes[0]?.name ?? ""} name={r.name} line={`${r.cuisine}, ${r.eta_minutes} min`} onOpen={() => onOpenMenu(r.restaurant_id)}>
+                <button type="button" aria-label={`See the menu of ${r.name}`} onClick={() => onOpenMenu(r.restaurant_id)} className={quietButton}>
+                  <Heart aria-hidden="true" className="h-4 w-4 fill-chilli text-chilli" />
+                  See menu
+                </button>
+              </UsualCard>
+            ))}
+          </Rail>
         )}
 
-        <Shelf title="Your favourites" restaurants={open.filter((r) => favourites.includes(r.restaurant_id))} {...shelf} />
-        <Shelf title="Top rated near you" restaurants={best} {...shelf} />
+        {shelf(`Top rated in ${profile.city}`, best.slice(0, 8))}
 
         {cheapDishes.length > 0 && (
-          <section aria-label={`Dishes under ₹${CHEAP}`} className="mt-9">
-            <h3 className="sign text-2xl">Under ₹{CHEAP}</h3>
-            <ul className="mt-2 divide-y divide-line border-y border-line xl:grid xl:grid-cols-2 xl:gap-x-10">
-              {cheapDishes.map(({ dish, restaurant }) => (
-                <DishRow key={dish.dish_id} dish={dish} restaurantName={restaurant} inCart={cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity ?? 0} busy={addingDish === dish.dish_id} onChange={(quantity) => onDishQuantity(dish.dish_id, quantity)} />
-              ))}
-            </ul>
-          </section>
+          <Rail title={`Under ₹${CHEAP}`} note="No delivery fee or tax is added to any price.">
+            {cheapDishes.map(({ dish, restaurant }) => (
+              <DishTile
+                key={dish.dish_id}
+                dish={dish}
+                restaurantName={restaurant}
+                inCart={cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity ?? 0}
+                busy={addingDish === dish.dish_id}
+                onChange={(quantity) => onDishQuantity(dish.dish_id, quantity)}
+              />
+            ))}
+          </Rail>
         )}
 
-        <Shelf title="Quickest to reach you" restaurants={fastest} {...shelf} />
+        {shelf("Quickest to reach you", fastest)}
 
         {open.length > 0 && (
-          <button type="button" onClick={() => onBrowse({})} className={`${quietButton} mt-7 w-full sm:w-auto`}>
+          <button type="button" onClick={() => onBrowse({})} className={`${quietButton} min-h-12 w-full text-lg sm:w-auto sm:px-7`}>
             See all restaurants in {profile.city}
           </button>
         )}
+
+        <section aria-labelledby="connect-band" className="flex flex-col items-start justify-between gap-5 rounded-2xl bg-leaf-pale px-5 py-7 sm:px-9 sm:py-9 lg:flex-row lg:items-center">
+          <div>
+            <h3 id="connect-band" className="sign text-2xl sm:text-3xl">
+              Order from Claude, Cursor or your own assistant
+            </h3>
+            <p className="mt-2 max-w-[60ch] text-lg">
+              Twiggy is an MCP server. Your assistant gets the same menus, cart and safety checks, and it still cannot order until you say yes.
+            </p>
+          </div>
+          <button type="button" onClick={props.onConnect} className={`${primaryButton} min-h-12 shrink-0 px-6 text-lg`}>
+            <Plug aria-hidden="true" className="h-5 w-5" />
+            Connect an assistant
+          </button>
+        </section>
+        <p className="text-soft">Twiggy Genie is a contest demo. The restaurants, prices and deliveries are sample data, and nobody is charged.</p>
       </div>
-    </section>
+    </div>
   );
 }

@@ -34,7 +34,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
 
   if (!group) {
     return (
-      <section className="bg-white px-4 py-6 sm:px-7 lg:rounded-xl">
+      <section aria-label="Group order">
         {error ? <Notice tone="error">{error}</Notice> : <p className="working text-soft">Opening the group order…</p>}
       </section>
     );
@@ -83,8 +83,8 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
   }
 
   return (
-    <section aria-labelledby="group-title" className="bg-white px-4 py-5 sm:px-7 sm:py-6 lg:rounded-xl">
-      <h2 id="group-title" className="sign text-3xl sm:text-4xl">
+    <section aria-labelledby="group-title">
+      <h2 id="group-title" className="sign text-3xl sm:text-[2.6rem]">
         {group.is_host ? "Your group order" : `${group.host_name}'s group order`}
       </h2>
       <p className="mt-2 text-soft">

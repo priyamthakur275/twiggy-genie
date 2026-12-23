@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Bike, ChefHat, House, ReceiptText, Store } from "lucide-react";
 import type { OrderData } from "../api";
 
 const STAGES = [
-  ["PLACED", "Placed"],
-  ["ACCEPTED", "Accepted"],
-  ["PREPARING", "Cooking"],
-  ["OUT_FOR_DELIVERY", "On the way"],
-  ["DELIVERED", "Delivered"],
+  ["PLACED", "Placed", ReceiptText],
+  ["ACCEPTED", "Accepted", Store],
+  ["PREPARING", "Cooking", ChefHat],
+  ["OUT_FOR_DELIVERY", "On the way", Bike],
+  ["DELIVERED", "Delivered", House],
 ] as const;
 
 export const STATUS_TEXT: Record<OrderData["status"], string> = {
@@ -28,7 +28,7 @@ function NextStep({ at }: { at: string }) {
   }, []);
   const seconds = Math.max(0, Math.ceil((new Date(at).getTime() - now) / 1000));
   return (
-    <p className="num text-[0.95rem] text-soft">
+    <p className="num text-soft">
       {seconds > 0 ? `Next step in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "Moving to the next step…"}
     </p>
   );
@@ -40,35 +40,32 @@ export function OrderTrack({ order }: { order: OrderData }) {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <p role="status" className="font-semibold">
+        <p role="status" className="text-lg font-bold">
           {STATUS_TEXT[order.status]}
         </p>
         {order.next_stage_at && <NextStep at={order.next_stage_at} />}
       </div>
       {reached >= 0 && (
-        <ol className="mt-3 grid grid-cols-5">
-          {STAGES.map(([status, label], i) => {
+        <ol className="mt-4 grid grid-cols-5">
+          {STAGES.map(([status, label, Icon], i) => {
             const done = i <= reached;
             const current = i === reached && order.status !== "DELIVERED";
             return (
               <li key={status} aria-current={current ? "step" : undefined} className="relative text-center">
                 {i > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className={`absolute top-2.5 right-1/2 h-1 w-full ${done ? "bg-leaf" : "bg-line"}`}
-                  />
+                  <span aria-hidden="true" className="absolute top-[1.1rem] right-1/2 h-1 w-full bg-line">
+                    <span className={`block h-full origin-left bg-leaf transition-transform duration-700 ${done ? "" : "scale-x-0"}`} />
+                  </span>
                 )}
                 <span
                   aria-hidden="true"
-                  className={`relative z-10 mx-auto flex h-6 w-6 items-center justify-center rounded-full ${
-                    current ? "bg-turmeric ring-4 ring-leaf" : done ? "bg-leaf text-white" : "bg-line"
+                  className={`relative z-10 mx-auto flex h-10 w-10 items-center justify-center rounded-full ${
+                    current ? "pop bg-turmeric ring-4 ring-leaf" : done ? "bg-leaf text-white" : "bg-line text-soft"
                   }`}
                 >
-                  {done && !current && <Check className="h-4 w-4" strokeWidth={3} />}
+                  <Icon className="h-5 w-5" />
                 </span>
-                <span className={`mt-1.5 block text-sm leading-tight ${done ? "font-medium" : "text-soft"}`}>
-                  {label}
-                </span>
+                <span className={`mt-2 block text-sm leading-tight sm:text-base ${done ? "font-semibold" : "text-soft"}`}>{label}</span>
               </li>
             );
           })}

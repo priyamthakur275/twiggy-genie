@@ -38,9 +38,11 @@ function Example() {
 interface AuthScreenProps {
   onAuthenticated: (res: AuthResponse) => void;
   joiningGroup: boolean;
+  /** Why this screen is showing, when a login ran out. */
+  note: string;
 }
 
-export function AuthScreen({ onAuthenticated, joiningGroup }: AuthScreenProps) {
+export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenProps) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -79,6 +81,17 @@ export function AuthScreen({ onAuthenticated, joiningGroup }: AuthScreenProps) {
     );
   }
 
+  const demoButton = (
+    <button
+      type="button"
+      disabled={busy !== null}
+      onClick={() => void run("demo", () => api.login(DEMO.email, DEMO.password))}
+      className="min-h-13 w-full rounded-lg bg-turmeric px-5 text-lg font-bold text-ink hover:brightness-95 disabled:opacity-50"
+    >
+      {busy === "demo" ? "Opening…" : "Try the demo"}
+    </button>
+  );
+
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.15fr_1fr]">
       <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-leaf px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
@@ -88,12 +101,19 @@ export function AuthScreen({ onAuthenticated, joiningGroup }: AuthScreenProps) {
           <p className="mt-4 max-w-[46ch] text-lg text-white/85 sm:text-xl">
             Genie finds dishes that fit your diet, allergies and budget. It orders only after you say yes.
           </p>
+          {/* On a phone the form is far below, so the quickest way in comes first. */}
+          <div className="mt-6 max-w-sm lg:hidden">{demoButton}</div>
         </div>
         <Example />
       </section>
 
       <section className="flex flex-col justify-center bg-white px-5 py-10 sm:px-10 lg:px-16">
         <div className="mx-auto w-full max-w-md">
+          {note && !error && (
+            <div className="mb-5">
+              <Notice tone="info">{note}</Notice>
+            </div>
+          )}
           {joiningGroup && (
             <p className="mb-5 rounded-lg bg-turmeric px-4 py-3 font-semibold text-ink">
               You are joining a group order. Log in or sign up to add your dishes.
@@ -170,14 +190,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup }: AuthScreenProps) {
           {!signingUp && (
             <div className="mt-8 border-t border-line pt-6">
               <p>Just looking? Use the shared demo account, with no sign-up.</p>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void run("demo", () => api.login(DEMO.email, DEMO.password))}
-                className="mt-3 min-h-12 w-full rounded-lg bg-turmeric px-4 text-lg font-semibold hover:bg-amber-300 disabled:opacity-50"
-              >
-                {busy === "demo" ? "Opening…" : "Try the demo"}
-              </button>
+              <div className="mt-3">{demoButton}</div>
             </div>
           )}
         </div>

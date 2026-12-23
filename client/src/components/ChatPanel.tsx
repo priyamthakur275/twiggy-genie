@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronDown, Mic, Square, SquarePen, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Mic, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import {
   api,
   streamChat,
@@ -11,7 +11,7 @@ import {
   type ToolTraceItem,
 } from "../api";
 import { useVoice, type VoiceLanguage } from "../useVoice";
-import { DishRow } from "./DishRow";
+import { DishTile } from "./DishRow";
 import { OrderTrack } from "./OrderTrack";
 import { Notice, orderButton, quietButton, RichText, rupees } from "./ui";
 
@@ -152,6 +152,7 @@ export function ChatPanel(props: ChatPanelProps) {
   /** The last message that got no full reply, so it can be sent again. */
   const [failed, setFailed] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -193,6 +194,18 @@ export function ChatPanel(props: ChatPanelProps) {
     setError(null);
     setFailed(null);
     box.current?.focus();
+  }
+
+  async function deleteChat() {
+    deleteDialog.current?.close();
+    if (!sessionId) return;
+    try {
+      await api.deleteSession(sessionId);
+      startNewChat();
+      void refreshSessions();
+    } catch {
+      setError("That chat was not deleted. Try again.");
+    }
   }
 
   async function openSession(id: string) {
@@ -275,18 +288,20 @@ export function ChatPanel(props: ChatPanelProps) {
     const idle = isLast && !sending;
 
     return (
-      <article key={m.id} aria-label="Genie" className="max-w-[44rem] space-y-3">
+      <article key={m.id} aria-label="Genie" className="space-y-3">
         {trace.length > 0 && <Steps items={trace} />}
         {m.content ? (
-          <RichText text={m.content} />
+          <div className="max-w-[44rem] text-lg">
+            <RichText text={m.content} />
+          </div>
         ) : (
           // A running step already says what is happening.
           isLast && sending && !trace.some((t) => t.data === undefined && !t.is_error) && <p className="working text-soft">Genie is thinking…</p>
         )}
         {idle && dishes.length > 0 && (
-          <ul className="divide-y divide-line rounded-lg border border-line px-4">
+          <ul aria-label="Dishes that Genie found" className="no-bar relative -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pt-1 pb-2 sm:-mx-1 sm:px-1">
             {dishes.map((d) => (
-              <DishRow
+              <DishTile
                 key={d.dish_id}
                 dish={d}
                 restaurantName={d.restaurantName}
@@ -308,7 +323,7 @@ export function ChatPanel(props: ChatPanelProps) {
           </div>
         )}
         {order && (
-          <section aria-label={`Order ${order.order_id}`} className="rounded-lg border border-line p-4">
+          <section aria-label={`Order ${order.order_id}`} className="max-w-2xl rounded-2xl border-2 border-leaf p-4 sm:p-5">
             <p className="num mb-3 text-[0.95rem] text-soft">
               {order.order_id} from {order.restaurant_name}, {rupees(order.total_amount)}
             </p>
@@ -325,7 +340,7 @@ export function ChatPanel(props: ChatPanelProps) {
   return (
     <section
       aria-label="Chat with Genie"
-      className="flex h-[calc(100dvh-8.75rem)] min-h-[26rem] flex-col bg-white lg:h-[calc(100dvh-6.5rem)] lg:rounded-xl"
+      className="flex h-[calc(100dvh-8.75rem)] min-h-[26rem] flex-col bg-white lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-line"
     >
       {messages.length > 0 || sessions.length > 0 ? (
         <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 sm:px-5">
@@ -344,6 +359,11 @@ export function ChatPanel(props: ChatPanelProps) {
             ))}
           </select>
           <span className="flex-1" />
+          {sessionId && (
+            <button type="button" disabled={sending} onClick={() => deleteDialog.current?.showModal()} aria-label="Delete this chat" className={iconButton}>
+              <Trash2 aria-hidden="true" className="h-5 w-5" />
+            </button>
+          )}
           <button type="button" disabled={sending} onClick={startNewChat} aria-label="Start a new chat" className={iconButton}>
             <SquarePen aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -355,23 +375,23 @@ export function ChatPanel(props: ChatPanelProps) {
           <Notice tone="info">Genie has no AI key on this server. You can still browse, fill your cart and order.</Notice>
         )}
         {messages.length === 0 ? (
-          <div className="flex min-h-full flex-col justify-center py-6">
+          <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-6">
             <h2 className="sign max-w-[16ch] text-[clamp(2.1rem,6vw,3.4rem)] text-leaf">
               {firstName}, what do you feel like eating?
             </h2>
             <p className="mt-3 max-w-[52ch] text-lg text-soft">
               Say it your way, in English, Hindi or Hinglish. Nothing is ordered until you say yes.
             </p>
-            <ul className="mt-7 max-w-xl divide-y divide-line border-y border-line">
+            <ul className="mt-7 grid gap-3 sm:grid-cols-2">
               {startersFor(orders, new Date().getHours()).map((text) => (
                 <li key={text}>
                   <button
                     type="button"
                     onClick={() => void sendMessage(text)}
-                    className="flex min-h-13 w-full items-center justify-between gap-3 py-2 text-left text-lg font-medium hover:text-leaf"
+                    className="flex h-full min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-leaf-pale px-4 py-3 text-left text-lg leading-snug font-semibold hover:bg-leaf hover:text-white"
                   >
                     {text}
-                    <ArrowUp aria-hidden="true" className="h-5 w-5 shrink-0 rotate-45 text-leaf" />
+                    <ArrowUp aria-hidden="true" className="h-5 w-5 shrink-0" />
                   </button>
                 </li>
               ))}
@@ -505,6 +525,20 @@ export function ChatPanel(props: ChatPanelProps) {
           </div>
         )}
       </div>
+      <dialog ref={deleteDialog} aria-labelledby="delete-title" className="m-auto w-[min(92vw,26rem)] rounded-2xl bg-white p-6 text-ink">
+        <h2 id="delete-title" className="sign text-2xl">
+          Delete this chat?
+        </h2>
+        <p className="mt-2 text-soft">The messages are gone for good. Your cart and orders stay as they are.</p>
+        <div className="mt-6 flex justify-end gap-2">
+          <button type="button" autoFocus onClick={() => deleteDialog.current?.close()} className={quietButton}>
+            Keep it
+          </button>
+          <button type="button" onClick={() => void deleteChat()} className="min-h-11 rounded-lg bg-chilli px-4 font-semibold text-white hover:brightness-90">
+            Delete
+          </button>
+        </div>
+      </dialog>
     </section>
   );
 }

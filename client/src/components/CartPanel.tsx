@@ -227,7 +227,8 @@ export function CartPanel({
         Allergies are checked against what each restaurant lists. If an allergy is serious, ask the restaurant too.
       </p>
 
-      <div className="mt-4 space-y-2">
+      {/* On a short screen the slip scrolls, and this part stays in view. */}
+      <div className="mt-2 space-y-2 bg-slip pt-2 lg:sticky lg:bottom-0 lg:-mb-6 lg:pb-6">
         {error && <Notice tone="error">{error}</Notice>}
         {secondStep && (
           <div role="alert" className="rounded-lg bg-white px-3 py-2">

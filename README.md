@@ -6,7 +6,7 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 
 **[Open the live site](https://twiggy-genie-l5l6.onrender.com)** and press **Try the demo**. It runs on free hosting, so the first visit can take up to a minute to wake up.
 
-![The home page: search, food categories, order again and top rated restaurants](docs/images/home.png)
+![The home page: a box to ask Genie or search menus, open dishes on a banana leaf, and food categories](docs/images/home.png)
 
 | Read this | For |
 |---|---|
@@ -43,7 +43,7 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 | **Bonus** Voice | Built | Speak in English or Hindi and hear the reply. **Not proven yet** with a real microphone |
 | Website extras | Live | Home page, favourites, one-tap reorder, sorting, menu sections. Dish pictures are drawn, because the dataset has no photos |
 
-<img src="docs/images/menu-phone.png" width="300" alt="A restaurant menu on a phone, with quantity buttons and the cart bar">
+<img src="docs/images/menu-phone.png" width="300" alt="A restaurant menu on a phone, with dish pictures, menu sections and the cart bar">
 
 ---
 
@@ -129,7 +129,7 @@ Response:
 
 ### Option 2 — Signup / API Token
 
-Sign up via the web UI or `POST /api/auth/signup`, or generate an MCP token via the **Your food profile** dialog (**Create a token** button, calling `POST /api/auth/tokens`). Raw bearer tokens are never stored in PostgreSQL — only SHA-256 digests (`api_tokens.token_hash`).
+Sign up via the web UI or `POST /api/auth/signup`, or generate an MCP token on the **Connect** page (**Create a token**, calling `POST /api/auth/tokens`). That page also writes the setup text for Claude Desktop, Cursor and other assistants. Raw bearer tokens are never stored in PostgreSQL — only SHA-256 digests (`api_tokens.token_hash`).
 
 ---
 
@@ -246,7 +246,7 @@ npm run build
 ```
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **18 test files, 185 passed (185)** (includes group-order, Genie, and provider tests).
+- `npm test`: **18 test files, 186 passed (186)** (includes group-order, Genie, and provider tests).
 
 ### External MCP Contract Suite (`tests/contract/`)
 

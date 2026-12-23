@@ -38,6 +38,19 @@ export class ApiError extends Error {
   }
 }
 
+const EXPIRED = "twiggy-login-expired";
+
+/** Calls back when the server no longer accepts the saved login. Returns a function that stops this. */
+export function onLoginExpired(callback: () => void): () => void {
+  window.addEventListener(EXPIRED, callback);
+  return () => window.removeEventListener(EXPIRED, callback);
+}
+
+/** A 401 without a saved token is a wrong password, and that form shows its own message. */
+function noteStatus(status: number): void {
+  if (status === 401 && getStoredToken()) window.dispatchEvent(new Event(EXPIRED));
+}
+
 async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -55,6 +68,7 @@ async function apiFetch<T>(
   }
 
   const res = await fetch(path, { ...options, headers });
+  noteStatus(res.status);
   const text = await res.text();
   const data = text ? JSON.parse(text) : {};
 
@@ -406,6 +420,9 @@ export const api = {
   listSessions: () =>
     apiFetch<{ sessions: ChatSessionSummary[] }>("/api/chat/sessions"),
 
+  deleteSession: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/api/chat/sessions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   getSession: (id: string) =>
     apiFetch<ChatSessionSummary & { messages: ChatMessageItem[] }>(
       `/api/chat/sessions/${encodeURIComponent(id)}`
@@ -499,6 +516,7 @@ export async function streamChat(
     signal,
   });
 
+  noteStatus(res.status);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     handlers.onError({

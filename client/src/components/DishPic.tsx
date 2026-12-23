@@ -266,13 +266,41 @@ const DRAW: Record<Kind, (main: string, extra: string) => ReactNode> = {
   ),
 };
 
+/** The tablecloth under each kind of plate, picked so that the food stands out. */
+const CLOTH: Record<Kind, string> = {
+  rice: "#bfe0d2", curry: "#f9dc98", noodles: "#f4bfa8", dosa: "#ffd566", idli: "#f5c3a4", vada: "#ffde8a", sweets: "#f3bfcb", square: "#ecd2b6",
+  puri: "#c9e2b8", bun: "#bcdcdf", flat: "#f3bfa9", salad: "#f8dd84", roll: "#cfe3bd", fried: "#b5dadd", thali: "#ffd566",
+};
+
 export function DishPic({ name, className = "h-16 w-16" }: { name: string; className?: string }) {
   const [kind, main, extra] = DISHES[baseName(name)] ?? ["curry", "#c4501f", "#fff1cf"];
   return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <circle cx="32" cy="32" r="30" fill="#b9c6c0" />
-      <circle cx="32" cy="32" r="28.4" fill="#f4f7f5" />
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={`shrink-0 overflow-visible ${className}`}>
+      <circle cx="33" cy="34.6" r="30" fill="#10231a" opacity="0.16" />
+      <circle cx="32" cy="32" r="30" fill="#aebdb6" />
+      <circle cx="32" cy="32" r="28.6" fill="#f4f7f5" />
       {DRAW[kind](main, extra)}
+      {/* Light on the steel rim, and the shade it throws inside the plate. */}
+      <path d="M3.7 24.4A29.3 29.3 0 0 1 24.4 3.7" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="1" strokeLinecap="round" />
+      <path d="M60.3 39.6A29.3 29.3 0 0 1 39.6 60.3" fill="none" stroke="#7f948a" strokeOpacity="0.7" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M8 32a24 24 0 0 1 48 0 24.6 24.6 0 0 0-48 0z" fill="#10231a" opacity="0.1" />
     </svg>
+  );
+}
+
+/** Up to three plates on a cloth, cut off by the edges like a table seen from above. */
+export function PlateScene({ names, className = "" }: { names: string[]; className?: string }) {
+  const [first = "", second, third] = names;
+  const side = "absolute aspect-square w-[46%]";
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative block overflow-hidden bg-leaf-pale ${className}`}
+      style={{ background: CLOTH[DISHES[baseName(first)]?.[0] ?? "curry"] }}
+    >
+      {second && <DishPic name={second} className={`${side} -top-[18%] -left-[15%]`} />}
+      {third && <DishPic name={third} className={`${side} -right-[15%] -bottom-[20%]`} />}
+      <DishPic name={first} className="plate absolute top-1/2 left-1/2 aspect-square h-[84%] -translate-x-1/2 -translate-y-1/2" />
+    </span>
   );
 }

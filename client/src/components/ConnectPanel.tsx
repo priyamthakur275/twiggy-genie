@@ -1,0 +1,161 @@
+import { useState } from "react";
+import { Check, Copy, Eye, EyeOff } from "lucide-react";
+import { api, ApiError } from "../api";
+import { chip, Notice, primaryButton, quietButton } from "./ui";
+
+/** The eight tools of the server, in the order that people use them. */
+const TOOLS: Array<[name: string, does: string]> = [
+  ["search_restaurants", "Finds restaurants and dishes that fit your diet, allergies, price and time"],
+  ["get_menu", "Reads one menu, without the dishes that do not fit you"],
+  ["add_to_cart", "Puts a dish in your cart, or changes how many"],
+  ["view_cart", "Shows your cart and its total"],
+  ["preview_order", "Checks everything and shows the summary you say yes to"],
+  ["place_order", "Orders, and only after your yes"],
+  ["track_order", "Tells you where your order is"],
+  ["cancel_order", "Cancels an order while that is still possible"],
+];
+
+const CLIENTS = ["Claude Desktop", "Cursor", "Another assistant"] as const;
+
+function setupFor(client: (typeof CLIENTS)[number], url: string, token: string) {
+  const header = `Bearer ${token}`;
+  if (client === "Cursor") return JSON.stringify({ mcpServers: { "twiggy-genie": { url, headers: { Authorization: header } } } }, null, 2);
+  if (client === "Claude Desktop") {
+    const args = ["-y", "mcp-remote", url, "--header", `Authorization: ${header}`];
+    return JSON.stringify({ mcpServers: { "twiggy-genie": { command: "npx", args } } }, null, 2);
+  }
+  return `Address:   ${url}\nTransport: Streamable HTTP\nHeader:    Authorization: ${header}`;
+}
+
+const WHERE: Record<(typeof CLIENTS)[number], string> = {
+  "Claude Desktop": "Open Settings, then Developer, then Edit Config. Paste this, save the file, and restart Claude Desktop. It needs Node.js.",
+  Cursor: "Paste this into the file ~/.cursor/mcp.json and restart Cursor.",
+  "Another assistant": "Use these details in any assistant that supports MCP over Streamable HTTP.",
+};
+
+export function ConnectPanel() {
+  const [client, setClient] = useState<(typeof CLIENTS)[number]>("Claude Desktop");
+  const [token, setToken] = useState<string | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const url = `${window.location.origin}/mcp`;
+  // Hidden until asked for, so the token does not end up in a screenshot.
+  const shownToken = token ? (visible ? token : "••••••••••••") : "YOUR_TOKEN";
+
+  async function createToken() {
+    setError(null);
+    try {
+      setToken((await api.createMcpToken("Web app MCP token")).token);
+      setCopied(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "The token was not created. Try again.");
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(setupFor(client, url, token ?? "YOUR_TOKEN"));
+      setCopied(true);
+    } catch {
+      setVisible(true);
+      setError("Your browser blocked copying. Select the text and copy it yourself.");
+    }
+  }
+
+  const step = "sign flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-turmeric text-xl";
+  return (
+    <section aria-labelledby="connect-title" className="mx-auto max-w-5xl">
+      <h2 id="connect-title" className="sign max-w-[20ch] text-3xl sm:text-[2.6rem]">
+        Order from your own assistant
+      </h2>
+      <p className="mt-3 max-w-[62ch] text-lg text-soft">
+        Twiggy is an MCP server. Claude, Cursor and other assistants can use it with your account. They get the same menus, cart and safety checks as Genie.
+      </p>
+
+      <ol className="mt-8 space-y-9">
+        <li className="flex gap-4">
+          <span aria-hidden="true" className={step}>1</span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-xl leading-10 font-bold">Create a token</h3>
+            <p className="max-w-[62ch] text-soft">It works like a password for your account. Anyone who has it can order as you, so do not share it.</p>
+            {token ? (
+              <p className="mt-3 flex items-center gap-2 font-semibold text-veg">
+                <Check aria-hidden="true" className="h-5 w-5" strokeWidth={3} />
+                Your token is in the setup below. It is shown only now, so copy it before you leave this page.
+              </p>
+            ) : (
+              <button type="button" onClick={() => void createToken()} className={`${primaryButton} mt-3`}>
+                Create a token
+              </button>
+            )}
+          </div>
+        </li>
+        <li className="flex gap-4">
+          <span aria-hidden="true" className={step}>2</span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-xl leading-10 font-bold">Add Twiggy to your assistant</h3>
+            <div role="group" aria-label="Your assistant" className="mt-1 flex flex-wrap gap-2">
+              {CLIENTS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={client === name}
+                  onClick={() => {
+                    setClient(name);
+                    setCopied(false);
+                  }}
+                  className={chip(client === name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 max-w-[62ch]">{WHERE[client]}</p>
+            <pre tabIndex={0} aria-label={`Setup for ${client}`} className="mt-3 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-white">
+              {setupFor(client, url, shownToken)}
+            </pre>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => void copy()} className={quietButton}>
+                {copied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+                {copied ? "Copied" : token ? "Copy with my token" : "Copy"}
+              </button>
+              {token && (
+                <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)} className={quietButton}>
+                  {visible ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
+                  {visible ? "Hide token" : "Show token"}
+                </button>
+              )}
+            </div>
+            {error && (
+              <div className="mt-3">
+                <Notice tone="error">{error}</Notice>
+              </div>
+            )}
+          </div>
+        </li>
+        <li className="flex gap-4">
+          <span aria-hidden="true" className={step}>3</span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-xl leading-10 font-bold">Ask for food</h3>
+            <p className="max-w-[62ch]">
+              For example: “Using Twiggy, find me a dosa under ₹300 and show me the order summary.” Nothing is ordered until you say yes, and the order shows up here too.
+            </p>
+          </div>
+        </li>
+      </ol>
+
+      <h3 className="sign mt-12 text-2xl">What your assistant can do</h3>
+      <dl className="mt-3 grid gap-x-10 border-t border-line sm:grid-cols-2">
+        {TOOLS.map(([name, does]) => (
+          <div key={name} className="border-b border-line py-3.5">
+            <dt>
+              <code className="font-bold">{name}</code>
+            </dt>
+            <dd className="text-soft">{does}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}

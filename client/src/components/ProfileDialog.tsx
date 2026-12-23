@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Copy, X } from "lucide-react";
+import { LogOut, Plug, X } from "lucide-react";
 import type { PublicProfile, PublicUser } from "@twiggy/shared";
 import { api, ApiError } from "../api";
 import { ProfileFields, toFoodProfile } from "./ProfileFields";
@@ -11,16 +11,16 @@ interface ProfileDialogProps {
   profile: PublicProfile;
   onClose: () => void;
   onSaved: (user: PublicUser, profile: PublicProfile) => void;
+  onConnect: () => void;
+  onLogout: () => void;
 }
 
-export function ProfileDialog({ open, user, profile, onClose, onSaved }: ProfileDialogProps) {
+export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect, onLogout }: ProfileDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(user.name);
   const [food, setFood] = useState(toFoodProfile(profile));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mcpToken, setMcpToken] = useState<string | null>(null);
-  const [copied, setCopied] = useState("");
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -29,8 +29,6 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved }: Profile
       setName(user.name);
       setFood(toFoodProfile(profile));
       setError(null);
-      setMcpToken(null);
-      setCopied("");
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
@@ -57,37 +55,6 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved }: Profile
       setSaving(false);
     }
   }
-
-  async function createToken() {
-    setError(null);
-    try {
-      setMcpToken((await api.createMcpToken("Web app MCP token")).token);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "The token was not created. Try again.");
-    }
-  }
-
-  async function copy(what: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(what);
-    } catch {
-      setError("Your browser blocked copying. Select the text and copy it yourself.");
-    }
-  }
-
-  const copyRow = (label: string, text: string) => (
-    <div>
-      <p className="mb-1 font-medium">{label}</p>
-      <div className="flex items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-lg bg-steel px-3 py-2.5 text-sm">{text}</code>
-        <button type="button" onClick={() => void copy(label, text)} aria-label={`Copy ${label}`} className={quietButton}>
-          <Copy aria-hidden="true" className="h-4 w-4" />
-          {copied === label ? "Copied" : "Copy"}
-        </button>
-      </div>
-    </div>
-  );
 
   return (
     <dialog
@@ -120,25 +87,16 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved }: Profile
           </button>
         </div>
       </form>
-      <section aria-labelledby="connect-title" className="space-y-3 border-t border-line px-6 py-5">
-        <h3 id="connect-title" className="text-lg font-bold">
-          Order from Claude, Cursor or another assistant
-        </h3>
-        <p className="text-soft">
-          Add this server to any assistant that supports MCP. It uses the same profile, cart and safety checks as Genie.
-        </p>
-        {copyRow("Server address", `${window.location.origin}/mcp`)}
-        {mcpToken ? (
-          <>
-            {copyRow("Your token", mcpToken)}
-            <p className="text-[0.95rem] text-soft">Copy it now, it is shown only once. Anyone who has it can order as you.</p>
-          </>
-        ) : (
-          <button type="button" onClick={() => void createToken()} className={quietButton}>
-            Create a token
-          </button>
-        )}
-      </section>
+      <div className="flex flex-wrap justify-between gap-2 border-t border-line px-6 py-4">
+        <button type="button" onClick={onConnect} className={quietButton}>
+          <Plug aria-hidden="true" className="h-4 w-4" />
+          Connect an assistant
+        </button>
+        <button type="button" onClick={onLogout} className={quietButton}>
+          <LogOut aria-hidden="true" className="h-4 w-4" />
+          Log out
+        </button>
+      </div>
     </dialog>
   );
 }

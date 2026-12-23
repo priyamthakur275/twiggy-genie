@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { House, LogOut, MessageSquare, Package, ReceiptText, Store } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { House, MessageSquare, Package, ReceiptText, Store } from "lucide-react";
 import type { PublicProfile, PublicUser } from "@twiggy/shared";
 import {
   api,
   ApiError,
   followOrder,
   getStoredToken,
+  onLoginExpired,
   setStoredToken,
   type AuthResponse,
   type CartData,
@@ -14,13 +15,17 @@ import {
 import { AuthScreen } from "./components/AuthScreen";
 import { BrowsePanel } from "./components/BrowsePanel";
 import { CartPanel } from "./components/CartPanel";
+import { CartSide } from "./components/CartSide";
 import { ChatPanel } from "./components/ChatPanel";
+import { ConnectPanel } from "./components/ConnectPanel";
 import { GroupPanel } from "./components/GroupPanel";
+import { Header } from "./components/Header";
 import { HomePanel, type BrowseStart } from "./components/HomePanel";
+import { MenuPanel, type MenuStart } from "./components/MenuPanel";
 import { STATUS_TEXT } from "./components/OrderTrack";
 import { OrdersPanel } from "./components/OrdersPanel";
 import { ProfileDialog } from "./components/ProfileDialog";
-import { allergenName, DIET_NAMES, primaryButton, quietButton, rupees } from "./components/ui";
+import { page, primaryButton, quietButton, rupees } from "./components/ui";
 
 const VIEWS = [
   ["home", "Home", House],
@@ -29,13 +34,18 @@ const VIEWS = [
   ["cart", "Cart", ReceiptText],
   ["orders", "Orders", Package],
 ] as const;
-type View = (typeof VIEWS)[number][0] | "group";
+type View = (typeof VIEWS)[number][0] | "menu" | "group" | "connect";
 
-/** A group link looks like /#group=CODE. */
-const groupFromAddress = () => window.location.hash.match(/^#group=([\w-]+)$/)?.[1] ?? null;
+/** The page in the address bar. A group link looks like /#group=CODE and a menu like /#menu=ID. */
+function readAddress(): { view: View; id: string } {
+  const [, name = "", id = ""] = window.location.hash.match(/^#(\w+)(?:=([\w-]+))?$/) ?? [];
+  if ((name === "menu" || name === "group") && id) return { view: name, id };
+  if (name === "connect") return { view: "connect", id: "" };
+  return { view: VIEWS.find(([v]) => v === name)?.[0] ?? "home", id: "" };
+}
 
-const viewFromAddress = (): View =>
-  groupFromAddress() ? "group" : VIEWS.find(([id]) => `#${id}` === window.location.hash)?.[0] ?? "home";
+/** Pages that keep the order slip beside them on a computer. */
+const WITH_SLIP: View[] = ["genie", "menu", "group", "cart"];
 
 const isMoving = (order: OrderData) => order.status !== "DELIVERED" && order.status !== "CANCELLED";
 
@@ -46,9 +56,11 @@ export function App() {
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [cart, setCart] = useState<CartData | null>(null);
   const [orders, setOrders] = useState<OrderData[]>([]);
-  const [view, setView] = useState<View>(viewFromAddress);
-  const [groupCode, setGroupCode] = useState(groupFromAddress);
+  const [{ view, id: openId }, setPlace] = useState(readAddress);
+  const [groupCode, setGroupCode] = useState(() => (view === "group" ? openId : null));
   const [browseStart, setBrowseStart] = useState<BrowseStart | null>(null);
+  const [menuStart, setMenuStart] = useState<MenuStart | null>(null);
+  const [loginNote, setLoginNote] = useState("");
   const [ask, setAsk] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -57,6 +69,10 @@ export function App() {
   const [switchTo, setSwitchTo] = useState<{ dishId: string } | { orderId: string } | null>(null);
   const [orderNews, setOrderNews] = useState<OrderData | null>(null);
   const [favourites, setFavourites] = useState<string[]>([]);
+  /** How far down each page was, so that Back returns to the same spot. */
+  const scrolls = useRef(new Map<string, number>());
+  const place = view + openId;
+  const placeOnScreen = useRef(place);
   const switchDialog = useRef<HTMLDialogElement>(null);
 
   const refresh = useCallback(async () => {
@@ -71,10 +87,22 @@ export function App() {
 
   useEffect(() => {
     const onHash = () => {
-      setView(viewFromAddress());
-      setGroupCode((last) => groupFromAddress() ?? last);
+      const next = readAddress();
+      setPlace(next);
+      if (next.view === "group") setGroupCode(next.id);
     };
+    const onScroll = () => scrolls.current.set(placeOnScreen.current, window.scrollY);
+    window.history.scrollRestoration = "manual";
     window.addEventListener("hashchange", onHash);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    const stopWatching = onLoginExpired(() => {
+      setStoredToken(null);
+      setUser(null);
+      setProfile(null);
+      setCart(null);
+      setOrders([]);
+      setLoginNote("Please log in again.");
+    });
     // Checked once. The page never polls, so an open tab costs the database nothing.
     fetch("/api/health")
       .then((r) => r.json())
@@ -95,7 +123,11 @@ export function App() {
     } else {
       setBooting(false);
     }
-    return () => window.removeEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("scroll", onScroll);
+      stopWatching();
+    };
   }, [refresh]);
 
   const userId = user?.id;
@@ -133,18 +165,34 @@ export function App() {
     return () => clearTimeout(timer);
   }, [orderNews]);
 
-  function go(next: View, start: BrowseStart | null = null) {
+  function go(next: View, id = "") {
+    scrolls.current.set(next + id, 0);
+    if (next + id === place) window.scrollTo({ top: 0 });
+    window.location.hash = `#${next}${id && `=${id}`}`;
+  }
+
+  // A new page starts at the top. Back returns to where that page was left.
+  useLayoutEffect(() => {
+    const top = scrolls.current.get(place) ?? 0;
+    placeOnScreen.current = place;
+    window.scrollTo({ top });
+  }, [place]);
+
+  function browse(start: BrowseStart | null) {
     setBrowseStart(start);
-    window.location.hash = next;
-    window.scrollTo({ top: 0 });
+    go("browse");
+  }
+
+  function openMenu(id: string, start: MenuStart | null = null) {
+    setMenuStart(start);
+    go("menu", id);
   }
 
   async function startGroup(restaurantId: string) {
     setAddProblem(null);
     try {
       const group = await api.startGroup(restaurantId);
-      window.location.hash = `group=${group.code}`;
-      window.scrollTo({ top: 0 });
+      go("group", group.code);
     } catch (err) {
       setAddProblem(err instanceof ApiError ? err.message : "The group order was not started. Try again.");
     }
@@ -154,11 +202,13 @@ export function App() {
     setStoredToken(res.token);
     setUser(res.user);
     setProfile(res.profile);
+    setLoginNote("");
     void refresh();
     window.scrollTo({ top: 0 });
   }
 
   async function handleLogout() {
+    setProfileOpen(false);
     await api.logout().catch(() => {});
     setStoredToken(null);
     setUser(null);
@@ -229,9 +279,9 @@ export function App() {
   }
 
   if (booting) {
-    return <main className="flex min-h-dvh items-center justify-center bg-leaf"><p className="sign working text-3xl text-turmeric">Twiggy Genie</p></main>;
+    return <main className="flex min-h-dvh items-center justify-center bg-leaf"><p className="sign working text-4xl text-turmeric">Twiggy Genie</p></main>;
   }
-  if (!user || !profile) return <AuthScreen onAuthenticated={handleAuthenticated} joiningGroup={view === "group"} />;
+  if (!user || !profile) return <AuthScreen onAuthenticated={handleAuthenticated} joiningGroup={view === "group"} note={loginNote} />;
 
   const count = cart?.item_count ?? 0;
   const badge = (id: View) => (id === "cart" ? count : id === "orders" ? orders.filter(isMoving).length : 0);
@@ -241,119 +291,127 @@ export function App() {
     setAsk(message);
     go("genie");
   };
-  const cartBar = count > 0 && view !== "cart" && view !== "genie" && view !== "group";
-  const shown = (id: View) => (view === id ? "block" : id === "home" && view === "cart" ? "hidden lg:block" : "hidden");
+  const cartBar = count > 0 && !["cart", "genie", "group"].includes(view);
+  const withSlip = WITH_SLIP.includes(view) && !(view === "cart" && count === 0);
+  const tab = view === "menu" ? "browse" : view;
+  const firstName = user.name.split(" ")[0]!;
+  const openProfile = () => setProfileOpen(true);
 
   return (
-    <div className={`min-h-dvh ${cartBar ? "pb-[calc(8.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(4.25rem+env(safe-area-inset-bottom))]"} lg:pb-0`}>
+    <div className={`flex min-h-dvh flex-col ${cartBar ? "pb-[calc(8.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(4.25rem+env(safe-area-inset-bottom))]"} lg:pb-0`}>
       <p role="status" className="sr-only">
         {announcement}
       </p>
 
-      <header className="sticky top-0 z-20 bg-leaf text-white">
-        <div className="mx-auto flex h-16 max-w-[88rem] items-center gap-3 px-4 lg:px-6">
-          <h1 className="sign shrink-0 text-xl text-turmeric sm:text-2xl">Twiggy Genie</h1>
-          <nav aria-label="Main" className="ml-6 hidden h-full lg:flex">
-            {VIEWS.filter(([id]) => id !== "cart").map(([id, label]) => {
-              const active = view === id || (id === "home" && view === "cart");
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => go(id)}
-                  className={`border-b-4 px-4 pt-1 text-lg font-medium ${active ? "border-turmeric" : "border-transparent text-white/80 hover:text-white"}`}
-                >
-                  {label}
-                  {badge(id) > 0 && <span className="num ml-2 rounded-full bg-turmeric px-2 text-sm font-bold text-ink">{badge(id)}</span>}
-                </button>
-              );
-            })}
-          </nav>
-          <button
-            type="button"
-            onClick={() => setProfileOpen(true)}
-            aria-label="Change your food profile"
-            className="ml-auto min-h-11 min-w-0 rounded-lg px-3 text-right leading-tight hover:bg-leaf-dark"
-          >
-            <span className="block truncate font-semibold">
-              {DIET_NAMES[profile.diet]}
-              <span className="hidden sm:inline"> in {profile.city}</span>
-            </span>
-            <span className="num block truncate text-sm text-white/80">
-              {profile.allergens.length > 0 ? `No ${profile.allergens.map(allergenName).join(", ")}` : `Budget ${rupees(profile.default_budget)}`}
-            </span>
-          </button>
-          <button type="button" onClick={() => void handleLogout()} aria-label="Log out" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-leaf-dark">
-            <LogOut aria-hidden="true" className="h-5 w-5" />
-          </button>
-        </div>
-      </header>
+      <Header
+        name={firstName}
+        profile={profile}
+        cart={cart}
+        links={[
+          ...VIEWS.filter(([id]) => id !== "cart").map(([id, label]) => ({ id, label, active: tab === id, badge: badge(id) })),
+          { id: "connect", label: "Connect", active: view === "connect", badge: 0 },
+        ]}
+        onGo={(id) => (id === "browse" ? browse(null) : go(id as View))}
+        onOpenProfile={openProfile}
+      />
 
-      <main className="mx-auto grid max-w-[88rem] grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:px-6 lg:py-5">
-        <div className={view === "cart" ? "hidden lg:block" : ""}>
-          {(view === "home" || view === "cart") && (
-            <div className={shown("home")}>
-              <HomePanel
+      <main className="flex-1">
+        {view === "home" && (
+          <HomePanel
+            {...dishProps}
+            {...saveProps}
+            firstName={firstName}
+            profile={profile}
+            orders={orders}
+            onBrowse={browse}
+            onOpenMenu={openMenu}
+            onAskGenie={askGenie}
+            onReorder={askReorder}
+            onChangeAddress={openProfile}
+            onSeeOrders={() => go("orders")}
+            onConnect={() => go("connect")}
+          />
+        )}
+        <div
+          className={`${view === "home" ? "hidden" : "grid"} grid-cols-[minmax(0,1fr)] items-start gap-6 ${view === "genie" ? "mx-auto max-w-[86rem] lg:px-8 lg:py-5" : `${page} py-5 lg:py-7`} ${withSlip ? "lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:gap-8" : ""}`}
+        >
+          <div className="min-w-0">
+            {/* These two stay in the page: a reply keeps coming, and Back finds the same list. */}
+            <div className={view === "genie" ? "block" : "hidden"}>
+              <ChatPanel
                 {...dishProps}
-                firstName={user.name.split(" ")[0]!}
-                profile={profile}
+                ask={ask}
+                onAsked={() => setAsk(null)}
+                firstName={firstName}
+                aiConfigured={aiConfigured}
                 orders={orders}
-                onBrowse={(start) => go("browse", start)}
-                onAskGenie={askGenie}
-                {...saveProps}
-                onReorder={askReorder}
-                onChangeAddress={() => setProfileOpen(true)}
-                onSeeOrders={() => go("orders")}
+                onCartOrOrdersChanged={() => void refresh()}
               />
             </div>
-          )}
-          <div className={view === "genie" ? "block" : "hidden"}>
-            <ChatPanel
-              {...dishProps}
-              ask={ask}
-              onAsked={() => setAsk(null)}
-              firstName={user.name.split(" ")[0]!}
-              aiConfigured={aiConfigured}
-              orders={orders}
-              onCartOrOrdersChanged={() => void refresh()}
-            />
+            {(view === "browse" || (view === "menu" && menuStart)) && (
+              <div className={view === "browse" ? "block" : "hidden"}>
+                {groupCode && (
+                  <a href={`#group=${groupCode}`} className="mb-5 block rounded-xl bg-turmeric px-5 py-3.5 text-lg font-semibold">
+                    Back to your group order
+                  </a>
+                )}
+                <BrowsePanel key={JSON.stringify(browseStart)} start={browseStart} {...saveProps} profile={profile} onOpenMenu={openMenu} />
+              </div>
+            )}
+            {view === "menu" && (
+              <MenuPanel
+                key={openId}
+                restaurantId={openId}
+                start={menuStart}
+                {...dishProps}
+                {...saveProps}
+                profile={profile}
+                onAskGenie={askGenie}
+                onStartGroup={(id) => void startGroup(id)}
+                onBack={() => (menuStart ? window.history.back() : browse(null))}
+              />
+            )}
+            {view === "cart" && (
+              <CartSide
+                {...dishProps}
+                profile={profile}
+                onChangeAddress={openProfile}
+                onOpenMenu={openMenu}
+                onBrowse={() => browse(null)}
+                onAskGenie={() => go("genie")}
+              />
+            )}
+            {view === "group" && groupCode && (
+              <GroupPanel
+                key={groupCode}
+                code={groupCode}
+                cartHasItems={count > 0}
+                onFinished={(nextCart) => {
+                  setCart(nextCart);
+                  setGroupCode(null);
+                  setAnnouncement("Everyone's dishes are in your cart.");
+                  go("cart");
+                }}
+              />
+            )}
+            {view === "orders" && <OrdersPanel orders={orders} onReorder={askReorder} onOrdersChanged={refresh} onAnnounce={setAnnouncement} onBrowse={() => browse(null)} />}
+            {view === "connect" && <ConnectPanel />}
           </div>
-          {view === "browse" && groupCode && (
-            <a href={`#group=${groupCode}`} className="mx-4 my-3 block rounded-lg bg-turmeric px-4 py-3 font-semibold lg:mx-0 lg:mt-0">
-              Back to your group order
-            </a>
-          )}
-          {view === "browse" && <BrowsePanel key={JSON.stringify(browseStart)} start={browseStart} {...dishProps} {...saveProps} profile={profile} onAskGenie={askGenie} onStartGroup={(id) => void startGroup(id)} />}
-          {view === "group" && groupCode && (
-            <GroupPanel
-              key={groupCode}
-              code={groupCode}
-              cartHasItems={count > 0}
-              onFinished={(nextCart) => {
-                setCart(nextCart);
-                setGroupCode(null);
-                setAnnouncement("Everyone's dishes are in your cart.");
-                go("cart");
+          <aside
+            aria-label="Cart"
+            className={`${withSlip ? (view === "cart" ? "order-first lg:order-none" : "hidden lg:block") : "hidden"} no-bar ${view === "cart" ? "" : "lg:sticky lg:top-21 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto"}`}
+          >
+            <CartPanel
+              cart={cart}
+              onCartChanged={setCart}
+              onOrderPlaced={async () => {
+                await refresh();
+                go("orders");
               }}
+              onAnnounce={setAnnouncement}
             />
-          )}
-          {view === "orders" && <OrdersPanel orders={orders} onReorder={askReorder} onOrdersChanged={refresh} onAnnounce={setAnnouncement} />}
+          </aside>
         </div>
-        <aside
-          aria-label="Cart"
-          className={`${view === "cart" ? "block" : "hidden lg:block"} p-4 lg:sticky lg:top-21 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto lg:p-0 no-bar`}
-        >
-          <CartPanel
-            cart={cart}
-            onCartChanged={setCart}
-            onOrderPlaced={async () => {
-              await refresh();
-              go("orders");
-            }}
-            onAnnounce={setAnnouncement}
-          />
-        </aside>
       </main>
 
       {orderNews && view !== "orders" && !addProblem && (
@@ -388,7 +446,7 @@ export function App() {
         <button
           type="button"
           onClick={() => go("cart")}
-          className="num fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex min-h-14 items-center justify-between gap-3 rounded-xl bg-turmeric px-4 text-left font-bold shadow-lg lg:hidden"
+          className="rise num fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-14 max-w-xl items-center justify-between gap-3 rounded-xl bg-turmeric px-4 text-left font-bold ring-1 ring-ink/15 lg:hidden"
         >
           <span className="min-w-0 truncate">
             {count} {count === 1 ? "item" : "items"}, {rupees(cart!.total_amount)}
@@ -403,9 +461,9 @@ export function App() {
           <button
             key={id}
             type="button"
-            aria-current={view === id ? "page" : undefined}
-            onClick={() => go(id)}
-            className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm font-medium ${view === id ? "text-leaf shadow-[inset_0_4px_0_var(--color-leaf)]" : "text-soft"}`}
+            aria-current={tab === id ? "page" : undefined}
+            onClick={() => (id === "browse" ? browse(null) : go(id))}
+            className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm font-medium ${tab === id ? "text-leaf shadow-[inset_0_4px_0_var(--color-leaf)]" : "text-soft"}`}
           >
             <Icon aria-hidden="true" className="h-5 w-5" />
             {label}
@@ -449,6 +507,11 @@ export function App() {
         user={user}
         profile={profile}
         onClose={() => setProfileOpen(false)}
+        onConnect={() => {
+          setProfileOpen(false);
+          go("connect");
+        }}
+        onLogout={() => void handleLogout()}
         onSaved={(nextUser, nextProfile) => {
           setUser(nextUser);
           setProfile(nextProfile);

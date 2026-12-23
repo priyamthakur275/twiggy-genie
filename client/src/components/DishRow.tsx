@@ -1,9 +1,10 @@
-import { Clock, Minus, Plus, Star } from "lucide-react";
+import { Clock, Star } from "lucide-react";
 import type { DishData } from "../api";
-import { DishPic } from "./DishPic";
+import { AddButton } from "./AddButton";
+import { DishPic, PlateScene } from "./DishPic";
 import { allergenName, rupees, Spice, VegMark } from "./ui";
 
-interface DishRowProps {
+interface DishProps {
   dish: DishData;
   restaurantName?: string;
   inCart: number;
@@ -13,61 +14,74 @@ interface DishRowProps {
   onChange: (quantity: number) => void;
 }
 
-export function DishRow({ dish, restaurantName, inCart, busy, listName = "cart", onChange }: DishRowProps) {
-  const step = "flex h-10 w-9 items-center justify-center hover:bg-leaf-dark disabled:opacity-50";
+const allergyLine = (dish: DishData) =>
+  dish.allergens.length > 0 ? `Contains ${dish.allergens.map(allergenName).join(", ")}` : "No listed allergens";
+
+function Facts({ dish }: { dish: DishData }) {
   return (
-    <li className="flex items-start gap-3 py-4">
+    <p className="num flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.95rem] text-soft">
+      <span className="inline-flex items-center gap-1">
+        <Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
+        <span className="sr-only">Rated</span>
+        {dish.rating}
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+        {dish.eta_minutes} min
+      </span>
+      <Spice level={dish.spice_level} />
+      {dish.jain_friendly && <span>Jain</span>}
+    </p>
+  );
+}
+
+/** One line of a menu. */
+export function DishRow({ dish, restaurantName, inCart, busy, listName, onChange }: DishProps) {
+  return (
+    <li className="flex items-start gap-4 py-5">
       <div className="min-w-0 flex-1">
-        <p className="flex items-start gap-2 text-lg leading-snug font-semibold">
-          <span className="mt-1">
+        <VegMark type={dish.veg_type} />
+        <p className="mt-1.5 text-lg leading-snug font-bold sm:text-xl">{dish.name}</p>
+        {restaurantName && <p className="text-[0.95rem] text-soft">{restaurantName}</p>}
+        <p className="num mt-0.5 text-lg font-semibold">{rupees(dish.price)}</p>
+        <div className="mt-1.5">
+          <Facts dish={dish} />
+        </div>
+        <p className="mt-0.5 text-[0.95rem] text-soft">{allergyLine(dish)}</p>
+      </div>
+      <div className="flex w-28 shrink-0 flex-col items-center sm:w-32">
+        <DishPic name={dish.name} className="h-28 w-28 sm:h-32 sm:w-32" />
+        <div className="relative -mt-5 w-26 sm:w-28">
+          <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={onChange} />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** One dish as a picture card, for rows that slide sideways. */
+export function DishTile({ dish, restaurantName, inCart, busy, onChange }: DishProps) {
+  return (
+    <li className="flex w-52 shrink-0 snap-start flex-col sm:w-56">
+      <PlateScene names={[dish.name]} className="h-36 rounded-2xl" />
+      <div className="mt-2.5 flex flex-1 flex-col px-0.5">
+        <p className="flex items-start gap-2 leading-snug font-bold">
+          <span className="mt-0.5">
             <VegMark type={dish.veg_type} />
           </span>
-          <span className="min-w-0">{dish.name}</span>
+          {dish.name}
         </p>
-        {restaurantName && <p className="text-[0.95rem] text-soft">{restaurantName}</p>}
-        <p className="num mt-0.5 font-bold">{rupees(dish.price)}</p>
-        <p className="num mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.95rem] text-soft">
-          <span className="inline-flex items-center gap-1">
-            <Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
-            <span className="sr-only">Rated</span>
-            {dish.rating}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-            {dish.eta_minutes} min
-          </span>
-          <Spice level={dish.spice_level} />
-          {dish.jain_friendly && <span>Jain</span>}
-        </p>
-        <p className="mt-0.5 text-[0.95rem] text-soft">
-          {dish.allergens.length > 0
-            ? `Contains ${dish.allergens.map(allergenName).join(", ")}`
-            : "No listed allergens"}
-        </p>
-      </div>
-      <div className="flex w-27 shrink-0 flex-col items-center">
-        <DishPic name={dish.name} className="h-22 w-22" />
-        {inCart > 0 ? (
-          <div className="num -mt-4 flex w-full items-center justify-between overflow-hidden rounded-lg bg-leaf font-bold text-white">
-            <button type="button" disabled={busy} aria-label={`One less ${dish.name}`} onClick={() => onChange(inCart - 1)} className={step}>
-              <Minus aria-hidden="true" className="h-4 w-4" />
-            </button>
-            <span aria-label={`${inCart} in ${listName}`}>{inCart}</span>
-            <button type="button" disabled={busy} aria-label={`One more ${dish.name}`} onClick={() => onChange(inCart + 1)} className={step}>
-              <Plus aria-hidden="true" className="h-4 w-4" />
-            </button>
+        {restaurantName && <p className="truncate text-[0.95rem] text-soft">{restaurantName}</p>}
+        <div className="mt-1">
+          <Facts dish={dish} />
+        </div>
+        <p className="mb-2.5 text-[0.95rem] text-soft">{allergyLine(dish)}</p>
+        <div className="mt-auto flex items-center justify-between gap-3">
+          <strong className="num text-lg">{rupees(dish.price)}</strong>
+          <div className="w-26">
+            <AddButton dishName={dish.name} inCart={inCart} busy={busy} onChange={onChange} />
           </div>
-        ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onChange(1)}
-            aria-label={`Add ${dish.name} to ${listName}`}
-            className="-mt-4 h-10 w-full rounded-lg border-2 border-leaf bg-white font-bold text-leaf hover:bg-leaf hover:text-white disabled:border-line disabled:text-soft disabled:hover:bg-white"
-          >
-            Add
-          </button>
-        )}
+        </div>
       </div>
     </li>
   );
