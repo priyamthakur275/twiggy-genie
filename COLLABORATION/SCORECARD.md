@@ -8,7 +8,7 @@ These are the only items that are not verified.
 
 | Item | Status | What closes it | Who |
 |---|---|---|---|
-| A real desktop MCP client places an order | Partly | Phase 5 (`f2a258c`): Claude Desktop placed `ORD-72E17BAB84` (`1 x Masala Dosa (Large)`, `Sweet Corner 85`, `₹272`, `2026-12-23T16:37:12.493Z`), verified via live `GET /api/orders/ORD-72E17BAB84` (HTTP 200, `OUT_FOR_DELIVERY`); screenshot saved to `docs/images/claude-desktop.png`. Live Neon `audit_events` rows not yet read directly (no live DB URL in `.env`) | Priyam |
+| A real desktop MCP client places an order | Verified, live | Phase 5 (`e20611c`): Claude Desktop placed `ORD-72E17BAB84` (`1 x Masala Dosa (Large)`, `Sweet Corner 85`, `₹272`, `2026-12-23T16:37:12.493Z`), verified via live `GET /api/orders/ORD-72E17BAB84` (HTTP 200) and screenshot in `docs/images/claude-desktop.png`. Live Neon `audit_events` (`main`, `neondb`): `2026-12-23 16:36:40.108839+00` `mcp` `cart_item_added`; `2026-12-23 16:36:41.410944+00` `mcp` `order_preview_created`; `2026-12-23 16:37:12.600816+00` `mcp` `order_placed`. Note: `audit_events` records actions, not every tool call | Priyam / Antigravity |
 | Microphone tested | Blocked | Speak one order in Hindi in Chrome | Priyam |
 | Private window test | Not done | Open the live link in a private window and log in | Priyam |
 | Walkthrough rehearsed | Not done | Two practice interviews | Priyam and Claude |
@@ -41,7 +41,7 @@ These are the only items that are not verified.
 | Item | Status | Evidence |
 |---|---|---|
 | `/mcp`, bearer token, Streamable HTTP, 8 tools, schemas, ownership | Verified, live | 65 of 65 on the live link, `f2a258c` (`75.78s`) |
-| External client finds and calls the tools | Verified, live | Python MCP client (`65/65`). Phase 5: Claude Desktop placed `ORD-72E17BAB84` (`₹272`, `Sweet Corner 85` `R085`), verified via live `GET /api/orders/ORD-72E17BAB84` (HTTP 200); screenshot in `docs/images/claude-desktop.png`. Live `audit_events` not yet queried directly |
+| External client finds and calls the tools | Verified, live | Python MCP client (`65/65`). Phase 5: Claude Desktop placed `ORD-72E17BAB84` (`₹272`, `Sweet Corner 85` `R085`), verified via live `GET /api/orders/ORD-72E17BAB84` (HTTP 200), screenshot in `docs/images/claude-desktop.png`, and live Neon `audit_events` (`mcp`: `cart_item_added`, `order_preview_created`, `order_placed`). Note: `audit_events` records actions, not every tool call |
 
 ## Agent
 

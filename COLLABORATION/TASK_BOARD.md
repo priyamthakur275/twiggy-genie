@@ -14,7 +14,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-06 | Phase 3: MCP server (H-03) | Antigravity | VERIFIED | `server/src/mcp/` | T-14 | Contract suite: 65 passed | **Verified in production (`b3dad45`)**: `65 passed in 85.05s` via Python MCP client (`mcp==2.3.0`). Inspector lists 8 tools locally. |
 | T-15 | Apply the Phase 3 fixes (H-09) | Antigravity | VERIFIED | see patch | T-06 | 130 tests pass, contract suite 65 | Claude, fresh clone of `a0f5e34`: 131 passed, 65 passed |
 | T-16 | Approve the public repo, create Neon and hosting accounts, get a model key | Priyam | DONE | none | none | Repo is public, keys are in the host and in local `.env` only | Public repo `priyamthakur275/twiggy-genie`, Neon Free (`summer-heart-66785315`, `aws-ap-southeast-1`), Render Free (`srv-dclc4jlg1s2s73agani0`), `GOOGLE_GENERATIVE_AI_API_KEY` set. |
-| T-17 | Connect one real assistant (Claude Desktop or Cursor) and save a screenshot in `docs/` | Priyam / Antigravity | REVIEW_REQUIRED | `docs/images/claude-desktop.png`, `README.md` | T-15 | Screenshot shows a preview and an order | **Phase 5 (`f2a258c`):** real order `ORD-72E17BAB84` (`1 x Masala Dosa (Large)`, `Sweet Corner 85` `R085`, `₹272`, placed `2026-12-23T16:37:12.493Z`) from Claude Desktop verified via live read-only `GET /api/orders/ORD-72E17BAB84` (HTTP 200, `OUT_FOR_DELIVERY`). Screenshot copied verbatim to `docs/images/claude-desktop.png`. Local Claude Desktop MCP log showed `tools/list` and 5 `tools/call` entries. Live Neon `audit_events` table not directly queried (no live DB URL in local `.env`; `render` CLI unauthenticated). |
+| T-17 | Connect one real assistant (Claude Desktop or Cursor) and save a screenshot in `docs/` | Priyam / Antigravity | VERIFIED | `docs/images/claude-desktop.png`, `README.md` | T-15 | Screenshot shows a preview and an order | **Verified, live (Phase 5, `e20611c`):** real order `ORD-72E17BAB84` (`1 x Masala Dosa (Large)`, `Sweet Corner 85` `R085`, `₹272`, placed `2026-12-23T16:37:12.493Z`) from Claude Desktop verified via live read-only `GET /api/orders/ORD-72E17BAB84` (HTTP 200, `OUT_FOR_DELIVERY`). Screenshot saved to `docs/images/claude-desktop.png`. Live Neon `audit_events` (`main`, `neondb`, read-only SQL) returned 3 rows with `source=mcp`: `2026-12-23 16:36:40.108839+00` `cart_item_added`, `2026-12-23 16:36:41.410944+00` `order_preview_created`, `2026-12-23 16:37:12.600816+00` `order_placed`. Note: `audit_events` records actions, not every tool call. |
 | T-07 | Phase 4: Genie agent and `/api/chat` (H-10, H-05) | Antigravity | REVIEW_REQUIRED | `server/src/agent/` | T-09 | See H-10 | **Tested locally**: `152/152` Vitest, `65/65` contract, `50/50` selftest. Full 50-case eval on `b3dad45` (`/tmp/ev-pair2`): **`49/50` passed, `0` failed, `1` error (`6`: mid-stream `MODEL_BUSY` after 6 tool calls)**, `0` constraint violations, backup `gemini-3.1-flash-lite` succeeded **7/7** times. Devanagari Hindi fix verified locally (`devanagari=True`). |
 | T-18 | Responsive Genie Web App & demo seed account | Antigravity | VERIFIED | `client/src/`, `server/src/db/seed.ts` | T-07 | Build, tests & contract suite pass | **Verified in production (`b3dad45`)**: desktop (`1280x800`) & phone (`375x812`), zero overflow, filters/cuisines, signup, group order UI. |
 | T-19 | Fresh-clone verification from public GitHub repo | Antigravity | VERIFIED | verification only | T-11, T-18 | Fresh clone installs, builds, migrates, seeds, passes tests & contract suite | Claude repeated it at `c0e46cb`: 137 and 65 passed. Repeat recommended after final push. |
@@ -47,12 +47,10 @@ Do NOT paste any secrets or database passwords into chat or commit them to git.
 1. **Uptime Monitor (keeps Render Free awake without waking Neon):**
    - On https://uptimerobot.com (free) → **Add New Monitor** → HTTP(s) → URL: `https://twiggy-genie-l5l6.onrender.com/` (**NOT `/api/health`**, which queries Neon and would burn free compute hours!) → interval **10 minutes**.
    - Check first whether another Render service shares the account's 750 free hours.
-2. **Live `audit_events` Check for `ORD-72E17BAB84` (Phase 5):**
-   - `ORD-72E17BAB84` is verified via live REST API and screenshot is in `docs/images/claude-desktop.png`. Confirm the matching `audit_events` rows in Neon SQL Editor (read-only) since local `.env` points to `localhost` and `render` CLI is not logged in.
-3. **Real Microphone Voice Check:**
+2. **Real Microphone Voice Check:**
    - Test speech input/output on Chrome/Edge/Safari with an actual microphone.
-4. **Confirm Deadline (`T-03`):**
+3. **Confirm Deadline (`T-03`):**
    - Confirm with organisers whether the deadline is 26 Dec or 27 Dec 2026.
-5. **Keep Deployed Through 31 January 2027.**
-6. **Optional Cleanup:**
+4. **Keep Deployed Through 31 January 2027.**
+5. **Optional Cleanup:**
    - Remove the isolated worktree `/Users/priyam/.gemini/antigravity/scratch/twiggy-genie-clean-room` (branch `rebuild/clean-room` is already merged into `main`).
