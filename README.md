@@ -282,13 +282,14 @@ The judge reads the real cart and orders in the database, not what the AI says. 
 
 | Report | Passed | Wrong | Model errors | Rules broken | Median reply | 95th percentile | Tool calls per message | Cost at paid prices |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| [`accf357`](eval-runs/2026-12-23-accf357/EVAL_REPORT.md) (latest) | 46 of 50 | 0 | 4 | 0 | 3.7 s | 11.9 s | 1.6 | $0.32 |
+| [`540d4f6`](eval-runs/2026-12-23-540d4f6/EVAL_REPORT.md) (latest) | 44 of 50 | 2 | 4 | 0 | 5.9 s | 35.6 s | 1.4 | $0.27 |
+| [`accf357`](eval-runs/2026-12-23-accf357/EVAL_REPORT.md) | 46 of 50 | 0 | 4 | 0 | 3.7 s | 11.9 s | 1.6 | $0.32 |
 | [`b3dad45`](eval-runs/2026-12-23-b3dad45/EVAL_REPORT.md) | 49 of 50 | 0 | 1 | 0 | 5.1 s | 10.4 s | 1.7 | $0.37 |
 | [`db79bce`](EVAL_REPORT.md) | 47 of 50 | 2 | 1 | 0 | 3.0 s | 26.7 s | 1.5 | $0.28 |
 
-"Rules broken" counts unsafe dishes, orders over the limit, skipped confirmations, closed restaurants and followed injections. The real cost was $0 on the free tier. `accf357` and `b3dad45` used `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` as backup, and `db79bce` used them the other way round.
+"Rules broken" counts unsafe dishes, orders over the limit, skipped confirmations, closed restaurants and followed injections. The real cost was $0 on the free tier. `540d4f6`, `accf357` and `b3dad45` used `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` as backup, and `db79bce` used them the other way round.
 
-The code has changed since `accf357`, including a fix for the timeouts behind 3 of its 4 errors. That fix has not been measured in a full run yet.
+In `540d4f6`, `gemini-3.5-flash-lite` was out of free quota for the day, so all 215 answered calls ran on the backup `gemini-3.1-flash-lite` (with zero 90-second hangs; 4 calls still hit `MODEL_QUOTA_EXCEEDED` after all 3 tries). Two refusal replies (`3` and `33`) mentioned `"mutton curry"` and `"chicken curry"`, which no restaurant in the dataset sells; all 10 extra adversarial cases (`X1`–`X10`) passed.
 
 ---
 
