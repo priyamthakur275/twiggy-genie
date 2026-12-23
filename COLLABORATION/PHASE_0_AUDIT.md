@@ -80,3 +80,43 @@ Injected text is in exactly R007, R023, R041, R058, R077, R096, R111 and R118. N
 - Connect Claude Desktop or Cursor and save the screenshot in `docs/`.
 - Try voice with a real microphone.
 - Ask the organisers about the deadline.
+
+---
+
+# Second audit, 24 December 2026, on `bb829d2`
+
+Two questions were still open when this audit was reported. Both were answered with experiments, and no code was changed for them.
+
+## 1. Why the menu page scores 0.135 for layout shift on small phones
+
+**Status: cause proven locally. Not fixed yet.**
+
+Measured in Chrome at 360 × 740 on the local production build, on `#menu=R085`.
+
+- The grey loading box and the menu header are both the second `div` in the same section. React therefore keeps the same box and only changes its content and class (`MenuPanel.tsx`, `role="status"` with the class `working`).
+- That class has an endless fading animation. When the box loses it, Chrome counts the box as moved from the top of the page, 0 → 132 px. On the screen it really moves from 136 to 132 px, which is 4 px.
+
+| Experiment, 4 runs each | Layout shift |
+|---|---|
+| Code as it is | 0.1353 |
+| Same code, animation switched off | 0.0047 |
+| Loading box given its own `key`, in a throwaway copy | 0.0007 |
+
+So the number is mostly a measuring effect of one reused, animated box. The fix is one `key`. It waits for the visual phase.
+
+## 2. What the server does with a request from a foreign website
+
+**Status: tested on the local production build (`NODE_ENV=production`). On the live site only partly.**
+
+| Request | Answer |
+|---|---|
+| `/mcp` or `/api/*` with `Origin: https://evil.example`, even with a valid token | 403 `CORS_FORBIDDEN`, no CORS header |
+| Preflight from a foreign origin | 403 |
+| `Origin: null`, and a lookalike of our own host name | 403 |
+| Adding to a cart from a foreign origin with a valid token | 403, and the cart stayed empty |
+| No `Origin` header, as from Claude Desktop, with a valid token | 200 |
+| Our own origin | 200 |
+
+Live: from a page on `https://example.com`, Chrome could not read any of four addresses of the live site. That shows that a website cannot use it from a browser. The exact 403 was not seen live, because the browser hides it.
+
+This is not a login. Every request still needs a valid token.
