@@ -107,3 +107,11 @@ dish, no skipped confirmation and no false order claim. The second confirmation 
 ## What the contract suite does not cover
 
 ETA accuracy, the web UI, and Genie's conversation quality (see `tests/evals/`).
+
+## Review of the 50-case run in `97e33be` (23 Dec 2026)
+
+- **F-46, reporting:** The run made 26 switches to the backup, but all 230 recorded calls were answered by `gemini-3.1-flash-lite`. The labels are correct. A simulated backup that answers 429 gives the same log: main is silent, backup has no quota, the SDK retries main. The run began before the daily quota reset. So this run does not show that the backup works; repeat it with fresh quota.
+- **F-47, fixed:** Those waits cost 20 s each and explain the 26.7 s 95th percentile. The silence limit is now 10 s.
+- **F-48, fixed, needs a real-model check:** Cases `20` and `X5` asked in English and were answered in Hinglish. `X5` still passed because the judge checks the order, not the language. Rule 14 now says an English message always gets an English reply.
+- **Case `12`:** a false alarm of the word test. The judge is unchanged.
+- **Cart and replies:** the cart no longer says tax and delivery are included, since neither is charged. Genie names at most three dishes, because the cards already list them.

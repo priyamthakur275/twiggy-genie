@@ -17,7 +17,7 @@ export class AgentModelError extends Error {
 
 const BACKUP_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT"]);
 const OUTPUT_PARTS = new Set(["text-delta", "tool-input-start", "tool-call", "finish"]);
-const FIRST_OUTPUT_LIMIT_MS = 20_000;
+const FIRST_OUTPUT_LIMIT_MS = 10_000;
 
 type StreamOptions = Parameters<LanguageModelV4["doStream"]>[0];
 

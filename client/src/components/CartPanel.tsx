@@ -186,10 +186,10 @@ export function CartPanel({
       </ul>
 
       <p className="num mt-4 flex items-baseline justify-between">
-        <span>Total, with tax and delivery</span>
+        <span>Total</span>
         <strong className="sign text-3xl">{rupees(cart.total_amount)}</strong>
       </p>
-      <p className="mt-1 text-[0.95rem]">To {cart.delivery_address}</p>
+      <p className="mt-1 text-[0.95rem]">No delivery fee or tax added. To {cart.delivery_address}</p>
 
       <ul className="slip-rule mt-4 space-y-1 pt-3 text-[0.95rem]">
         {checks.map((check) => (
