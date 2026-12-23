@@ -62,4 +62,19 @@ export function placedReply(result: Record<string, unknown>, isError: boolean, h
     : `Your order ${order.order_id} is placed: ₹${order.total_amount}, arriving in about ${order.eta_minutes} minutes at ${order.delivery_address}.`;
 }
 
+export const cancelledReply = (orderId: string, hindi: boolean) =>
+  hindi ? `आपका ऑर्डर ${orderId} रद्द हो गया है।` : `Your order ${orderId} was cancelled.`;
+
+/** An order from before this message. It says when it was placed, so it never sounds like a new one. */
+export function earlierOrderReply(order: { order_id: string; total_amount: number; status: string; placed_at: Date }, hindi: boolean): string {
+  const intro = hindi ? "इस मैसेज से कुछ ऑर्डर नहीं हुआ।" : "This message did not order anything.";
+  if (order.status === "CANCELLED") return `${intro} ${cancelledReply(order.order_id, hindi)}`;
+  const when = order.placed_at.toLocaleString(hindi ? "hi-IN" : "en-IN", {
+    timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+  });
+  return hindi
+    ? `${intro} आपका ऑर्डर ${order.order_id}, कुल ₹${order.total_amount}, ${when} को हुआ था।`
+    : `${intro} Your order ${order.order_id}, ₹${order.total_amount}, was placed on ${when}.`;
+}
+
 export { isHindi };

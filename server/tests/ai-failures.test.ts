@@ -100,6 +100,13 @@ async function person(url = base) {
     orders: async () => (await get("/orders")).orders as Array<{ order_id: string }>,
     cart: () => get("/cart"),
     lastReply: async () => (await get(`/chat/sessions/${session}`)).messages.at(-1).content as string,
+    lastTool: async () => (await get(`/chat/sessions/${session}`)).messages.at(-1).tool_trace.at(-1),
+    cancel: (id: string) => request(url).post(`/api/orders/${id}/cancel`).set(auth).send({}).expect(200),
+    /** Orders what is in the cart from the cart page, not from the chat. */
+    orderFromCart: async () => {
+      const { body } = await request(url).post("/api/orders/preview").set(auth);
+      return (await request(url).post("/api/orders").set(auth).send({ confirmation_id: body.confirmation_id }).expect(201)).body.order.order_id as string;
+    },
     /** A chat that has reached the summary and waits for a yes. */
     async atSummary() {
       steps = [use("add_to_cart", { dish_id: "D0001" }), use("preview_order"), say("₹343. Shall I order?")];
@@ -156,16 +163,14 @@ it("does not order again when a backup model takes over and repeats place_order"
   const backup: Step[] = [place, place, say("Done, your order is placed.")];
   const p = await person(await start(withBackup(scripted("main", () => main), scripted("backup", () => backup))));
   await p.chat("One masala dosa");
-  await p.chat("Yes, place the order.");
-  expect(await p.orders()).toHaveLength(1);
+  await expectOneVisibleOrder(p, await p.chat("Yes, place the order."));
   expect(backup).toEqual([]);
 });
 
 it("orders once when the AI calls place_order twice in one step", async () => {
   const p = await (await person()).atSummary();
   steps = [(prompt) => parts(call("place_order", lastId(prompt)), call("place_order", lastId(prompt)), finish("tool-calls")), say("Placed.")];
-  await p.chat("Yes, place the order.");
-  expect(await p.orders()).toHaveLength(1);
+  await expectOneVisibleOrder(p, await p.chat("Yes, place the order."));
 });
 
 it("orders once when the same yes arrives five times together", async () => {
@@ -192,17 +197,16 @@ it.each([["the AI is back", true], ["the AI is still down", false]])(
     const orders = await p.orders();
     expect(orders).toHaveLength(1);
     expect(again.say).not.toContain("Nothing is ordered yet");
-    if (!back) expect(again.say).toContain(orders[0]!.order_id);
+    if (back) expect(await p.lastTool()).toMatchObject({ name: "place_order", is_error: true, data: { error: "CONFIRMATION_ALREADY_USED" } });
+    else expect(again.say).toContain(orders[0]!.order_id);
   }
 );
 
 it("does not say that nothing is ordered when the summary was ordered from the cart page", async () => {
   const p = await (await person()).atSummary();
-  const preview = await request(p.url).post("/api/orders/preview").set(p.auth);
-  await request(p.url).post("/api/orders").set(p.auth).send({ confirmation_id: preview.body.confirmation_id });
-  const [order] = await p.orders();
+  const id = await p.orderFromCart();
   const reply = await p.chat("yes");
-  expect(reply.say).toContain(order!.order_id);
+  expect(reply.say).toContain(id);
   expect(reply.say).not.toContain("Nothing is ordered yet");
 });
 
@@ -211,8 +215,10 @@ it("does not call a cancelled order placed", async () => {
   steps = [place, broken("503 overloaded")];
   await p.chat("Yes, place the order.");
   const [order] = await p.orders();
-  await request(p.url).post(`/api/orders/${order!.order_id}/cancel`).set(p.auth).send({}).expect(200);
-  expect((await p.chat("yes")).say).not.toContain(`${order!.order_id} is placed`);
+  await p.cancel(order!.order_id);
+  const { say: reply } = await p.chat("yes");
+  expect(reply).toContain(`${order!.order_id} was cancelled`);
+  expect(reply).not.toContain("is placed");
 });
 
 /** Holds the user's cart row, so that place_order has to wait in the middle of its work. */
@@ -248,28 +254,147 @@ it.each(["the user presses Stop", "the AI time limit runs out"])("tells the trut
   expect(saved).toContain(order!.order_id);
 });
 
-it("tells the truth when the answer of place_order is lost on the way back", async () => {
-  // A stand-in for the network: it passes everything on, but drops the answer to place_order.
+/**
+ * A server with a bad network between Genie and /mcp. It passes everything on, but the answer to
+ * place_order is lost: after the server has finished, or "early", while it is still working.
+ */
+async function startWithBadNetwork() {
+  const network: { loses: "nothing" | "answer" | "early" } = { loses: "nothing" };
   let target = "";
   const proxy = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
       const body = Buffer.concat(chunks);
+      const lose = body.includes('"place_order"') && network.loses !== "nothing";
       const onward = http.request(`${target}/mcp`, { method: req.method, headers: req.headers }, (answer) => {
-        if (body.includes('"place_order"')) return void answer.resume().on("end", () => res.destroy());
+        if (lose) return void answer.resume().on("end", () => res.destroy());
         res.writeHead(answer.statusCode!, answer.headers);
         answer.pipe(res);
       });
       onward.end(body);
+      if (lose && network.loses === "early") setTimeout(() => res.destroy(), 300);
     });
   });
   await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
   servers.push(proxy);
   target = await start(scripted(), { mcpUrl: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}/mcp` });
-  const p = await (await person(target)).atSummary();
+  return { url: target, network };
+}
+
+it.each([["", ""], [" with spaces around the id", " "]])("tells the truth when the answer of place_order is lost%s", async (_name, space) => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  network.loses = "answer";
+  steps = [(prompt) => parts(call("place_order", lastId(prompt).replace("cnf_", `${space}cnf_`)), finish("tool-calls")), broken("503 overloaded")];
+  const reply = await p.chat("Yes, place the order.");
+  await expectOneVisibleOrder(p, reply);
+  expect(reply.say).toContain("is placed");
+});
+
+it("tells the truth when the connection is lost while place_order is still working", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  const letGo = await holdCart(p);
+  network.loses = "early";
   steps = [place, broken("503 overloaded")];
+  const sent = p.chat("Yes, place the order.");
+  await sleep(900);
+  await letGo();
+  await expectOneVisibleOrder(p, await sent);
+});
+
+// --- Orders from before this message, and cancelled orders ---
+
+/** One order is placed and the chat has moved on. */
+async function afterOneOrder(url?: string) {
+  const p = await (await person(url)).atSummary();
+  steps = [place, say("Placed.")];
+  await p.chat("Yes, place the order.");
+  return { p, id: (await p.orders())[0]!.order_id };
+}
+
+it("does not call an earlier order new when a yes answers another question", async () => {
+  const { p, id } = await afterOneOrder();
+  steps = [say("Shall I show you some desserts?")];
+  await p.chat("I want something sweet too");
+  const { say: reply } = await p.chat("yes");
+  expect(reply).toMatch(new RegExp(`did not order anything.*${id}.* was placed on `));
+  expect(reply).not.toMatch(/is placed|arriving/);
+});
+
+it("does not call an order from hours ago new when the user answers an old summary", async () => {
+  const p = await (await person()).atSummary();
+  const id = await p.orderFromCart();
+  await conn.pool.query("update chat_messages set created_at = created_at - interval '3 hours' where session_id = $1", [p.session()]);
+  await conn.pool.query("update orders set placed_at = placed_at - interval '2 hours' where id = $1", [id]);
+  const { say: reply } = await p.chat("yes");
+  expect(reply).toMatch(new RegExp(`did not order anything.*${id}.* was placed on `));
+  expect(reply).not.toMatch(/is placed|arriving/);
+});
+
+it.each([["an earlier", false], ["a cancelled", true]])("does not call %s order new when the AI repeats its id and the answer is lost", async (_name, cancelled) => {
+  const { url, network } = await startWithBadNetwork();
+  const { p, id } = await afterOneOrder(url);
+  if (cancelled) await p.cancel(id);
+  network.loses = "answer";
+  steps = [place, say("Let me check that.")];
+  const reply = await p.chat("Order one more dosa");
+  expect(reply.say).not.toContain("is placed");
+  expect(await p.lastReply()).not.toContain("is placed");
+  expect(await p.orders()).toHaveLength(1);
+});
+
+it("keeps the order visible when the AI repeats place_order and then fails", async () => {
+  const { p, id } = await afterOneOrder();
+  steps = [place, broken("503 overloaded")];
+  const reply = await p.chat("Yes, place the order.");
+  expect(reply.say).toContain(id);
+  expect(await p.lastReply()).toContain(id);
+  expect(await p.lastReply()).not.toMatch(/No order was placed|is placed/);
+  expect(await p.orders()).toHaveLength(1);
+});
+
+it.each<[string, Step]>([["finishes", say("Done, as you asked.")], ["fails", broken("503 overloaded")]])(
+  "says cancelled, not placed, when the order is cancelled in the same reply and the AI %s", async (_name, after) => {
+    const p = await (await person()).atSummary();
+    steps = [place, (prompt) => parts(call("cancel_order", JSON.stringify({ order_id: prompt.match(/ORD-[A-F0-9]+/g)!.at(-1) })), finish("tool-calls")), after];
+    const reply = await p.chat("Yes, place the order.");
+    const [order] = await p.orders();
+    expect(reply.say).toContain(`${order!.order_id} was cancelled`);
+    expect(await p.lastReply()).not.toMatch(/is placed|No order was placed/);
+  }
+);
+
+it("does not say that a cancelled order is already placed when its button is pressed again", async () => {
+  const { p, id } = await afterOneOrder();
+  await p.cancel(id);
+  const { rows } = await conn.pool.query("select confirmation_id from orders where id = $1", [id]);
+  const { say: reply } = await p.chat("Yes, place this order.", rows[0]);
+  expect(reply).toContain(`${id} was cancelled`);
+  expect(reply).not.toContain("already placed");
+  expect(await p.orders()).toHaveLength(1);
+});
+
+it("never shows or uses another user's order when the answer is lost", async () => {
+  const { p: other, id } = await afterOneOrder();
+  const { rows } = await conn.pool.query("select confirmation_id from orders where id = $1", [id]);
+  const { url, network } = await startWithBadNetwork();
+  const p = await person(url);
+  network.loses = "answer";
+  steps = [use("place_order", rows[0]), broken("503 overloaded")];
+  expect((await p.chat("Yes, place the order.")).say).not.toContain(id);
+  expect(await p.lastReply()).not.toContain(id);
+  expect([(await p.orders()).length, (await other.orders()).length]).toEqual([0, 1]);
+});
+
+it("does not let a backup fill the cart and order again in the reply that placed the order", async () => {
+  const main: Step[] = [use("add_to_cart", { dish_id: "D0001" }), use("preview_order"), say("₹343. Shall I order?"), place];
+  const backup: Step[] = [use("add_to_cart", { dish_id: "D0001" }), use("preview_order"), place, say("Done.")];
+  const p = await person(await start(withBackup(scripted("main", () => main), scripted("backup", () => backup))));
+  await p.chat("One masala dosa");
   await expectOneVisibleOrder(p, await p.chat("Yes, place the order."));
+  expect(await p.lastTool()).toMatchObject({ name: "place_order", is_error: true, data: { error: "CONFIRMATION_REQUIRES_USER_REPLY" } });
 });
 
 // --- Before anything is ordered ---

@@ -157,11 +157,13 @@ async function placeOrderTx(
 
     if (conf.consumedAt !== null) {
       const [existing] = await tx
-        .select({ id: orders.id })
+        .select({ id: orders.id, status: orders.status })
         .from(orders)
         .where(eq(orders.confirmationId, conf.id));
       throw new CommerceError(
-        existing
+        existing?.status === "CANCELLED"
+          ? `This confirmation_id has already been used, and its order ${existing.id} was cancelled. Call preview_order to start a new order.`
+          : existing
           ? `This order was already placed as ${existing.id}. Do not order again unless the user asks for another one.`
           : "This confirmation_id has already been used. Call preview_order to start a new order.",
         409,

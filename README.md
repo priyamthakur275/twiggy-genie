@@ -252,7 +252,7 @@ npm run build
 ```
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **18 test files, 221 passed (221)** (includes group-order, Genie, and provider tests).
+- `npm test`: **19 test files, 233 passed (233)** (includes group-order, Genie, and provider tests).
 
 ### External MCP Contract Suite (`tests/contract/`)
 

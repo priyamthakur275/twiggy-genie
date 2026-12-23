@@ -8,17 +8,17 @@ import {
   type ModelMessage,
   type ToolSet,
 } from "ai";
-import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { DbClient } from "../db/index.js";
-import { chatMessages, chatSessions, orders } from "../db/schema.js";
+import { carts, chatMessages, chatSessions, orders } from "../db/schema.js";
 import type { AuthContext } from "../auth/service.js";
 import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
 import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
-import { isHindi, isYes, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
+import { cancelledReply, earlierOrderReply, isHindi, isYes, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
 import { cityWeatherSoon } from "../weather.js";
 import { classifyModelError, emptyReply, resolveLanguageModel } from "./provider.js";
 
@@ -137,7 +137,7 @@ function toModelMessages(rows: Array<typeof chatMessages.$inferSelect>): ModelMe
 
 const NO_AI_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "MODEL_NETWORK_ERROR", "MODEL_EMPTY"]);
 
-/** An order summary can be used for this long, so a yes is never about an older order. */
+/** An order summary can be used for this long, so a yes is not about anything older. */
 const SUMMARY_LIFETIME_MS = 10 * 60 * 1000;
 
 /** True when the last reply showed an order summary that is still waiting for a yes. */
@@ -163,16 +163,41 @@ interface PlacedOrder {
   delivery_address: string;
 }
 
-/** The user's newest order since a time that is not cancelled, or the one made with a confirmation ID. */
-async function findOrder(db: DbClient, userId: string, by: { since: Date } | { confirmationId: string }): Promise<PlacedOrder | null> {
+interface FoundOrder extends PlacedOrder {
+  status: string;
+  placed_at: Date;
+}
+
+/** This user's newest order that fits, as it is now in the database. It may be cancelled. */
+async function findOrder(
+  db: DbClient,
+  userId: string,
+  by: { orderId: string } | { since: Date } | { confirmationId: string; since?: Date }
+): Promise<FoundOrder | null> {
   const [order] = await db
-    .select({ order_id: orders.id, total_amount: orders.totalAmount, eta_minutes: orders.etaMinutes, delivery_address: orders.deliveryAddress })
+    .select({
+      order_id: orders.id,
+      total_amount: orders.totalAmount,
+      eta_minutes: orders.etaMinutes,
+      delivery_address: orders.deliveryAddress,
+      status: orders.status,
+      placed_at: orders.placedAt,
+    })
     .from(orders)
-    .where(and(eq(orders.userId, userId), "since" in by ? and(gt(orders.placedAt, by.since), ne(orders.status, "CANCELLED")) : eq(orders.confirmationId, by.confirmationId)))
+    .where(
+      and(
+        eq(orders.userId, userId),
+        "orderId" in by ? eq(orders.id, by.orderId) : undefined,
+        "confirmationId" in by ? eq(orders.confirmationId, by.confirmationId) : undefined,
+        "since" in by && by.since ? gte(orders.placedAt, by.since) : undefined
+      )
+    )
     .orderBy(desc(orders.placedAt))
     .limit(1);
   return order ?? null;
 }
+
+const confirmationIdOf = (args: unknown) => String((args as { confirmation_id?: unknown } | null)?.confirmation_id ?? "").trim();
 
 /**
  * Ensures the target session exists and belongs to `auth.userId`.
@@ -306,14 +331,25 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
   /** Tool calls that are still working. An order can be placed after the AI has failed or the user has stopped. */
   const working = new Set<Promise<unknown>>();
 
-  /** Calls one MCP tool. If the answer to place_order is lost, the database knows whether there is an order. */
+  /**
+   * Calls one MCP tool. If the answer to place_order is lost, the database knows whether this call
+   * made an order. An order from before the call does not count: its id has only been used again.
+   */
   async function askMcp(name: string, args: Record<string, unknown>): Promise<ReturnType<typeof extractJsonToolResult>> {
+    const askedAt = new Date();
     try {
       return extractJsonToolResult(await mcpClient.callTool({ name, arguments: args }));
     } catch (err) {
-      const order = name === "place_order" && (await findOrder(opts.db, opts.auth.userId, { confirmationId: String(args.confirmation_id) }));
+      if (name !== "place_order") throw err;
+      const { userId } = opts.auth;
+      const order = await opts.db.transaction(async (tx) => {
+        // place_order holds the cart while it works, so this waits until it has finished.
+        await tx.select({ id: carts.id }).from(carts).where(eq(carts.userId, userId)).for("update");
+        return findOrder(tx, userId, { confirmationId: confirmationIdOf(args), since: askedAt });
+      });
       if (!order) throw err;
-      return { isError: false, data: { placed: true, order } };
+      const { order_id, total_amount, eta_minutes, delivery_address } = order;
+      return { isError: false, data: { placed: true, order: { order_id, total_amount, eta_minutes, delivery_address } } };
     }
   }
 
@@ -340,7 +376,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
         const since = summaryWaits ? lastReply!.createdAt : new Date(Date.now() - SUMMARY_LIFETIME_MS);
         const order = await findOrder(opts.db, opts.auth.userId, { since });
         if (order) {
-          return `${placedNotice(order)} I did not order anything else. My AI is busy right now, so for another order press Review order in your cart.`;
+          return `${earlierOrderReply(order, isHindi(opts.message))} My AI is busy right now. For another order, press Review order in your cart.`;
         }
         return "Nothing is ordered yet. My AI is busy, so I cannot read your answer. To place the order, press Review order in your cart.";
       }
@@ -356,12 +392,23 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     }
   }
 
-  const placedNotice = (order: PlacedOrder) => placedReply({ placed: true, order }, false, isHindi(opts.message));
+  /** The order that this reply has placed, if there is one, as it is now. */
+  async function orderOfThisReply(): Promise<FoundOrder | null> {
+    const placed = findPlacedOrder(toolTrace);
+    return placed && findOrder(opts.db, opts.auth.userId, { orderId: placed.order_id });
+  }
+
+  /** An order from before this reply, when place_order was refused because its summary was already used. */
+  async function orderAlreadyMade(): Promise<FoundOrder | null> {
+    const refused = toolTrace.filter((t) => t.name === "place_order" && t.is_error).at(-1);
+    return refused ? findOrder(opts.db, opts.auth.userId, { confirmationId: confirmationIdOf(refused.args) }) : null;
+  }
 
   /** Adds the order to a reply that does not mention it, because the AI failed or forgot. */
-  function withOrder(text: string, order: PlacedOrder): string {
+  function withOrder(text: string, order: FoundOrder): string {
     if (text.includes(order.order_id)) return text;
-    const notice = placedNotice(order);
+    const hindi = isHindi(opts.message);
+    const notice = order.status === "CANCELLED" ? cancelledReply(order.order_id, hindi) : placedReply({ placed: true, order }, false, hindi);
     opts.emit({ event: "text", data: { delta: text ? `\n\n${notice}` : notice } });
     return [text, notice].filter(Boolean).join("\n\n");
   }
@@ -378,7 +425,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     );
     // Only when every tool has finished is it known whether there is an order.
     await Promise.allSettled(working);
-    const order = findPlacedOrder(toolTrace);
+    const order = await orderOfThisReply();
     if (order) {
       const message = withOrder(fullText.trim(), order);
       await saveReply(message);
@@ -386,6 +433,14 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       return;
     }
     const classified = classifyModelError(err);
+    const earlier = await orderAlreadyMade();
+    if (earlier) {
+      const notice = earlierOrderReply(earlier, isHindi(opts.message));
+      opts.emit({ event: "text", data: { delta: fullText ? `\n\n${notice}` : notice } });
+      await saveReply([fullText.trim(), notice].filter(Boolean).join("\n\n"));
+      opts.emit({ event: "error", data: classified });
+      return;
+    }
     const plain = await answerWithoutAi(classified.code);
     if (plain) {
       opts.emit({ event: "text", data: { delta: plain } });
@@ -532,7 +587,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       return;
     }
 
-    const order = findPlacedOrder(toolTrace);
+    const order = await orderOfThisReply();
     if (!fullText.trim() && toolTrace.length === 0) {
       await handleFailure(emptyReply());
       return;
