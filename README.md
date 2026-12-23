@@ -29,7 +29,7 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 |---|---|---|
 | **M1** Accounts and profile | Live | Sign up, log in, address, diet, allergies and budget. Carts, orders and chats belong to one user |
 | **M2** Commerce API | Live | Search and filters, menus, carts, delivery time, and orders that move from PLACED to DELIVERED. Closed restaurants cannot take orders |
-| **M3** MCP server | Live | 8 tools at `/mcp` with typed input and output. The 65-test external client suite passes on the live link. **Not proven yet:** an order from Claude Desktop |
+| **M3** MCP server | Live | 8 tools at `/mcp` with typed input and output. The 65-test external client suite passes on the live link, and [Claude Desktop placed a real order](#claude-desktop-via-mcp-remote) (`ORD-72E17BAB84`) |
 | **M4** Genie | Live | Streaming chat, edits over several messages, one clarifying question when a request is vague, and a yes before every order |
 | **M5** Guardrails | Live | Allergies, diet, a second yes above the budget or ₹2,000, and restaurant descriptions that never reach the AI |
 | **M6** Evals | Run locally | 50 cases with real AI. [Results below](#eval-results) |
@@ -185,6 +185,10 @@ npx @modelcontextprotocol/inspector
 }
 ```
 
+![A real order from Claude Desktop on the live site: the summary, my yes, the order and its tracking. Cropped screenshots of one chat.](docs/images/claude-desktop.png)
+
+*A real order from Claude Desktop on the live site: the summary, my yes, the order and its tracking. Cropped screenshots of one chat.*
+
 ---
 
 ## MCP Tools (8 Exact Names)
@@ -329,4 +333,4 @@ Priyam built this project alone, with two AI tools. He set the direction, made t
 - **Antigravity** built the first version: the database, login, commerce code, MCP server, Genie and the first website. It also applied, tested and deployed every later change.
 - **Claude** reviewed that code and found bugs, which are listed in [SECURITY.md](SECURITY.md). It wrote the external MCP test suite, the eval cases and the judge. Later it wrote group orders, the home page, reorder, favourites, tracking pop-ups, weather, the backup model, Hindi search and the dish pictures.
 
-Every change had to pass the type check, build, tests, external MCP suite and eval self-test before release. Still open: an order from Claude Desktop, voice with a real microphone, and a check of `TRUST_PROXY_HOPS` from two networks.
+Every change had to pass the type check, build, tests, external MCP suite and eval self-test before release. Still open: voice with a real microphone, and a check of `TRUST_PROXY_HOPS` from two networks.

@@ -8,7 +8,7 @@ These are the only items that are not verified.
 
 | Item | Status | What closes it | Who |
 |---|---|---|---|
-| A real desktop MCP client places an order | Blocked | Claude Desktop order, screenshot in `docs/` | Priyam |
+| A real desktop MCP client places an order | Partly | Phase 5 (`f2a258c`): Claude Desktop placed `ORD-72E17BAB84` (`1 x Masala Dosa (Large)`, `Sweet Corner 85`, `₹272`, `2026-12-23T16:37:12.493Z`), verified via live `GET /api/orders/ORD-72E17BAB84` (HTTP 200, `OUT_FOR_DELIVERY`); screenshot saved to `docs/images/claude-desktop.png`. Live Neon `audit_events` rows not yet read directly (no live DB URL in `.env`) | Priyam |
 | Microphone tested | Blocked | Speak one order in Hindi in Chrome | Priyam |
 | Private window test | Not done | Open the live link in a private window and log in | Priyam |
 | Walkthrough rehearsed | Not done | Two practice interviews | Priyam and Claude |
@@ -25,8 +25,8 @@ These are the only items that are not verified.
 | Restaurants, menus, categories | Verified, live | `4c0dce3`: four sorts, menu filters and search |
 | Search | Verified, live | 46 dishes in 6 cities, 276 searches, 0 wrong. Hindi and spelling slips on `176252d` |
 | Diet filter, bill on past orders, stop and retry in Genie | Verified, live | `2fddbfd` non-veg account: `Veg only` (`20`, `22` veg in Chaat Hub 1), `Jain only` (`12`, `15` Jain in Chaat Hub 1), `Stop this reply` aborted cleanly & unlocked composer, `"Bill and address"` verified on `ORD-11D043BED8` (no separate Retry button after user-clicked Stop; Retry appears on errors) |
-| Cart, preview, confirmation, order, tracking | Verified, live | `ORD-E9A9DE58A7`: all four status pop-ups |
-| Cancellation | Verified, live | `ORD-E8EC9B453F` |
+| Cart, preview, confirmation, order, tracking | Verified, live | `ORD-E9A9DE58A7`: all four status pop-ups. Phase 7 (`f2a258c`): `ORD-359191122B` (`₹272`, Sweet Corner 85) placed from `#cart` review & moved In progress → Past orders |
+| Cancellation | Verified, live | `ORD-E8EC9B453F`. Phase 7 (`f2a258c`): `ORD-359191122B` cancelled via dialog (`PLACED` → `CANCELLED`) |
 
 ## Commerce
 
@@ -40,8 +40,8 @@ These are the only items that are not verified.
 
 | Item | Status | Evidence |
 |---|---|---|
-| `/mcp`, bearer token, Streamable HTTP, 8 tools, schemas, ownership | Verified, live | 65 of 65 on the live link, `2fddbfd` (`75.47s`) |
-| External client finds and calls the tools | Verified, live | Python MCP client. A desktop app is still open, see above |
+| `/mcp`, bearer token, Streamable HTTP, 8 tools, schemas, ownership | Verified, live | 65 of 65 on the live link, `f2a258c` (`75.78s`) |
+| External client finds and calls the tools | Verified, live | Python MCP client (`65/65`). Phase 5: Claude Desktop placed `ORD-72E17BAB84` (`₹272`, `Sweet Corner 85` `R085`), verified via live `GET /api/orders/ORD-72E17BAB84` (HTTP 200); screenshot in `docs/images/claude-desktop.png`. Live `audit_events` not yet queried directly |
 
 ## Agent
 
@@ -49,7 +49,7 @@ These are the only items that are not verified.
 |---|---|---|
 | Plain requests, several messages, one question when vague | Verified | Evals: 6 of 6 vague cases asked first |
 | Explicit yes, old confirmations refused | Verified | Contract suite, and 126 attack checks with 0 failures |
-| Model failures handled | Verified, local | Backup model, a last try, and a Try again button |
+| Model failures handled | Verified, live | Phase 6 (`71e3e6a`, `a6698d4`): backup model list in `render.yaml`. Phase 6B (`ada7aed`, `f972cc0`): plain search fallback and button-order without AI; verified live on `f2a258c` (Genie returned 2 dosa matches + busy banner via tool fallback) |
 | No invented weather | Verified, live | `84bfbde` |
 | No invented dishes | Partly | Targeted `3` and `33` passed with real tool-grounded dishes and `19/19` answered cases passed in `2fddbfd` (`0` wrong). Needs a full 50-case run after quota resets |
 
@@ -76,14 +76,15 @@ These are the only items that are not verified.
 | Item | Status | Evidence |
 |---|---|---|
 | Setup from zero, migrations, seed run twice | Verified | New clone and two empty databases, following the README |
-| Tests, type check, build | Verified | 177 of 177 |
-| Contract suite, eval self-test | Verified | 65 of 65, and all 8 bad agents caught |
+| Tests, type check, build | Verified | `186 of 186` (`f2a258c`), typecheck and production build passed |
+| Contract suite, eval self-test | Verified | Local `65 passed in 4.61s`, live `65 passed in 75.78s`, eval self-test honest `50/50` and all 8 bad agents caught |
+| Static assets, cache 404, manifest, link preview | Verified, live | `/preview.png` `200 image/png` (`177902` B, `1200x630`), `/manifest.webmanifest` `200 application/manifest+json`, missing `/assets/does-not-exist-test.js` `404` |
 
 ## Website
 
 | Item | Status | Evidence |
 |---|---|---|
-| Laptop, tablet, phone | Verified | 1366, 768 and 375 px, no sideways scrolling |
+| Laptop, tablet, phone | Partly | Phase 7 (`f2a258c`) verified live at `1366x800` and `375x812`: no horizontal overflow on Home, Restaurants, Menu, Cart, Review, Orders, Genie, Connect. Minor issue on `375x812` `#menu=R085` at `scroll=0`: dish-category jump bar overlaps top `12px` of bottom nav until scrolled. `Connect` is absent from mobile bottom nav (reachable via Home's button or `#connect`). Tablet (`768px`) not re-tested after `f2a258c`. |
 | Keyboard and visible focus | Verified, live | 32 of 32 controls on Home, then the other pages |
 | Accessibility rules (WCAG A and AA) | Verified, local | axe-core on 10 screens at 2 sizes, 0 problems. It cannot find every problem |
 | Loading, empty and error states | Verified, local | Includes working offline |
