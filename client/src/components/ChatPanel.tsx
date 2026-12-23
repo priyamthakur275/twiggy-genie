@@ -1,357 +1,435 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  Bot,
-  CheckCircle2,
-  Plus,
-  Send,
-  Wrench,
-  XCircle,
-} from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Mic, SquarePen, Volume2, VolumeX, X } from "lucide-react";
 import {
   api,
   streamChat,
+  type CartData,
   type ChatMessageItem,
   type ChatSessionSummary,
+  type DishData,
+  type OrderData,
   type ToolTraceItem,
 } from "../api";
+import { useVoice, type VoiceLanguage } from "../useVoice";
+import { DishRow } from "./DishRow";
+import { OrderTrack } from "./OrderTrack";
+import { Notice, orderButton, quietButton, RichText, rupees } from "./ui";
 
 interface ChatPanelProps {
-  onCartOrOrdersChanged: () => void;
+  firstName: string;
   aiConfigured: boolean | null;
+  cart: CartData | null;
+  orders: OrderData[];
+  addingDish: string | null;
+  onAddDish: (dishId: string) => void;
+  onCartOrOrdersChanged: () => void;
 }
 
 /** Tools that change what the cart and order panels show. */
 const CHANGES_CART_OR_ORDERS = new Set(["add_to_cart", "place_order", "cancel_order"]);
 
-const STARTER_PROMPTS = [
-  "Something spicy under ₹300 that arrives in 30 minutes",
-  "Show me open restaurants near me",
-  "Find me a quick lunch under ₹250",
-  "Track my latest order",
-];
+/** Suggestions for the time of day, plus the user's usual or last order if they have one. */
+function startersFor(orders: OrderData[], hour: number): string[] {
+  const meal =
+    hour >= 5 && hour < 11
+      ? "A light breakfast under ₹200"
+      : hour >= 11 && hour < 16
+        ? "A filling lunch under ₹250"
+        : hour >= 16 && hour < 19
+          ? "An evening snack, something crispy"
+          : hour >= 19
+            ? "Dinner for two, nothing too heavy"
+            : "A late-night bite that arrives fast";
+  const starters = [meal, "Something spicy under ₹300 that arrives in 30 minutes", "Kuch meetha chahiye, ₹150 ke andar"];
+  if (orders.some((o) => o.status !== "CANCELLED")) starters.unshift("Order my usual");
+  if (orders.some((o) => o.status !== "CANCELLED" && o.status !== "DELIVERED")) starters.unshift("Where is my order?");
+  return starters.slice(0, 4);
+}
 
-function ToolTraceList({ items }: { items: ToolTraceItem[] }) {
-  if (!items || items.length === 0) return null;
+type Result = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** What each tool call did, in plain words. */
+const STEPS: Record<string, { doing: string; done: (r: Result) => string }> = {
+  search_restaurants: {
+    doing: "Searching restaurants",
+    done: (r) => (r.total ? `Found ${plural(r.total, "restaurant")} that fit` : "Searched, nothing fits"),
+  },
+  get_menu: { doing: "Reading the menu", done: (r) => `Read the menu of ${r.restaurant?.name ?? "the restaurant"}` },
+  add_to_cart: { doing: "Updating your cart", done: (r) => `Updated your cart, now ${rupees(r.total_amount ?? 0)}` },
+  view_cart: { doing: "Checking your cart", done: (r) => `Checked your cart, ${plural(r.item_count ?? 0, "item")}` },
+  preview_order: {
+    doing: "Preparing your order summary",
+    done: (r) => `Checked diet, allergies and total: ${rupees(r.total_amount ?? 0)}`,
+  },
+  place_order: {
+    doing: "Placing your order",
+    done: (r) => (r.placed ? `Placed order ${r.order_id}` : "Not placed yet, needs a second yes"),
+  },
+  track_order: { doing: "Checking your order", done: (r) => `Checked order ${r.order_id ?? ""}` },
+  cancel_order: { doing: "Cancelling your order", done: (r) => `Cancelled order ${r.order_id ?? ""}` },
+};
+
+function Steps({ items }: { items: ToolTraceItem[] }) {
   return (
-    <div className="mt-2.5 space-y-1.5">
-      {items.map((t) => (
-        <details
-          key={t.id}
-          className={`rounded-lg border px-2.5 py-1.5 text-xs ${
-            t.is_error
-              ? "border-red-200 bg-red-50/70 text-red-900"
-              : "border-stone-200 bg-stone-50 text-stone-700"
-          }`}
-        >
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium">
-            {t.is_error ? (
-              <XCircle className="h-3.5 w-3.5 shrink-0 text-red-600" aria-hidden="true" />
-            ) : t.data !== undefined ? (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
-            ) : (
-              <Wrench className="h-3.5 w-3.5 shrink-0 text-stone-500" aria-hidden="true" />
-            )}
-            <code className="text-[11px]">{t.name}</code>
-            <span className="ml-auto text-[10px] font-normal text-stone-500">
-              {t.is_error ? "blocked" : t.data !== undefined ? "done" : "running…"}
-            </span>
-          </summary>
-          <pre className="mt-2 max-h-40 overflow-auto rounded bg-white p-2 text-[10px] leading-relaxed text-stone-700 ring-1 ring-stone-200">
-            {JSON.stringify({ args: t.args, result: t.data }, null, 2)}
-          </pre>
-        </details>
-      ))}
-    </div>
+    <ul className="space-y-0.5">
+      {items.map((t) => {
+        const step = STEPS[t.name];
+        const running = t.data === undefined && !t.is_error;
+        const label = running
+          ? `${step?.doing ?? t.name}…`
+          : t.is_error
+            ? `Stopped: ${(t.data as Result | null)?.message ?? "this step was not allowed"}`
+            : (step?.done((t.data as Result | null) ?? {}) ?? t.name);
+        return (
+          <li key={t.id}>
+            <details className="group">
+              <summary className="flex min-h-7 cursor-pointer list-none items-start gap-2 text-[0.95rem] text-soft hover:text-ink">
+                {running ? (
+                  <span aria-hidden="true" className="working mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf" />
+                ) : t.is_error ? (
+                  <X aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-chilli" />
+                ) : (
+                  <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
+                )}
+                <span className="min-w-0">{label}</span>
+                <ChevronDown aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 group-open:rotate-180" />
+              </summary>
+              <div className="my-1.5 ml-6 rounded-lg border border-line bg-steel p-3">
+                <p className="text-sm">
+                  MCP tool <code className="font-semibold">{t.name}</code>
+                </p>
+                <pre className="mt-1.5 max-h-52 overflow-auto text-xs leading-relaxed">
+                  {JSON.stringify({ sent: t.args, received: t.data }, null, 2)}
+                </pre>
+              </div>
+            </details>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-export function ChatPanel({ onCartOrOrdersChanged, aiConfigured }: ChatPanelProps) {
+const lastResult = (trace: ToolTraceItem[], name: string): Result | null =>
+  (trace.filter((t) => t.name === name && t.data && !t.is_error).at(-1)?.data as Result | undefined) ?? null;
+
+/** The best dish of each restaurant in Genie's last search, as rows with an Add button. */
+function foundDishes(trace: ToolTraceItem[]): Array<DishData & { restaurantName: string }> {
+  if (trace.some((t) => t.name === "add_to_cart" || t.name === "preview_order")) return [];
+  const restaurants = (lastResult(trace, "search_restaurants")?.restaurants ?? []) as Array<{
+    name: string;
+    dishes: DishData[];
+  }>;
+  return restaurants.slice(0, 4).flatMap((r) => r.dishes.slice(0, 1).map((d) => ({ ...d, restaurantName: r.name })));
+}
+
+export function ChatPanel(props: ChatPanelProps) {
+  const { firstName, aiConfigured, cart, orders, addingDish, onAddDish, onCartOrOrdersChanged } = props;
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [chatError, setChatError] = useState<string | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
+  const [readAloud, setReadAloud] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  const voice = useVoice((text, isFinal) => {
+    setInput(text);
+    if (isFinal) void sendMessage(text);
+  });
+
+  const refreshSessions = () => api.listSessions().then((r) => setSessions(r.sessions), () => {});
 
   useEffect(() => {
-    api
-      .listSessions()
-      .then((res) => setSessions(res.sessions))
-      .catch(() => {});
+    void refreshSessions();
   }, []);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, sending]);
+    const el = scroller.current;
+    if (el && messages.length > 0) el.scrollTop = el.scrollHeight;
+  }, [messages, sending, error]);
 
-  async function loadSession(id: string) {
-    setChatError(null);
+  function startNewChat() {
+    setSessionId(null);
+    setMessages([]);
+    setError(null);
+    box.current?.focus();
+  }
+
+  async function openSession(id: string) {
+    setError(null);
     try {
       const s = await api.getSession(id);
       setSessionId(s.id);
       setMessages(s.messages);
     } catch {
-      setChatError("Could not load that chat session.");
+      setError("That chat could not be opened. Try again.");
     }
-  }
-
-  function startNewChat() {
-    setSessionId(null);
-    setMessages([]);
-    setChatError(null);
   }
 
   async function sendMessage(text: string) {
-    const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    const message = text.trim();
+    if (!message || sending) return;
+    const now = new Date().toISOString();
+    const replyId = `reply-${now}`;
+    const update = (change: (m: ChatMessageItem) => ChatMessageItem) =>
+      setMessages((all) => all.map((m) => (m.id === replyId ? change(m) : m)));
 
-    setChatError(null);
+    setError(null);
     setInput("");
     setSending(true);
+    voice.stopSpeaking();
+    setMessages((all) => [
+      ...all,
+      { id: `sent-${now}`, role: "user", content: message, created_at: now },
+      { id: replyId, role: "assistant", content: "", tool_trace: [], created_at: now },
+    ]);
 
-    const userMsg: ChatMessageItem = {
-      id: `local-u-${Date.now()}`,
-      role: "user",
-      content: trimmed,
-      created_at: new Date().toISOString(),
-    };
-    const assistantId = `local-a-${Date.now()}`;
-    const assistantMsg: ChatMessageItem = {
-      id: assistantId,
-      role: "assistant",
-      content: "",
-      tool_trace: [],
-      created_at: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
-
-    let activeSession = sessionId;
-
-    await streamChat(trimmed, sessionId, {
-      onSession: (id) => {
-        activeSession = id;
-        setSessionId(id);
-      },
-      onText: (delta) => {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId ? { ...m, content: m.content + delta } : m
-          )
-        );
-      },
-      onToolCall: (call) => {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId
-              ? {
-                  ...m,
-                  tool_trace: [...(m.tool_trace ?? []), call],
-                }
-              : m
-          )
-        );
-      },
-      onToolResult: (result) => {
-        // Refresh right away, so the cart is live while Genie is still replying.
-        if (!result.is_error && CHANGES_CART_OR_ORDERS.has(result.name)) onCartOrOrdersChanged();
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId
-              ? {
-                  ...m,
-                  tool_trace: (m.tool_trace ?? []).map((t) =>
-                    t.id === result.id
-                      ? { ...t, is_error: result.is_error, data: result.data }
-                      : t
-                  ),
-                }
-              : m
-          )
-        );
-      },
-      onDone: (done) => {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId && !m.content.trim()
-              ? { ...m, content: done.message }
-              : m
-          )
-        );
-        setSending(false);
-        onCartOrOrdersChanged();
-        if (activeSession) {
-          api
-            .listSessions()
-            .then((res) => setSessions(res.sessions))
-            .catch(() => {});
-        }
-      },
-      onError: (err) => {
-        setChatError(`${err.message}`);
-        setMessages((prev) =>
-          prev.filter((m) => !(m.id === assistantId && !m.content && !(m.tool_trace?.length)))
-        );
-        setSending(false);
-      },
-    });
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void sendMessage(input);
+    try {
+      await streamChat(message, sessionId, {
+        onSession: setSessionId,
+        onText: (delta) => update((m) => ({ ...m, content: m.content + delta })),
+        onToolCall: (call) => update((m) => ({ ...m, tool_trace: [...(m.tool_trace ?? []), call] })),
+        onToolResult: (result) => {
+          // Refresh right away, so the cart is live while Genie is still replying.
+          if (!result.is_error && CHANGES_CART_OR_ORDERS.has(result.name)) onCartOrOrdersChanged();
+          update((m) => ({
+            ...m,
+            tool_trace: (m.tool_trace ?? []).map((t) => (t.id === result.id ? { ...t, ...result } : t)),
+          }));
+        },
+        onDone: (done) => {
+          update((m) => (m.content.trim() ? m : { ...m, content: done.message }));
+          if (readAloud) voice.speak(done.message, language);
+          void refreshSessions();
+        },
+        onError: (err) => setError(err.message),
+      });
+    } catch {
+      setError("The connection dropped. Check your orders before you try again.");
+    } finally {
+      setMessages((all) => all.filter((m) => m.id !== replyId || m.content || m.tool_trace?.length));
+      setSending(false);
+      onCartOrOrdersChanged();
     }
   }
 
+  function renderReply(m: ChatMessageItem, isLast: boolean) {
+    const trace = m.tool_trace ?? [];
+    const dishes = foundDishes(trace);
+    const placed = lastResult(trace, "place_order");
+    const waiting = placed?.placed === false ? placed : placed ? null : lastResult(trace, "preview_order");
+    const orderId = placed?.placed ? placed.order_id : lastResult(trace, "track_order")?.order_id;
+    const order = orders.find((o) => o.order_id === orderId);
+    const idle = isLast && !sending;
+
+    return (
+      <article key={m.id} aria-label="Genie" className="max-w-[44rem] space-y-3">
+        {trace.length > 0 && <Steps items={trace} />}
+        {m.content ? (
+          <RichText text={m.content} />
+        ) : (
+          trace.length === 0 && <p className="working text-soft">Genie is thinking…</p>
+        )}
+        {idle && dishes.length > 0 && (
+          <ul className="divide-y divide-line rounded-lg border border-line px-4">
+            {dishes.map((d) => (
+              <DishRow
+                key={d.dish_id}
+                dish={d}
+                restaurantName={d.restaurantName}
+                inCart={cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity ?? 0}
+                busy={addingDish === d.dish_id}
+                onAdd={() => onAddDish(d.dish_id)}
+              />
+            ))}
+          </ul>
+        )}
+        {idle && waiting && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={orderButton} onClick={() => void sendMessage("Yes, I confirm. Place this order.")}>
+              {placed ? `Yes, I am sure. Pay ${rupees(waiting.total_amount)}` : `Yes, order for ${rupees(waiting.total_amount)}`}
+            </button>
+            <button type="button" className={quietButton} onClick={() => box.current?.focus()}>
+              Change something
+            </button>
+          </div>
+        )}
+        {order && (
+          <section aria-label={`Order ${order.order_id}`} className="rounded-lg border border-line p-4">
+            <p className="num mb-3 text-[0.95rem] text-soft">
+              {order.order_id} from {order.restaurant_name}, {rupees(order.total_amount)}
+            </p>
+            <OrderTrack order={order} />
+          </section>
+        )}
+      </article>
+    );
+  }
+
+  const iconButton =
+    "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-soft hover:bg-steel hover:text-ink";
+
   return (
     <section
-      aria-label="Genie conversation"
-      className="flex h-[calc(100dvh-10.5rem)] min-h-[440px] flex-col rounded-2xl border border-stone-200 bg-white shadow-xs lg:h-[calc(100dvh-6.5rem)]"
+      aria-label="Chat with Genie"
+      className="flex h-[calc(100dvh-8.75rem)] min-h-[26rem] flex-col bg-white lg:h-[calc(100dvh-6.5rem)] lg:rounded-xl"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <Bot className="h-4 w-4 shrink-0 text-[#c84b31]" aria-hidden="true" />
-          <h2 className="shrink-0 text-sm font-semibold text-stone-900">
-            Genie
-          </h2>
-          {sessions.length > 0 && (
-            <select
-              aria-label="Past chat sessions"
-              value={sessionId ?? ""}
-              onChange={(e) => {
-                if (e.target.value) void loadSession(e.target.value);
-                else startNewChat();
-              }}
-              className="ml-2 w-full min-w-0 max-w-[160px] truncate rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-xs text-stone-700"
-            >
-              <option value="">New chat</option>
-              {sessions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.title}
-                </option>
-              ))}
-            </select>
-          )}
+      {messages.length > 0 || sessions.length > 0 ? (
+        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 sm:px-5">
+          <select
+            aria-label="Your chats"
+            value={sessionId ?? ""}
+            disabled={sending}
+            onChange={(e) => (e.target.value ? void openSession(e.target.value) : startNewChat())}
+            className="min-h-11 min-w-0 flex-1 truncate bg-transparent font-medium sm:max-w-sm"
+          >
+            <option value="">New chat</option>
+            {sessions.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+          <span className="flex-1" />
+          <button type="button" disabled={sending} onClick={startNewChat} aria-label="Start a new chat" className={iconButton}>
+            <SquarePen aria-hidden="true" className="h-5 w-5" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={startNewChat}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-stone-200 px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          New
-        </button>
-      </div>
+      ) : null}
 
-      {aiConfigured === false && (
-        <div
-          role="note"
-          className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
-        >
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            No AI API key is configured on this server yet. You can still test
-            your cart, preview, confirmations, and orders directly, or connect
-            an external MCP client to <code>/mcp</code>.
-          </span>
-        </div>
-      )}
-
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-5 sm:px-7">
+        {aiConfigured === false && (
+          <Notice tone="info">Genie has no AI key on this server. You can still browse, fill your cart and order.</Notice>
+        )}
         {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fdf0ec] text-[#c84b31]">
-              <Bot className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <h3 className="font-display mt-3 text-xl font-medium text-stone-900">
-              What are you craving today?
-            </h3>
-            <p className="mt-1 max-w-sm text-xs text-stone-600">
-              Genie uses the exact same MCP tools as Claude Desktop and Cursor.
-              Every order requires your preview confirmation before placing.
+          <div className="flex min-h-full flex-col justify-center py-6">
+            <h2 className="sign max-w-[16ch] text-[clamp(2.1rem,6vw,3.4rem)] text-leaf">
+              {firstName}, what do you feel like eating?
+            </h2>
+            <p className="mt-3 max-w-[52ch] text-lg text-soft">
+              Say it your way, in English, Hindi or Hinglish. Nothing is ordered until you say yes.
             </p>
-            <div className="mt-5 grid w-full max-w-md gap-2 sm:grid-cols-2">
-              {STARTER_PROMPTS.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => void sendMessage(prompt)}
-                  className="min-h-12 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-left text-xs text-stone-700 transition hover:border-[#c84b31]/40 hover:bg-[#fdf0ec]/50"
-                >
-                  {prompt}
-                </button>
+            <ul className="mt-7 max-w-xl divide-y divide-line border-y border-line">
+              {startersFor(orders, new Date().getHours()).map((text) => (
+                <li key={text}>
+                  <button
+                    type="button"
+                    onClick={() => void sendMessage(text)}
+                    className="flex min-h-13 w-full items-center justify-between gap-3 py-2 text-left text-lg font-medium hover:text-leaf"
+                  >
+                    {text}
+                    <ArrowUp aria-hidden="true" className="h-5 w-5 shrink-0 rotate-45 text-leaf" />
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         ) : (
-          messages.map((m) => (
-            <article
-              key={m.id}
-              className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              <div
-                className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                  m.role === "user"
-                    ? "bg-stone-900 text-white"
-                    : "border border-stone-200 bg-stone-50 text-stone-900"
-                }`}
-              >
-                <p className="whitespace-pre-wrap break-words">
-                  {m.content || (sending && m.role === "assistant" ? "Thinking…" : "")}
+          <div className="space-y-6">
+            {messages.map((m, i) =>
+              m.role === "user" ? (
+                <p
+                  key={m.id}
+                  className="ml-auto w-fit max-w-[85%] rounded-xl rounded-br-none bg-leaf-pale px-4 py-2.5 break-words whitespace-pre-wrap"
+                >
+                  {m.content}
                 </p>
-                {m.role === "assistant" && m.tool_trace && (
-                  <ToolTraceList items={m.tool_trace} />
-                )}
-              </div>
-            </article>
-          ))
+              ) : (
+                renderReply(m, i === messages.length - 1)
+              )
+            )}
+          </div>
         )}
-        <div ref={endRef} />
       </div>
 
-      {chatError && (
-        <div
-          role="alert"
-          className="mx-4 mb-2 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+      <div className="space-y-2 border-t border-line px-3 pt-3 pb-3 sm:px-5">
+        {error && <Notice tone="error">{error}</Notice>}
+        {voice.problem && <Notice tone="error">{voice.problem}</Notice>}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendMessage(input);
+          }}
+          className="flex items-end gap-1 rounded-xl border-2 border-line p-1 focus-within:border-leaf"
         >
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{chatError}</span>
-        </div>
-      )}
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void sendMessage(input);
-        }}
-        className="flex items-end gap-2 border-t border-stone-200 p-3"
-      >
-        <label htmlFor="chat-input" className="sr-only">
-          Message Genie
-        </label>
-        <textarea
-          id="chat-input"
-          rows={1}
-          maxLength={2000}
-          placeholder="Ask Genie for food, edit your cart, or confirm an order…"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          disabled={sending}
-          className="max-h-28 min-h-12 flex-1 resize-y rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-stone-900 disabled:opacity-60"
-        />
-        <button
-          type="submit"
-          disabled={sending || !input.trim()}
-          aria-label="Send message"
-          className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl bg-[#c84b31] px-4 text-white transition hover:bg-[#b03f27] disabled:opacity-50"
-        >
-          <Send className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </form>
+          <label htmlFor="chat-input" className="sr-only">
+            Message Genie
+          </label>
+          <textarea
+            id="chat-input"
+            ref={box}
+            rows={1}
+            maxLength={2000}
+            placeholder={voice.listening ? "Listening…" : "Ask for food, or change your cart"}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e: React.KeyboardEvent) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void sendMessage(input);
+              }
+            }}
+            className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 !shadow-none !outline-none"
+          />
+          {voice.canListen && (
+            <button
+              type="button"
+              disabled={sending}
+              aria-pressed={voice.listening}
+              aria-label={voice.listening ? "Stop listening" : "Speak your order"}
+              onClick={() => (voice.listening ? voice.stopListening() : voice.listen(language))}
+              className={voice.listening ? `${iconButton} working bg-turmeric !text-ink` : iconButton}
+            >
+              <Mic aria-hidden="true" className="h-5 w-5" />
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={sending || !input.trim()}
+            aria-label="Send"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-leaf text-white hover:bg-leaf-dark disabled:opacity-40"
+          >
+            <ArrowUp aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
+          </button>
+        </form>
+        {(voice.canListen || voice.canSpeak) && (
+          <div className="flex flex-wrap items-center gap-x-4 text-[0.95rem] text-soft">
+            {voice.canListen && (
+              <label className="inline-flex min-h-8 items-center gap-1.5">
+                Speak in
+                <select
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value as VoiceLanguage)}
+                  className="bg-transparent font-medium text-ink"
+                >
+                  <option value="en-IN">English</option>
+                  <option value="hi-IN">हिन्दी</option>
+                </select>
+              </label>
+            )}
+            {voice.canSpeak && (
+              <button
+                type="button"
+                aria-pressed={readAloud}
+                onClick={() => {
+                  if (readAloud) voice.stopSpeaking();
+                  setReadAloud(!readAloud);
+                }}
+                className="inline-flex min-h-8 items-center gap-1.5 hover:text-ink"
+              >
+                {readAloud ? <Volume2 aria-hidden="true" className="h-4 w-4" /> : <VolumeX aria-hidden="true" className="h-4 w-4" />}
+                {readAloud ? "Reading replies aloud" : "Read replies aloud"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

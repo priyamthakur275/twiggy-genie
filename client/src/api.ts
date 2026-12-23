@@ -216,7 +216,60 @@ export interface ChatMessageItem {
   created_at: string;
 }
 
+export interface DishData {
+  dish_id: string;
+  name: string;
+  veg_type: "veg" | "egg" | "nonveg";
+  jain_friendly: boolean;
+  spice_level: number;
+  allergens: Allergen[];
+  price: number;
+  prep_minutes: number;
+  eta_minutes: number;
+  rating: number;
+}
+
+export interface RestaurantData {
+  restaurant_id: string;
+  name: string;
+  city: City;
+  cuisine: string;
+  rating: number;
+  open_hours: string;
+  is_open: boolean;
+  distance_km: number;
+  eta_minutes: number;
+  safe_dish_count: number;
+  min_dish_price: number;
+  matching_dishes: DishData[];
+}
+
+export interface SearchData {
+  restaurants: RestaurantData[];
+  total: number;
+  empty_reason: string | null;
+}
+
+export interface MenuData {
+  restaurant: Omit<RestaurantData, "eta_minutes" | "safe_dish_count" | "min_dish_price" | "matching_dishes">;
+  dishes: DishData[];
+  filtered_out_count: number;
+  empty_reason: string | null;
+}
+
 export const api = {
+  search: (filters: Record<string, string>) =>
+    apiFetch<SearchData>(`/api/restaurants?${new URLSearchParams(filters)}`),
+
+  getMenu: (restaurantId: string) =>
+    apiFetch<MenuData>(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu`),
+
+  addToCart: (dishId: string, replaceCart = false) =>
+    apiFetch<CartData>("/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify({ dish_id: dishId, quantity: 1, replace_cart: replaceCart }),
+    }),
+
   signup: (payload: {
     name: string;
     email: string;
@@ -305,6 +358,42 @@ export const api = {
     ),
 };
 
+/** Reads a server-sent event stream and calls `onEvent` for each event. */
+async function readEvents(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (event: string, data: Record<string, unknown>) => void
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() ?? "";
+    for (const block of blocks) {
+      const event = block.match(/^event:\s*(.*)$/m)?.[1];
+      const data = block.match(/^data:\s*(.*)$/m)?.[1];
+      if (event && data) onEvent(event, JSON.parse(data));
+    }
+  }
+}
+
+/** Follows one order until it is delivered or cancelled. */
+export async function followOrder(
+  orderId: string,
+  onUpdate: (order: OrderData) => void,
+  signal: AbortSignal
+): Promise<void> {
+  const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/stream`, {
+    headers: { Authorization: `Bearer ${getStoredToken()}` },
+    signal,
+  });
+  if (!res.ok || !res.body) throw new ApiError(res.status, "STREAM_FAILED", "Live updates stopped.");
+  await readEvents(res.body, (_event, data) => onUpdate(data as unknown as OrderData));
+}
+
 export interface StreamHandlers {
   onSession: (sessionId: string) => void;
   onText: (delta: string) => void;
@@ -347,66 +436,40 @@ export async function streamChat(
     return;
   }
 
-  const reader = res.body?.getReader();
-  if (!reader) {
-    handlers.onError({
-      code: "STREAM_UNAVAILABLE",
-      message: "Streaming response body was unavailable.",
-    });
+  if (!res.body) {
+    handlers.onError({ code: "STREAM_UNAVAILABLE", message: "The reply could not be read. Try again." });
     return;
   }
 
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    const blocks = buffer.split("\n\n");
-    buffer = blocks.pop() ?? "";
-
-    for (const block of blocks) {
-      let event = "";
-      let dataRaw = "";
-      for (const line of block.split("\n")) {
-        if (line.startsWith("event:")) event = line.slice(6).trim();
-        else if (line.startsWith("data:")) dataRaw += line.slice(5).trim();
-      }
-      if (!event || !dataRaw) continue;
-      let data: Record<string, unknown>;
-      try {
-        data = JSON.parse(dataRaw);
-      } catch {
-        continue;
-      }
-      if (event === "session") handlers.onSession(String(data.session_id));
-      else if (event === "text") handlers.onText(String(data.delta ?? ""));
-      else if (event === "tool_call")
-        handlers.onToolCall({
-          id: String(data.id),
-          name: String(data.name),
-          args: data.args,
-        });
-      else if (event === "tool_result")
-        handlers.onToolResult({
-          id: String(data.id),
-          name: String(data.name),
-          is_error: Boolean(data.is_error),
-          data: data.data,
-        });
-      else if (event === "done")
-        handlers.onDone({
-          message: String(data.message ?? ""),
-          tool_calls: Number(data.tool_calls ?? 0),
-          latency_ms: Number(data.latency_ms ?? 0),
-        });
-      else if (event === "error")
-        handlers.onError({
-          code: String(data.code ?? "MODEL_ERROR"),
-          message: String(data.message ?? "Genie could not reply."),
-        });
+  let finished = false;
+  await readEvents(res.body, (event, data) => {
+    if (event === "session") handlers.onSession(String(data.session_id));
+    else if (event === "text") handlers.onText(String(data.delta ?? ""));
+    else if (event === "tool_call")
+      handlers.onToolCall({ id: String(data.id), name: String(data.name), args: data.args });
+    else if (event === "tool_result")
+      handlers.onToolResult({
+        id: String(data.id),
+        name: String(data.name),
+        is_error: Boolean(data.is_error),
+        data: data.data,
+      });
+    else if (event === "done") {
+      finished = true;
+      handlers.onDone({
+        message: String(data.message ?? ""),
+        tool_calls: Number(data.tool_calls ?? 0),
+        latency_ms: Number(data.latency_ms ?? 0),
+      });
+    } else if (event === "error") {
+      finished = true;
+      handlers.onError({
+        code: String(data.code ?? "MODEL_ERROR"),
+        message: String(data.message ?? "Genie could not reply."),
+      });
     }
+  });
+  if (!finished) {
+    handlers.onError({ code: "STREAM_CUT", message: "The reply stopped halfway. Check your orders before you try again." });
   }
 }

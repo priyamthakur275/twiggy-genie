@@ -1,41 +1,105 @@
+@import "@fontsource-variable/anek-latin/wdth.css";
+@import "@fontsource-variable/anek-devanagari/index.css";
 @import "tailwindcss";
 
-:root {
-  color-scheme: light;
-  --font-sans: "Instrument Sans", system-ui, -apple-system, sans-serif;
-  --font-serif: "Newsreader", Georgia, serif;
+@theme {
+  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+
+  --color-leaf: #0b4d35; /* banana leaf: header, main buttons */
+  --color-leaf-dark: #073624;
+  --color-leaf-pale: #dcebe2;
+  --color-turmeric: #ffc21a; /* the one loud color: ordering */
+  --color-slip: #fff0b3; /* carbon-copy kitchen slip: the cart and nothing else */
+  --color-slip-line: #d9c069;
+  --color-steel: #e9eeec; /* steel plate: page background */
+  --color-line: #cbd5d0;
+  --color-ink: #10231a;
+  --color-soft: #4c6056;
+  --color-veg: #0a7a2f;
+  --color-nonveg: #96341c;
+  --color-chilli: #c4161c;
 }
 
 body {
   font-family: var(--font-sans);
-  background-color: #faf8f5;
-  color: #1c1917;
+  background: var(--color-steel);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
 }
 
-.font-display {
-  font-family: var(--font-serif);
+/* Painted shop-sign lettering, from the font's own width axis. */
+.sign {
+  font-stretch: 122%;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
 }
 
-/* Native <dialog> modal scroll containment (Modern Web Guidance) */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The torn lower edge of a kitchen slip. */
+.slip {
+  background: var(--color-slip);
+  --tooth: 7px;
+  padding-bottom: calc(var(--tooth) + 1rem);
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% /
+      calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat;
+}
+.slip-rule {
+  border-top: 2px dashed var(--color-slip-line);
+}
+
 dialog:modal {
   overscroll-behavior: contain;
 }
-
 dialog::backdrop {
-  background-color: rgba(28, 25, 23, 0.45);
-  overflow: hidden;
-  overscroll-behavior: contain;
+  background: rgb(7 54 36 / 0.55);
 }
 
-/* Accessible focus outlines */
 :where(a, button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid #c84b31;
+  outline: 3px solid var(--color-turmeric);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-ink);
 }
 
-/* Prevent iOS zoom on form inputs */
+/* Stops iOS from zooming into form fields. */
 input,
 select,
 textarea {
-  font-size: max(1rem, 1em);
+  font-size: max(1rem, 16px);
+}
+
+.no-bar {
+  scrollbar-width: none;
+}
+
+/* Motion only shows a change: a new line on the slip, and Genie at work. */
+@keyframes written {
+  from {
+    background: var(--color-turmeric);
+  }
+}
+.written {
+  animation: written 1.2s ease-out;
+}
+@keyframes working {
+  50% {
+    opacity: 0.25;
+  }
+}
+.working {
+  animation: working 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

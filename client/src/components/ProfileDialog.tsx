@@ -1,16 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Copy, KeyRound, X } from "lucide-react";
-import {
-  ALLERGENS,
-  CITIES,
-  DIETS,
-  type Allergen,
-  type City,
-  type Diet,
-  type PublicProfile,
-  type PublicUser,
-} from "@twiggy/shared";
+import { Copy, X } from "lucide-react";
+import type { PublicProfile, PublicUser } from "@twiggy/shared";
 import { api, ApiError } from "../api";
+import { ProfileFields, toFoodProfile } from "./ProfileFields";
+import { field, Notice, primaryButton, quietButton } from "./ui";
 
 interface ProfileDialogProps {
   open: boolean;
@@ -20,298 +13,132 @@ interface ProfileDialogProps {
   onSaved: (user: PublicUser, profile: PublicProfile) => void;
 }
 
-export function ProfileDialog({
-  open,
-  user,
-  profile,
-  onClose,
-  onSaved,
-}: ProfileDialogProps) {
+export function ProfileDialog({ open, user, profile, onClose, onSaved }: ProfileDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(user.name);
-  const [city, setCity] = useState<City>(profile.city);
-  const [address, setAddress] = useState(profile.address);
-  const [diet, setDiet] = useState<Diet>(profile.diet);
-  const [allergens, setAllergens] = useState<Allergen[]>(profile.allergens);
-  const [budget, setBudget] = useState(String(profile.default_budget));
+  const [food, setFood] = useState(toFoodProfile(profile));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mcpToken, setMcpToken] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
       setName(user.name);
-      setCity(profile.city);
-      setAddress(profile.address);
-      setDiet(profile.diet);
-      setAllergens(profile.allergens);
-      setBudget(String(profile.default_budget));
+      setFood(toFoodProfile(profile));
       setError(null);
       setMcpToken(null);
-      setCopied(false);
+      setCopied("");
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
     }
   }, [open, user, profile]);
 
-  function toggleAllergen(item: Allergen) {
-    setAllergens((prev) =>
-      prev.includes(item) ? prev.filter((a) => a !== item) : [...prev, item]
-    );
-  }
-
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSaving(true);
     try {
-      const updated = await api.updateProfile({
+      const { budget, address, ...rest } = food;
+      const saved = await api.updateProfile({
+        ...rest,
         name: name.trim(),
-        city,
         address: address.trim(),
-        diet,
-        allergens,
-        default_budget: Math.max(0, Number(budget) || 0),
+        default_budget: Number(budget),
       });
-      onSaved(updated.user, updated.profile);
+      onSaved(saved.user, saved.profile);
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save profile.");
+      setError(err instanceof ApiError ? err.message : "Your changes were not saved. Try again.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleIssueToken() {
+  async function createToken() {
     setError(null);
     try {
-      const res = await api.createMcpToken("Web app MCP token");
-      setMcpToken(res.token);
-      setCopied(false);
+      setMcpToken((await api.createMcpToken("Web app MCP token")).token);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not create token.");
+      setError(err instanceof ApiError ? err.message : "The token was not created. Try again.");
     }
   }
 
-  async function copyToken() {
-    if (!mcpToken) return;
-    await navigator.clipboard.writeText(mcpToken).catch(() => {});
-    setCopied(true);
+  async function copy(what: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+    } catch {
+      setError("Your browser blocked copying. Select the text and copy it yourself.");
+    }
   }
+
+  const copyRow = (label: string, text: string) => (
+    <div>
+      <p className="mb-1 font-medium">{label}</p>
+      <div className="flex items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-lg bg-steel px-3 py-2.5 text-sm">{text}</code>
+        <button type="button" onClick={() => void copy(label, text)} aria-label={`Copy ${label}`} className={quietButton}>
+          <Copy aria-hidden="true" className="h-4 w-4" />
+          {copied === label ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby="profile-dialog-title"
       onClose={onClose}
-      className="m-auto w-[min(94vw,32rem)] rounded-2xl border border-stone-200 bg-white p-0 text-stone-900 shadow-xl"
+      className="m-auto max-h-[92dvh] w-[min(94vw,36rem)] rounded-xl bg-white p-0 text-ink"
     >
-      <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
-        <h1 id="profile-dialog-title" className="text-lg font-semibold">
-          Profile &amp; Safety Preferences
-        </h1>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close profile dialog"
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100"
-        >
-          <X className="h-5 w-5" aria-hidden="true" />
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-6 py-3">
+        <h2 id="profile-dialog-title" className="sign text-2xl">
+          Your food profile
+        </h2>
+        <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-steel">
+          <X aria-hidden="true" className="h-5 w-5" />
         </button>
       </div>
-
-      <form onSubmit={handleSave} className="space-y-4 px-5 py-5">
-        <p className="text-xs text-stone-600">
-          Changing your address, diet, allergens, or budget automatically
-          invalidates any open order confirmation.
-        </p>
-
-        <div>
-          <label
-            htmlFor="prof-name"
-            className="mb-1 block text-sm font-medium text-stone-800"
-          >
-            Name
-          </label>
-          <input
-            id="prof-name"
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="min-h-11 w-full rounded-xl border border-stone-300 px-3"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor="prof-city"
-              className="mb-1 block text-sm font-medium text-stone-800"
-            >
-              City
-            </label>
-            <select
-              id="prof-city"
-              value={city}
-              onChange={(e) => setCity(e.target.value as City)}
-              className="min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3"
-            >
-              {CITIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label
-              htmlFor="prof-budget"
-              className="mb-1 block text-sm font-medium text-stone-800"
-            >
-              Default budget (₹)
-            </label>
-            <input
-              id="prof-budget"
-              type="number"
-              min={0}
-              max={50000}
-              inputMode="numeric"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-stone-300 px-3"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor="prof-address"
-            className="mb-1 block text-sm font-medium text-stone-800"
-          >
-            Delivery address
-          </label>
-          <input
-            id="prof-address"
-            type="text"
-            required
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            className="min-h-11 w-full rounded-xl border border-stone-300 px-3"
-          />
-        </div>
-
-        <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-stone-800">
-            Diet
-          </legend>
-          <div className="grid grid-cols-2 gap-2">
-            {DIETS.map((d) => (
-              <label
-                key={d}
-                className="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-stone-200 px-3 text-sm"
-              >
-                <input
-                  type="radio"
-                  name="prof-diet"
-                  checked={diet === d}
-                  onChange={() => setDiet(d)}
-                  className="accent-[#c84b31]"
-                />
-                <span className="capitalize">{d}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-stone-800">
-            Blocked allergens
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {ALLERGENS.map((a) => (
-              <label
-                key={a}
-                className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-stone-200 px-3 text-xs font-medium text-stone-700"
-              >
-                <input
-                  type="checkbox"
-                  checked={allergens.includes(a)}
-                  onChange={() => toggleAllergen(a)}
-                  className="accent-[#c84b31]"
-                />
-                <span>{a.replace("_", " ")}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="rounded-xl border border-stone-200 bg-stone-50 p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold text-stone-800">
-                External MCP token
-              </p>
-              <p className="text-xs text-stone-600">
-                Use in Claude Desktop, Cursor, or MCP Inspector at /mcp
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleIssueToken}
-              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 text-xs font-medium text-stone-800 hover:bg-stone-100"
-            >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              Generate
-            </button>
-          </div>
-          {mcpToken && (
-            <div className="mt-2.5 flex items-center gap-2">
-              <code className="flex-1 truncate rounded-lg bg-white px-2.5 py-2 text-xs text-stone-800 ring-1 ring-stone-200">
-                {mcpToken}
-              </code>
-              <button
-                type="button"
-                onClick={copyToken}
-                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-stone-900 px-2.5 text-xs font-medium text-white"
-              >
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                {copied ? "Copied" : "Copy"}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
-            {error}
-          </div>
-        )}
-
-        <div className="flex justify-end gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-11 rounded-xl border border-stone-300 px-4 text-sm font-medium text-stone-700 hover:bg-stone-50"
-          >
+      <form onSubmit={handleSave} className="space-y-5 px-6 py-5">
+        <label className="block">
+          <span className="mb-1 block font-semibold">Name</span>
+          <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} />
+        </label>
+        <ProfileFields value={food} onChange={setFood} addressRequired />
+        {error && <Notice tone="error">{error}</Notice>}
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" onClick={onClose} className={quietButton}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="min-h-11 rounded-xl bg-[#c84b31] px-5 text-sm font-semibold text-white hover:bg-[#b03f27] disabled:opacity-60"
-          >
+          <button type="submit" disabled={saving} className={primaryButton}>
             {saving ? "Saving…" : "Save changes"}
           </button>
         </div>
       </form>
+      <section aria-labelledby="connect-title" className="space-y-3 border-t border-line px-6 py-5">
+        <h3 id="connect-title" className="text-lg font-bold">
+          Order from Claude, Cursor or another assistant
+        </h3>
+        <p className="text-soft">
+          Add this server to any assistant that supports MCP. It uses the same profile, cart and safety checks as Genie.
+        </p>
+        {copyRow("Server address", `${window.location.origin}/mcp`)}
+        {mcpToken ? (
+          <>
+            {copyRow("Your token", mcpToken)}
+            <p className="text-[0.95rem] text-soft">Copy it now, it is shown only once. Anyone who has it can order as you.</p>
+          </>
+        ) : (
+          <button type="button" onClick={() => void createToken()} className={quietButton}>
+            Create a token
+          </button>
+        )}
+      </section>
     </dialog>
   );
 }

@@ -1,14 +1,10 @@
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  LogOut,
-  MessageSquare,
-  Package,
-  ShoppingBag,
-  User,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LogOut, MessageSquare, Package, ReceiptText, Store } from "lucide-react";
 import type { PublicProfile, PublicUser } from "@twiggy/shared";
 import {
   api,
+  ApiError,
+  followOrder,
   getStoredToken,
   setStoredToken,
   type AuthResponse,
@@ -16,10 +12,25 @@ import {
   type OrderData,
 } from "./api";
 import { AuthScreen } from "./components/AuthScreen";
+import { BrowsePanel } from "./components/BrowsePanel";
 import { CartPanel } from "./components/CartPanel";
 import { ChatPanel } from "./components/ChatPanel";
 import { OrdersPanel } from "./components/OrdersPanel";
 import { ProfileDialog } from "./components/ProfileDialog";
+import { allergenName, DIET_NAMES, primaryButton, quietButton, rupees } from "./components/ui";
+
+const VIEWS = [
+  ["genie", "Genie", MessageSquare],
+  ["browse", "Restaurants", Store],
+  ["cart", "Cart", ReceiptText],
+  ["orders", "Orders", Package],
+] as const;
+type View = (typeof VIEWS)[number][0];
+
+const viewFromAddress = (): View =>
+  VIEWS.find(([id]) => `#${id}` === window.location.hash)?.[0] ?? "genie";
+
+const isMoving = (order: OrderData) => order.status !== "DELIVERED" && order.status !== "CANCELLED";
 
 export function App() {
   const [user, setUser] = useState<PublicUser | null>(null);
@@ -28,52 +39,77 @@ export function App() {
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [cart, setCart] = useState<CartData | null>(null);
   const [orders, setOrders] = useState<OrderData[]>([]);
+  const [view, setView] = useState<View>(viewFromAddress);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [sideTab, setSideTab] = useState<"cart" | "orders">("cart");
-  const [mobileTab, setMobileTab] = useState<"chat" | "cart" | "orders">("chat");
-  const [statusMessage, setStatusMessage] = useState("");
+  const [announcement, setAnnouncement] = useState("");
+  const [addingDish, setAddingDish] = useState<string | null>(null);
+  const [addProblem, setAddProblem] = useState<string | null>(null);
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
+  const switchDialog = useRef<HTMLDialogElement>(null);
 
-  const refreshCartAndOrders = useCallback(async () => {
+  const refresh = useCallback(async () => {
     try {
-      const [c, o] = await Promise.all([api.getCart(), api.listOrders()]);
-      setCart(c);
-      setOrders(o.orders);
+      const [nextCart, list] = await Promise.all([api.getCart(), api.listOrders()]);
+      setCart(nextCart);
+      setOrders(list.orders);
     } catch {
-      // handled silently on background refresh after actions
+      // The panels keep what they had. The action that asked for this shows its own error.
     }
   }, []);
 
   useEffect(() => {
-    // Check session ONCE on mount (zero idle polling).
-    const token = getStoredToken();
+    const onHash = () => setView(viewFromAddress());
+    window.addEventListener("hashchange", onHash);
+    // Checked once. The page never polls, so an open tab costs the database nothing.
     fetch("/api/health")
       .then((r) => r.json())
       .then((h) => setAiConfigured(Boolean(h.ai_configured)))
       .catch(() => {});
-
-    if (!token) {
+    if (getStoredToken()) {
+      api
+        .getMe()
+        .then((me) => {
+          setUser(me.user);
+          setProfile(me.profile);
+          return refresh();
+        })
+        .catch((err) => {
+          if (err instanceof ApiError && err.status === 401) setStoredToken(null);
+        })
+        .finally(() => setBooting(false));
+    } else {
       setBooting(false);
-      return;
     }
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [refresh]);
 
-    api
-      .getMe()
-      .then((me) => {
-        setUser(me.user);
-        setProfile(me.profile);
-        return refreshCartAndOrders();
-      })
-      .catch(() => {
-        setStoredToken(null);
-      })
-      .finally(() => setBooting(false));
-  }, [refreshCartAndOrders]);
+  // The server pushes each new stage of the orders that are still moving.
+  const moving = orders.filter(isMoving).slice(0, 3).map((o) => o.order_id).join(" ");
+  useEffect(() => {
+    if (!moving) return;
+    const stop = new AbortController();
+    for (const id of moving.split(" ")) {
+      followOrder(
+        id,
+        (next) => setOrders((all) => all.map((o) => (o.order_id === next.order_id ? next : o))),
+        stop.signal
+      ).catch(() => {
+        // Offline or logged out. The order list is read again on the next action.
+      });
+    }
+    return () => stop.abort();
+  }, [moving]);
+
+  function go(next: View) {
+    window.location.hash = next;
+    window.scrollTo({ top: 0 });
+  }
 
   function handleAuthenticated(res: AuthResponse) {
     setStoredToken(res.token);
     setUser(res.user);
     setProfile(res.profile);
-    void refreshCartAndOrders();
+    void refresh();
   }
 
   async function handleLogout() {
@@ -83,196 +119,165 @@ export function App() {
     setProfile(null);
     setCart(null);
     setOrders([]);
+    window.location.hash = "";
+  }
+
+  async function addDish(dishId: string, replaceCart = false) {
+    setAddingDish(dishId);
+    setAddProblem(null);
+    try {
+      setCart(await api.addToCart(dishId, replaceCart));
+      setAnnouncement("Added to your cart.");
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "DIFFERENT_RESTAURANT") {
+        setSwitchTo(dishId);
+        switchDialog.current?.showModal();
+      } else {
+        setAddProblem(err instanceof ApiError ? err.message : "The dish was not added. Try again.");
+      }
+    } finally {
+      setAddingDish(null);
+    }
   }
 
   if (booting) {
-    return (
-      <main className="flex min-h-screen items-center justify-center text-sm text-stone-500">
-        Loading Twiggy Genie…
-      </main>
-    );
+    return <main className="flex min-h-dvh items-center justify-center bg-leaf"><p className="sign working text-3xl text-turmeric">Twiggy Genie</p></main>;
   }
+  if (!user || !profile) return <AuthScreen onAuthenticated={handleAuthenticated} />;
 
-  if (!user || !profile) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
-  }
+  const count = cart?.item_count ?? 0;
+  const badge = (id: View) => (id === "cart" ? count : id === "orders" ? orders.filter(isMoving).length : 0);
+  const dishProps = { cart, addingDish, onAddDish: (id: string) => void addDish(id) };
+  const shown = (id: View) => (view === id ? "block" : id === "genie" && view === "cart" ? "hidden lg:block" : "hidden");
 
   return (
-    <div className="min-h-screen bg-[#faf8f5] text-stone-900">
-      {/* Centralized polite live region for accessibility */}
-      <div role="status" aria-live="polite" className="sr-only">
-        {statusMessage}
-      </div>
+    <div className="min-h-dvh pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
 
-      <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <h1 className="font-display shrink-0 text-xl font-semibold text-stone-900">
-              Twiggy Genie
-            </h1>
-            <div className="hidden min-w-0 flex-wrap items-center gap-1.5 sm:flex">
-              <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
-                {profile.city}
-              </span>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium capitalize text-emerald-800">
-                {profile.diet}
-              </span>
-              {profile.allergens.length > 0 && (
-                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-900">
-                  No {profile.allergens.join(", ")}
-                </span>
-              )}
-              <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
-                ₹{profile.default_budget}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setProfileOpen(true)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-medium text-stone-800 hover:bg-stone-50"
-            >
-              <User className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Profile</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              aria-label="Log out"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Log out</span>
-            </button>
-          </div>
+      <header className="sticky top-0 z-20 bg-leaf text-white">
+        <div className="mx-auto flex h-16 max-w-[88rem] items-center gap-3 px-4 lg:px-6">
+          <h1 className="sign shrink-0 text-xl text-turmeric sm:text-2xl">Twiggy Genie</h1>
+          <nav aria-label="Main" className="ml-6 hidden h-full lg:flex">
+            {VIEWS.filter(([id]) => id !== "cart").map(([id, label]) => {
+              const active = view === id || (id === "genie" && view === "cart");
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => go(id)}
+                  className={`border-b-4 px-4 pt-1 text-lg font-medium ${active ? "border-turmeric" : "border-transparent text-white/80 hover:text-white"}`}
+                >
+                  {label}
+                  {badge(id) > 0 && <span className="num ml-2 rounded-full bg-turmeric px-2 text-sm font-bold text-ink">{badge(id)}</span>}
+                </button>
+              );
+            })}
+          </nav>
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            aria-label="Change your food profile"
+            className="ml-auto min-h-11 min-w-0 rounded-lg px-3 text-right leading-tight hover:bg-leaf-dark"
+          >
+            <span className="block truncate font-semibold">
+              {DIET_NAMES[profile.diet]}
+              <span className="hidden sm:inline"> in {profile.city}</span>
+            </span>
+            <span className="num block truncate text-sm text-white/80">
+              {profile.allergens.length > 0 ? `No ${profile.allergens.map(allergenName).join(", ")}` : `Budget ${rupees(profile.default_budget)}`}
+            </span>
+          </button>
+          <button type="button" onClick={() => void handleLogout()} aria-label="Log out" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-leaf-dark">
+            <LogOut aria-hidden="true" className="h-5 w-5" />
+          </button>
         </div>
       </header>
 
-      {/* Mobile tab bar */}
-      <nav
-        aria-label="Workspace sections"
-        className="sticky top-[61px] z-10 grid grid-cols-3 border-b border-stone-200 bg-white lg:hidden"
-      >
-        <button
-          type="button"
-          onClick={() => setMobileTab("chat")}
-          className={`flex min-h-12 items-center justify-center gap-1.5 text-xs font-medium ${
-            mobileTab === "chat"
-              ? "border-b-2 border-[#c84b31] text-[#c84b31]"
-              : "text-stone-600"
-          }`}
-        >
-          <MessageSquare className="h-4 w-4" aria-hidden="true" />
-          Chat
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab("cart")}
-          className={`flex min-h-12 items-center justify-center gap-1.5 text-xs font-medium ${
-            mobileTab === "cart"
-              ? "border-b-2 border-[#c84b31] text-[#c84b31]"
-              : "text-stone-600"
-          }`}
-        >
-          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-          Cart{cart && cart.item_count > 0 ? ` (${cart.item_count})` : ""}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab("orders")}
-          className={`flex min-h-12 items-center justify-center gap-1.5 text-xs font-medium ${
-            mobileTab === "orders"
-              ? "border-b-2 border-[#c84b31] text-[#c84b31]"
-              : "text-stone-600"
-          }`}
-        >
-          <Package className="h-4 w-4" aria-hidden="true" />
-          Orders{orders.length > 0 ? ` (${orders.length})` : ""}
-        </button>
-      </nav>
-
-      <main className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-4 py-4 lg:grid-cols-[1.45fr_1fr]">
-        <div className={mobileTab === "chat" ? "block" : "hidden lg:block"}>
-          <ChatPanel
-            aiConfigured={aiConfigured}
-            onCartOrOrdersChanged={() => void refreshCartAndOrders()}
-          />
-        </div>
-
-        <aside
-          aria-label="Cart and orders"
-          className={
-            mobileTab === "cart" || mobileTab === "orders"
-              ? "block space-y-3"
-              : "hidden space-y-3 lg:block"
-          }
-        >
-          <div className="hidden grid-cols-2 rounded-xl bg-stone-200/70 p-1 lg:grid">
-            <button
-              type="button"
-              onClick={() => setSideTab("cart")}
-              className={`min-h-10 rounded-lg text-xs font-semibold ${
-                sideTab === "cart"
-                  ? "bg-white text-stone-900 shadow-xs"
-                  : "text-stone-600 hover:text-stone-900"
-              }`}
-            >
-              Cart{cart && cart.item_count > 0 ? ` (${cart.item_count})` : ""}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSideTab("orders")}
-              className={`min-h-10 rounded-lg text-xs font-semibold ${
-                sideTab === "orders"
-                  ? "bg-white text-stone-900 shadow-xs"
-                  : "text-stone-600 hover:text-stone-900"
-              }`}
-            >
-              Orders{orders.length > 0 ? ` (${orders.length})` : ""}
-            </button>
-          </div>
-
-          <div
-            className={
-              mobileTab === "cart"
-                ? "block"
-                : sideTab === "cart"
-                  ? "hidden lg:block"
-                  : "hidden"
-            }
-          >
-            <CartPanel
-              cart={cart}
-              loading={false}
-              onCartChanged={(c) => setCart(c)}
-              onOrderPlaced={async () => {
-                await refreshCartAndOrders();
-                setSideTab("orders");
-                setMobileTab("orders");
-              }}
-              onAnnounce={setStatusMessage}
-            />
-          </div>
-
-          <div
-            className={
-              mobileTab === "orders"
-                ? "block"
-                : sideTab === "orders"
-                  ? "hidden lg:block"
-                  : "hidden"
-            }
-          >
-            <OrdersPanel
+      <main className="mx-auto grid max-w-[88rem] grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:px-6 lg:py-5">
+        <div className={view === "cart" ? "hidden lg:block" : ""}>
+          <div className={shown("genie")}>
+            <ChatPanel
+              {...dishProps}
+              firstName={user.name.split(" ")[0]!}
+              aiConfigured={aiConfigured}
               orders={orders}
-              onOrdersChanged={refreshCartAndOrders}
-              onAnnounce={setStatusMessage}
+              onCartOrOrdersChanged={() => void refresh()}
             />
           </div>
+          {view === "browse" && <BrowsePanel {...dishProps} profile={profile} />}
+          {view === "orders" && <OrdersPanel orders={orders} onOrdersChanged={refresh} onAnnounce={setAnnouncement} />}
+        </div>
+        <aside
+          aria-label="Cart"
+          className={`${view === "cart" ? "block" : "hidden lg:block"} p-4 lg:sticky lg:top-21 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto lg:p-0 no-bar`}
+        >
+          <CartPanel
+            cart={cart}
+            onCartChanged={setCart}
+            onOrderPlaced={async () => {
+              await refresh();
+              go("orders");
+            }}
+            onAnnounce={setAnnouncement}
+          />
         </aside>
       </main>
+
+      {addProblem && (
+        <div role="alert" className="fixed inset-x-4 bottom-20 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
+          <p className="flex-1">{addProblem}</p>
+          <button type="button" onClick={() => setAddProblem(null)} className="min-h-10 font-semibold text-turmeric">
+            Close
+          </button>
+        </div>
+      )}
+
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {VIEWS.map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={view === id ? "page" : undefined}
+            onClick={() => go(id)}
+            className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm font-medium ${view === id ? "text-leaf shadow-[inset_0_4px_0_var(--color-leaf)]" : "text-soft"}`}
+          >
+            <Icon aria-hidden="true" className="h-5 w-5" />
+            {label}
+            {badge(id) > 0 && (
+              <span className="num absolute top-1.5 left-1/2 ml-2 min-w-5 rounded-full bg-turmeric px-1 text-center text-xs leading-5 font-bold text-ink">
+                {badge(id)}
+              </span>
+            )}
+          </button>
+        ))}
+      </nav>
+
+      <dialog ref={switchDialog} aria-labelledby="switch-title" className="m-auto w-[min(92vw,26rem)] rounded-xl bg-white p-6 text-ink">
+        <h2 id="switch-title" className="sign text-2xl">
+          Start a new cart?
+        </h2>
+        <p className="mt-2 text-soft">
+          One order can come from one restaurant. Adding this dish removes your items from {cart?.restaurant?.name}.
+        </p>
+        <div className="mt-6 flex justify-end gap-2">
+          <button type="button" autoFocus onClick={() => switchDialog.current?.close()} className={quietButton}>
+            Keep my cart
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              switchDialog.current?.close();
+              if (switchTo) void addDish(switchTo, true);
+            }}
+            className={primaryButton}
+          >
+            Start new cart
+          </button>
+        </div>
+      </dialog>
 
       <ProfileDialog
         open={profileOpen}
@@ -282,8 +287,8 @@ export function App() {
         onSaved={(nextUser, nextProfile) => {
           setUser(nextUser);
           setProfile(nextProfile);
-          void refreshCartAndOrders();
-          setStatusMessage("Profile updated. Open confirmations invalidated.");
+          void refresh();
+          setAnnouncement("Your profile is saved.");
         }}
       />
     </div>
