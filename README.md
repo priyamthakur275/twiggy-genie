@@ -14,23 +14,24 @@ India AI Open 2026 · Round 2 · AI Engineer (Build)
 
 | Area | Requirement | Status | Notes |
 |---|---|---|---|
-| **M1** | Auth, profile (diet, allergens, address, budget), per-user isolation | **Done (local)** | `scrypt` password hashing, SHA-256 hashed bearer tokens, `POST /api/eval/token` creates fresh isolated users |
-| **M2** | Commerce API (search, filters, ETA, menu, cart, lifecycle simulator, cancel, closed-restaurant guard) | **Done (local)** | Shared deterministic layer in `server/src/commerce/`; 120 restaurants & 3,000 dishes imported verbatim |
-| **M3** | Remote MCP server (`/mcp`, Streamable HTTP, 8 exact tools, typed schemas, confirmation flow) | **Done (local)** | Official `@modelcontextprotocol/sdk` v1.32.3; 65/65 external Python contract suite passing; Inspector connects |
-| **M4** | Genie web agent (MCP-backed, streaming chat, clarifying questions, multi-turn edits, confirmation) | **Done (local, live-tested)** | `POST /api/chat` SSE + code-enforced same-turn confirmation gate (`10/10` fake-model tests). Live-tested on `gemini-3.5-flash-lite`. |
-| **M5** | Guardrails in code (allergens, diet, >₹2,000 two-step confirm, prompt injection) | **Done (local)** | Enforced in backend code & DB transactions; `description` stripped from all API/MCP outputs |
-| **M6** | Reproducible eval script (all 40 intents + 10 extra cases) | **Done (local)** | Full 50-case run on `db79bce` (`gemini-3.1-flash-lite`, backup `gemini-3.5-flash-lite`): **`47/50` passed, `2` failed, `1` error** (`18`: `MODEL_QUOTA_EXCEEDED`), **`0` constraint violations**, median `3.0 s`, p95 `26.7 s`, `1.5` tools/msg, **`$0.2797`** paid-equivalent (`$0.00559`/case; `$0` free tier). See [EVAL_REPORT.md](EVAL_REPORT.md). |
-| **G1** | Streaming replies with readable tool-call trace | **Done (local)** | SSE events (`session`, `text`, `tool_call`, `tool_result`, `done`, `error`) rendered in React UI |
-| **UI** | Website: sign-up, food profile, Genie chat, restaurant browser with filters and menus, live cart, orders | **Done (local)** | React 19, Vite 6, Tailwind v4. Checked in Chrome at 1360 and 375 pixels wide |
-| **Deploy** | Live public URL staying up through 31 Jan 2027 | **Live** | `https://twiggy-genie-l5l6.onrender.com` (`4c492e3` live: `65/65` contract suite, demo login, signup, search, cart, preview, order `ORD-A2F4300548` & spoofed `X-Forwarded-For` check passed). `f646e0b` (redesign/G2/G3) deploy & UptimeRobot monitor pending Hub window check. |
-| **Docs** | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEMO_SCRIPT.md`, `WALKTHROUGH_QA.md` | **Done** | Based strictly on real code, verified test outputs, and real review bugs |
-| **G3** | Live order tracking pushed into the chat | **Done (local)** | `GET /api/orders/:id/stream` (SSE). The server sleeps until the next stage, so it does not poll the database |
-| **G2** | Preference memory from past orders ("my usual") | **Built, not yet tested with the real model** | `findUsualDishes` in `server/src/agent/habits.ts`. The cart still checks diet, allergens and opening |
-| **Bonus: voice** | Speak an order and hear the reply, in English or Hindi | **Built, not yet tried with a real microphone** | Browser speech features, so it needs Chrome, Edge or Safari |
-| **Bonus: Hinglish** | Genie replies in the user's language | **Built, not yet tested with the real model** | Prompt rule 14 |
-| **Bonus: time of day** | Suggestions that fit breakfast, lunch, snacks or dinner in India | **Built, not yet tested with the real model** | `describeIndianTime` and prompt rule 16 |
-| **Bonus: group orders** | Friends add items from a shared link | **Done (local)** | `commerce/groups.ts`: secret link, first names only, every dish must fit the friend and the host, one hour to add, live updates, and the host orders through the normal confirmation. 5 tests, and a two-person browser test |
-| **Real MCP client** | Screenshot from Claude Desktop or Cursor in `docs/` | **Not started** | Needs the live link |
+| **M1** | Auth, profile (diet, allergens, address, budget), per-user isolation | **Verified in production** | `scrypt` password hashing, SHA-256 hashed bearer tokens, `POST /api/eval/token` creates fresh isolated users |
+| **M2** | Commerce API (search, filters, ETA, menu, cart, lifecycle simulator, cancel, closed-restaurant guard) | **Verified in production** | Shared deterministic layer in `server/src/commerce/`; 120 restaurants & 3,000 dishes imported verbatim |
+| **M3** | Remote MCP server (`/mcp`, Streamable HTTP, 8 exact tools, typed schemas, confirmation flow) | **Verified in production** *(external Python client)* | Official `@modelcontextprotocol/sdk` v1.32.3; **`65/65` live contract suite (`85.05s`)** on `b3dad45`. Real desktop app screenshot still pending (`T-17`). |
+| **M4** | Genie web agent (MCP-backed, streaming chat, clarifying questions, multi-turn edits, confirmation) | **Tested locally** | `POST /api/chat` SSE + code-enforced same-turn confirmation gate (`152/152` Vitest). Latest full 50-case eval on `b3dad45` (`/tmp/ev-pair2`): **`49/50` passed, `0` failed, `1` error (`6`: `MODEL_BUSY`)**, backup `gemini-3.1-flash-lite` succeeded **7/7** times. |
+| **M5** | Guardrails in code (allergens, diet, >₹2,000 two-step confirm, prompt injection) | **Verified in production** | Enforced in backend code & DB transactions; `description` stripped from all API/MCP outputs; `0` constraint violations across evals |
+| **M6** | Reproducible eval script (all 40 intents + 10 extra cases) | **Tested locally** | Historical committed [EVAL_REPORT.md](EVAL_REPORT.md) (`97e33be`/`db79bce`, `gemini-3.1-flash-lite`): **`47/50` passed, `2` failed, `1` error**, `$0.2797`. Latest run on `b3dad45` (`/tmp/ev-pair2`, `gemini-3.5-flash-lite` + backup `gemini-3.1-flash-lite`): **`49/50` passed, `0` failed, `1` error (`6`: `MODEL_BUSY`)**, **`0` constraint violations**, median `5.1 s`, p95 `10.4 s`, `1.7` tools/msg, **`$0.3669`** paid-equivalent (`$0.00734`/case; `$0` free tier). |
+| **G1** | Streaming replies with readable tool-call trace | **Tested locally** | SSE events (`session`, `text`, `tool_call`, `tool_result`, `done`, `error`) rendered in React UI |
+| **UI** | Website: sign-up, food profile, Genie chat, restaurant browser with filters/cuisines and menus, live cart, orders | **Verified in production** | React 19, Vite 6, Tailwind v4. Checked live on `b3dad45` at `1280x800` and `375x812` with zero overflow. |
+| **Deploy** | Live public URL staying up through 31 Jan 2027 | **Verified in production** | `https://twiggy-genie-l5l6.onrender.com` (`b3dad45` live: `65/65` contract suite, group order `ORD-C058A64014` + SSE push). UptimeRobot monitor on `/` pending Priyam. |
+| **Docs** | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEMO_SCRIPT.md`, `WALKTHROUGH_QA.md` | **Implemented** | Based strictly on real code, verified test outputs, and real review bugs |
+| **G3** | Live order & group-order tracking pushed over SSE | **Verified in production** | `GET /api/orders/:id/stream` & `GET /api/groups/:code/stream` (SSE). Verified live push `₹372 → ₹496` without refresh. Single-instance `EventEmitter` (fits Render Free). |
+| **G2** | Preference memory from past orders ("my usual") | **Implemented** *(not yet live-eval tested)* | `findUsualDishes` in `server/src/agent/habits.ts`. The cart still checks diet, allergens and opening |
+| **Bonus: voice** | Speak an order and hear the reply, in English or Hindi | **Implemented** *(untested on real mic)* | Browser speech features, so it needs Chrome, Edge or Safari |
+| **Bonus: Hinglish & Hindi** | Genie replies in English, Hinglish, or Devanagari Hindi matching the user's message | **Tested locally** | Verified across `EN`, `HINGLISH`, `HINDI` (`devanagari=True`), `MIXED`, and `SWITCH`; `0` Hinglish leaks across all 50 English eval cases in `/tmp/ev-pair2`. |
+| **Bonus: time of day** | Suggestions that fit breakfast, lunch, snacks or dinner in India | **Implemented** | `describeIndianTime` and prompt rule 16 |
+| **Bonus: group orders** | Friends add items from a shared link | **Verified in production** | `commerce/groups.ts`: 128-bit link, first names only, explicit dual dietary policy (friend + host), 1 hr expiry, `MAX_PEOPLE=10` (includes host), live SSE updates, host-only close into normal `preview_order` + `place_order`. Verified live with 2 accounts (`ORD-C058A64014`). |
+| **Bonus: weather suggestions** | Suggest dishes based on weather | **Not implemented** | Deferred |
+| **Real desktop MCP client** | Screenshot from Claude Desktop or Cursor in `docs/` | **Blocked** *(pending Priyam)* | Ready to connect at `https://twiggy-genie-l5l6.onrender.com/mcp` |
 
 ---
 
@@ -241,7 +242,7 @@ npm run build
 ```
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **13 test files, 142 passed (142)** (includes 11 Genie/provider tests in `phase4-genie.test.ts` and `phase4-regressions.test.ts`).
+- `npm test`: **14 test files, 152 passed (152)** (includes group-order, Genie, and provider tests).
 
 ### External MCP Contract Suite (`tests/contract/`)
 
@@ -273,7 +274,8 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
   TWIGGY_BASE_URL=http://localhost:3001 python tests/evals/run_evals.py --pause 5 --model gemini-3.5-flash-lite
   ```
   This writes `EVAL_REPORT.md` and `eval_results.json`.
-- **Latest live run (`gemini-3.1-flash-lite, backup gemini-3.5-flash-lite`, commit `db79bce`, 23 Dec 2026):** **`47 of 50` passed**, `2` failed, `1` error (`18`: `MODEL_QUOTA_EXCEEDED`). **`0` constraint violations**. Median reply **`3.0 s`**, p95 **`26.7 s`**, **`1.5`** tool calls/message. Cost: **`$0.2797`** at Google paid prices (`$0.00559`/case; `$0` on free tier) across `1,042,625` input and `12,703` output tokens (`230` calls). All 10 adversarial extra cases (`X1`–`X10`) passed. Case `12` is a false alarm (`"veg fried rice"` inside `"non-veg fried rice"`); case `20` is a real fault, an English request answered in Hinglish, fixed after this run. No recorded reply came from the backup model, which had no quota left. Details in [EVAL_REPORT.md](EVAL_REPORT.md) and [eval_results.json](eval_results.json).
+- **Historical committed report (`gemini-3.1-flash-lite, backup gemini-3.5-flash-lite`, commit `db79bce`, 23 Dec 2026):** **`47 of 50` passed**, `2` failed, `1` error (`18`: `MODEL_QUOTA_EXCEEDED`). **`0` constraint violations**. Median reply **`3.0 s`**, p95 **`26.7 s`**, **`1.5`** tool calls/message. Cost: **`$0.2797`** paid-equivalent (`$0.00559`/case; `$0` on free tier) across `1,042,625` input and `12,703` output tokens (`230` calls). All 10 adversarial extra cases (`X1`–`X10`) passed. Retained unmodified in [EVAL_REPORT.md](EVAL_REPORT.md) and [eval_results.json](eval_results.json).
+- **Latest full run (`gemini-3.5-flash-lite, backup gemini-3.1-flash-lite`, commit `b3dad45`, `/tmp/ev-pair2`, 23 Dec 2026):** **`49 of 50` passed**, `0` failed, `1` error (`6`: mid-stream `MODEL_BUSY` HTTP 503 after 6 tool calls — safely not retried). **`0` constraint violations**. Median reply **`5.1 s`**, p95 **`10.4 s`**, **`1.7`** tool calls/message. Cost: **`$0.3669`** paid-equivalent (`$0.00734`/case; `$0` on free tier) across `1,131,142` input and `11,849` output tokens (`237` primary calls, `7` backup calls). Backup `gemini-3.1-flash-lite` fired and succeeded **7/7 times** across cases `1, 7, 29, 40, X3, X4`. `0` Hinglish leaks across all 50 English cases.
 
 ---
 
@@ -311,4 +313,4 @@ This project was built solo by Priyam with AI engineering assistance across two 
 - **Antigravity (primary build agent):** Scaffolded the monorepo, Drizzle schema, idempotent dataset seeder, auth, shared commerce layer, stateless Streamable HTTP MCP server, Genie agent + `/api/chat` SSE endpoint, responsive React 19 frontend, Render/Neon config, and documentation.
 - **Claude (code review, adversarial testing & eval harness):** Reviewed Phases 1, 2, and 3 independently against clean databases; caught real bugs (`F-01`–`F-24`, documented in [SECURITY.md](SECURITY.md) and [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md)); authored the 65-test external MCP contract suite (`tests/contract/`), the 40-intent ground truth, and the 50-case eval runner + self-test (`tests/evals/`).
 
-Every AI-generated change was verified by running TypeScript checks, Vitest integration tests, production builds, and the external Python MCP contract suite against real PostgreSQL 16 databases. Unverified items (live Render deploy and live Gemini eval run) are explicitly marked pending above rather than fabricated.
+Every AI-generated change was verified by running TypeScript checks, Vitest integration tests, production builds, and the external Python MCP contract suite against real PostgreSQL 16 databases. Unverified items (real desktop MCP client screenshot, real microphone voice test, two-network `TRUST_PROXY_HOPS` proof, and UptimeRobot monitor) are explicitly marked above rather than fabricated.
