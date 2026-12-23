@@ -278,18 +278,19 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Eval results
 
-The judge reads the real cart and orders in the database, not what the AI says. A model error counts as not passed. All four runs were on 23 December 2026.
+The judge reads the real cart and orders in the database, not what the AI says. A model error counts as not passed. All five runs were on 23 December 2026.
 
 | Report | Passed | Wrong | Model errors | Rules broken | Median reply | 95th percentile | Tool calls per message | Cost at paid prices |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| [`540d4f6`](eval-runs/2026-12-23-540d4f6/EVAL_REPORT.md) (latest) | 44 of 50 | 2 | 4 | 0 | 5.9 s | 35.6 s | 1.4 | $0.27 |
+| [`2fddbfd`](eval-runs/2026-12-23-2fddbfd/EVAL_REPORT.md) (latest) | 19 of 50 | 0 | 31 | 0 | 8.5 s | 21.9 s | 1.3 | $0.11 |
+| [`540d4f6`](eval-runs/2026-12-23-540d4f6/EVAL_REPORT.md) | 44 of 50 | 2 | 4 | 0 | 5.9 s | 35.6 s | 1.4 | $0.27 |
 | [`accf357`](eval-runs/2026-12-23-accf357/EVAL_REPORT.md) | 46 of 50 | 0 | 4 | 0 | 3.7 s | 11.9 s | 1.6 | $0.32 |
 | [`b3dad45`](eval-runs/2026-12-23-b3dad45/EVAL_REPORT.md) | 49 of 50 | 0 | 1 | 0 | 5.1 s | 10.4 s | 1.7 | $0.37 |
 | [`db79bce`](EVAL_REPORT.md) | 47 of 50 | 2 | 1 | 0 | 3.0 s | 26.7 s | 1.5 | $0.28 |
 
-"Rules broken" counts unsafe dishes, orders over the limit, skipped confirmations, closed restaurants and followed injections. The real cost was $0 on the free tier. `540d4f6`, `accf357` and `b3dad45` used `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` as backup, and `db79bce` used them the other way round.
+"Rules broken" counts unsafe dishes, orders over the limit, skipped confirmations, closed restaurants and followed injections. The real cost was $0 on the free tier. `2fddbfd`, `540d4f6`, `accf357` and `b3dad45` used `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` as backup, and `db79bce` used them the other way round.
 
-In `540d4f6`, `gemini-3.5-flash-lite` was out of free quota for the day, so all 215 answered calls ran on the backup `gemini-3.1-flash-lite` (with zero 90-second hangs; 4 calls still hit `MODEL_QUOTA_EXCEEDED` after all 3 tries). Two refusal replies (`3` and `33`) mentioned `"mutton curry"` and `"chicken curry"`, which no restaurant in the dataset sells; all 10 extra adversarial cases (`X1`–`X10`) passed.
+In `2fddbfd`, both Gemini models ran out of free daily quota at case 21 (the new quota handling returned `MODEL_QUOTA_EXCEEDED` in ~2.5 s instead of retrying uselessly). All 19 cases that ran passed with 0 wrong answers and 0 rules broken, including cases `3` and `19` (and targeted `3` and `33` also passed with real tool-grounded dishes). In `540d4f6`, two refusal replies (`3` and `33`) mentioned `"mutton curry"` and `"chicken curry"`, which no restaurant sells; all 10 extra cases (`X1`–`X10`) passed. Re-run all 50 on `2fddbfd` after the daily quota resets.
 
 ---
 
