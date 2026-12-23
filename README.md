@@ -29,7 +29,7 @@ India AI Open 2026 · Round 2 · AI Engineer (Build)
 | **Bonus: voice** | Speak an order and hear the reply, in English or Hindi | **Built, not yet tried with a real microphone** | Browser speech features, so it needs Chrome, Edge or Safari |
 | **Bonus: Hinglish** | Genie replies in the user's language | **Built, not yet tested with the real model** | Prompt rule 14 |
 | **Bonus: time of day** | Suggestions that fit breakfast, lunch, snacks or dinner in India | **Built, not yet tested with the real model** | `describeIndianTime` and prompt rule 16 |
-| **Bonus: group orders** | Friends add items from a shared link | **Not started** | |
+| **Bonus: group orders** | Friends add items from a shared link | **Done (local)** | `commerce/groups.ts`: secret link, first names only, every dish must fit the friend and the host, one hour to add, live updates, and the host orders through the normal confirmation. 5 tests, and a two-person browser test |
 | **Real MCP client** | Screenshot from Claude Desktop or Cursor in `docs/` | **Not started** | Needs the live link |
 
 ---

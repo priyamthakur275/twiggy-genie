@@ -78,7 +78,7 @@ flowchart TB
 
 ---
 
-## 4. Database Schema (14 Normalized Tables)
+## 4. Database Schema (16 Normalized Tables)
 
 ```mermaid
 erDiagram
@@ -89,6 +89,8 @@ erDiagram
     users ||--o{ orders : places
     users ||--o{ chat_sessions : starts
     users ||--o{ audit_events : triggers
+    users ||--o{ group_orders : hosts
+    group_orders ||--o{ group_order_items : collects
 
     restaurants ||--o{ dishes : serves
     carts ||--o{ cart_items : contains
@@ -119,6 +121,8 @@ Table summary:
 12. `chat_messages`: Messages (`user` / `assistant`) with structured `tool_trace` (`jsonb`) so multi-turn context preserves `confirmation_id`, `dish_id`, `restaurant_id`, and `order_id`.
 13. `evaluation_runs`: Storage table for persisted eval runs.
 14. `audit_events`: Append-only log of placements, invalidations, and refusals (written outside rolled-back transactions via `withRefusalAudit`).
+15. `group_orders`: One shared link per row: secret code, host, restaurant, open or closed, and closing time.
+16. `group_order_items`: Each friend's dishes. Closing the group adds them up into the host's cart, and nothing is ordered.
 
 ---
 

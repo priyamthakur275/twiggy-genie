@@ -24,3 +24,5 @@
 - 23 Dec 2026, Claude: read the full brief and added constraint violations and cost to the eval report (F-40).
 - 23 Dec 2026, Claude: redesigned the website and added restaurant browsing, live order tracking, voice and Hinglish (F-41 to F-45). 145 tests and 65 contract tests pass.
 - 23 Dec 2026, Claude: added "my usual" from past orders (G2) and time-of-day suggestions. 147 tests pass.
+- 23 Dec 2026, Claude: reviewed the 50-case run (F-46 to F-48) and wrote `PHASE_0_AUDIT.md` with the conflict matrix.
+- 23 Dec 2026, Claude: built group orders and cuisine buttons on `rebuild/clean-room`. 152 tests pass.
