@@ -245,7 +245,7 @@ npm run build
 ```
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **17 test files, 177 passed (177)** (includes group-order, Genie, and provider tests).
+- `npm test`: **17 test files, 180 passed (180)** (includes group-order, Genie, and provider tests).
 
 ### External MCP Contract Suite (`tests/contract/`)
 
@@ -317,7 +317,7 @@ Environment variables to enter directly in Render (never commit secrets):
 
 ## Environment Variables
 
-See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 1 December 2026; the default `AI_MODEL` is `gemini-3.5-flash-lite`. When it is busy or out of free quota, Genie uses `AI_BACKUP_MODEL` (`gemini-3.1-flash-lite`), because Google counts the quota per model. Never commit `.env`, API keys, database passwords, or raw bearer tokens.
+See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 1 December 2026; the default `AI_MODEL` is `gemini-3.5-flash-lite`. When it is busy or out of free quota, Genie uses the models in `AI_BACKUP_MODEL`, in order and separated by commas, because Google counts the quota per model. Never commit `.env`, API keys, database passwords, or raw bearer tokens.
 
 ---
 

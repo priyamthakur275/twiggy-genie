@@ -16,7 +16,8 @@ export class AgentModelError extends Error {
   }
 }
 
-const BACKUP_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT"]);
+// Unavailable: Google retires models, and one retired backup must not stop the others.
+const BACKUP_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT", "MODEL_UNAVAILABLE"]);
 const OUTPUT_PARTS = new Set(["text-delta", "tool-input-start", "tool-call", "finish"]);
 const FIRST_OUTPUT_LIMIT_MS = 10_000;
 
@@ -79,7 +80,6 @@ function withModelName(
   return { ...result, stream: result.stream.pipeThrough(addName) };
 }
 
-const MAX_TRIES = 3;
 const LONGEST_WAIT_MS = 12_000;
 const DAILY_QUOTA_REST_MS = 15 * 60 * 1000;
 const QUOTA_REST_MS = 20_000;
@@ -97,18 +97,20 @@ export function quotaRestMs(err: unknown): number {
 }
 
 /**
- * Answers with `main`, and with `backup` when `main` is busy, out of quota or silent for too long.
- * Google counts the free quota per model, so the backup has its own. There are three tries in all.
- * A model that is out of quota rests, and the last try waits for it if the wait is short.
- * It switches only before a model has said or called anything, so nothing can happen twice.
+ * Answers with `main`, and with the next backup when a model is busy, out of quota or silent for
+ * too long. Google counts the free quota per model, so every backup has its own. Each model gets
+ * one try, and then the one that is free soonest gets a last, longer one. A model that is out of
+ * quota rests, and the last try waits for it if the wait is short. It switches only before a
+ * model has said or called anything, so nothing can happen twice.
  */
 export function withBackup(
   main: LanguageModelV4,
-  backup: LanguageModelV4,
+  backups: LanguageModelV4 | LanguageModelV4[],
   limitMs = FIRST_OUTPUT_LIMIT_MS,
   resting: Resting = new Map()
 ): LanguageModelV4 {
-  const keyOf = (model: LanguageModelV4) => `${model === main ? "main" : "backup"} ${model.modelId}`;
+  const models = [main, ...[backups].flat()];
+  const keyOf = (model: LanguageModelV4) => `${models.indexOf(model)} ${model.modelId}`;
   const restLeft = (model: LanguageModelV4) => Math.max(0, (resting.get(keyOf(model)) ?? 0) - Date.now());
 
   return wrapLanguageModel({
@@ -116,27 +118,28 @@ export function withBackup(
     middleware: {
       specificationVersion: "v4",
       wrapStream: async ({ params }) => {
-        let last: LanguageModelV4 | undefined;
+        let left = models;
         let lastError: unknown;
-        for (let i = 1; i <= MAX_TRIES; i++) {
-          // Take turns, but prefer the model that can be asked soonest.
-          const first: LanguageModelV4 = last === main ? backup : main;
-          const second: LanguageModelV4 = first === main ? backup : main;
-          const model: LanguageModelV4 = restLeft(first) <= restLeft(second) ? first : second;
+        for (let i = 1; i <= models.length + 1; i++) {
+          const isLastTry = left.length === 0;
+          // The sort is stable, so models that are ready keep the order they were given in.
+          const model = [...(isLastTry ? models : left)].sort((a, b) => restLeft(a) - restLeft(b))[0]!;
+          left = left.filter((m) => m !== model);
           const wait = restLeft(model);
-          if (last && wait > LONGEST_WAIT_MS) throw lastError;
-          if (last && wait > 0) await sleep(wait, undefined, { signal: params.abortSignal });
+          if (lastError !== undefined && wait > 0) {
+            if (wait > LONGEST_WAIT_MS) throw lastError;
+            await sleep(wait, undefined, { signal: params.abortSignal });
+          }
           try {
-            const result = await streamOnceItAnswers(model, params, i === MAX_TRIES ? limitMs * 2 : limitMs);
+            const result = await streamOnceItAnswers(model, params, isLastTry ? limitMs * 2 : limitMs);
             resting.delete(keyOf(model));
-            return model === backup ? withModelName(result, backup.modelId) : result;
+            return model === main ? result : withModelName(result, model.modelId);
           } catch (err) {
             const { code } = classifyModelError(err);
             const status = APICallError.isInstance(err) && err.statusCode ? ` HTTP ${err.statusCode}` : "";
-            console.warn(`[Genie] ${model.modelId}: ${code}${status} (try ${i} of ${MAX_TRIES}).`);
+            console.warn(`[Genie] ${model.modelId}: ${code}${status} (try ${i} of ${models.length + 1}).`);
             if (params.abortSignal?.aborted || !BACKUP_CODES.has(code)) throw err;
             if (code === "MODEL_QUOTA_EXCEEDED") resting.set(keyOf(model), Date.now() + quotaRestMs(err));
-            last = model;
             lastError = err;
           }
         }
@@ -168,8 +171,12 @@ export function resolveLanguageModel(
         apiKey: appEnv.GOOGLE_GENERATIVE_AI_API_KEY,
       });
       const main = google(appEnv.AI_MODEL);
-      const backup = appEnv.AI_BACKUP_MODEL;
-      return backup && backup !== appEnv.AI_MODEL ? withBackup(main, google(backup), FIRST_OUTPUT_LIMIT_MS, restingModels) : main;
+      const backups = [...new Set(appEnv.AI_BACKUP_MODEL.split(",").map((id) => id.trim()))].filter(
+        (id) => id && id !== appEnv.AI_MODEL
+      );
+      return backups.length > 0
+        ? withBackup(main, backups.map((id) => google(id)), FIRST_OUTPUT_LIMIT_MS, restingModels)
+        : main;
     }
     case "anthropic": {
       if (!appEnv.ANTHROPIC_API_KEY) {

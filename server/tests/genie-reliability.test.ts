@@ -4,7 +4,7 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { and, eq, ne } from "drizzle-orm";
-import { quotaRestMs, withBackup } from "../src/agent/provider.js";
+import { quotaRestMs, resolveLanguageModel, withBackup } from "../src/agent/provider.js";
 import { buildGenieSystemPrompt } from "../src/agent/prompt.js";
 import { createApp } from "../src/app.js";
 import { createDbConnection, type DbConnection } from "../src/db/index.js";
@@ -232,4 +232,26 @@ it("reads the pause that Google asks for", () => {
   expect(quotaRestMs(new Error("Please retry in 12.5s."))).toBe(12_750);
   expect(quotaRestMs(new Error("GenerateRequestsPerDayPerProjectPerModel, retry in 3s"))).toBe(900_000);
   expect(quotaRestMs(new Error("429"))).toBe(20_000);
+});
+
+it("goes down the list of backups, and skips one that Google has retired", async () => {
+  const main = named("main", () => Promise.reject(new Error("429 per day")));
+  const retired = named("retired", () => Promise.reject(new Error("404 model not found")));
+  const works = named("works", answers);
+  const reader = (await withBackup(main, [retired, works], 50).doStream({ prompt })).stream.getReader();
+  expect((await reader.read()).value).toEqual({ type: "response-metadata", modelId: "works" });
+  expect([main, retired, works].map((m) => m.doStreamCalls.length)).toEqual([1, 1, 1]);
+});
+
+it("reads several backup models from AI_BACKUP_MODEL", () => {
+  const model = (AI_BACKUP_MODEL: string) =>
+    resolveLanguageModel({ ...testEnv, AI_PROVIDER: "google", GOOGLE_GENERATIVE_AI_API_KEY: "x", AI_MODEL: "a", AI_BACKUP_MODEL });
+  for (const list of ["", "a", " b , c,, a ", "b"]) expect((model(list) as { modelId: string }).modelId).toBe("a");
+});
+
+it("does not hide a rejected API key behind the backups", async () => {
+  const main = named("main", () => Promise.reject(new Error("401 api key not valid")));
+  const backup = named("backup", answers);
+  await expect(withBackup(main, [backup], 50).doStream({ prompt })).rejects.toThrow("401");
+  expect(backup.doStreamCalls).toHaveLength(0);
 });

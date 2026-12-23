@@ -31,7 +31,7 @@ const EnvSchema = z.object({
     .default("http://localhost:5173,http://localhost:3001,http://localhost:6274"),
   AI_PROVIDER: z.enum(["google", "anthropic", "openai"]).default("google"),
   AI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
-  // Google only. Used when AI_MODEL is busy or out of quota. Leave empty to turn it off.
+  // Google only. Used in this order when AI_MODEL is busy or out of quota. Commas between models, empty turns it off.
   AI_BACKUP_MODEL: z.string().optional().default(""),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional().default(""),
   ANTHROPIC_API_KEY: z.string().optional().default(""),
