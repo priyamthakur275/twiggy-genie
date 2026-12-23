@@ -114,7 +114,7 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 ## 8. Known Residual Risks & Limitations
 
 - `npm audit` reports 4 moderate advisories inside `drizzle-kit` (dev-time migration tool only; left unforced to avoid downgrading `drizzle-kit`).
-- Spoofed `X-Forwarded-For` headers did not bypass rate limits on Render Free (`TRUST_PROXY_HOPS=1`); testing from two separate external networks remains unverified from a single host.
+- Spoofed `X-Forwarded-For` headers did not bypass rate limits on Render Free (`TRUST_PROXY_HOPS=1`); login on mobile data (Wi-Fi off) succeeded, while a simultaneous 429 bucket-saturation check across two external networks has not been run yet.
 - The AI can still word something badly. Across the five eval reports in the README it broke no ordering rule, but it did name dishes that nobody sells. The code stops unsafe orders, not clumsy sentences.
 - Anyone who has a user's MCP token can order as that user until it runs out after 30 days. There is no page to cancel a token yet.
 - The shared demo account is public on purpose, so its cart and orders can be changed by any visitor.

@@ -310,7 +310,7 @@ Blueprint configuration is in [render.yaml](render.yaml):
 - **Build command:** `npm ci --include=dev && npm run build && npm run db:migrate:prod && npm run db:seed:prod` (Render Free has no pre-deploy step; migrations run over `DIRECT_DATABASE_URL`, unpooled, because `migrate.ts` holds a `pg_advisory_lock`).
 - **Start command:** `npm run start`
 - **Health check path:** `/` (**never `/api/health`**, which queries Postgres and would keep Neon awake all month, burning past its 100 free compute hours).
-- **Uptime monitor:** ping `https://<your-render-url>/` (not `/api/health`) every 10 minutes so Render Free stays warm without waking Neon.
+- **Uptime monitor:** ping `https://<your-render-url>/` (not `/api/health`) every 5 minutes (10 minutes is not offered on UptimeRobot Free) so Render Free stays warm without waking Neon. The live monitor is active on `https://twiggy-genie-l5l6.onrender.com/`. The free hours are shared by the whole Render workspace, so no second free web service should be added before 31 January 2027.
 
 Environment variables to enter directly in Render (never commit secrets):
 - `DATABASE_URL` — Neon **pooled** URL (`-pooler.` host, `?sslmode=require`)
@@ -335,4 +335,4 @@ Priyam built this project alone, with two AI tools. He set the direction, made t
 - **Antigravity** built the first version: the database, login, commerce code, MCP server, Genie and the first website. It also applied, tested and deployed every later change.
 - **Claude** reviewed that code and found bugs, which are listed in [SECURITY.md](SECURITY.md). It wrote the external MCP test suite, the eval cases and the judge. Later it wrote group orders, the home page, reorder, favourites, tracking pop-ups, weather, the backup models, Hindi search, the plain search without AI, the dish pictures and the current website design.
 
-Every change had to pass the type check, build, tests, external MCP suite and eval self-test before release. Still open: voice with a real microphone, and a check of `TRUST_PROXY_HOPS` from two networks.
+Every change had to pass the type check, build, tests, external MCP suite and eval self-test before release. Still open: voice with a real microphone, and a simultaneous 429 saturation check for `TRUST_PROXY_HOPS` across two networks (mobile-data login succeeded).
