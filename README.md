@@ -81,13 +81,13 @@ npm run db:seed
 npm run build
 ```
 
-Start the server (raise `EVAL_TOKEN_RATE_LIMIT_MAX` locally when running automated suites):
+Start the server and leave it running. The higher `EVAL_TOKEN_RATE_LIMIT_MAX` is for the automated suites:
 
 ```bash
 EVAL_TOKEN_RATE_LIMIT_MAX=1000 npm run start
 ```
 
-Check health:
+In a second terminal, check health:
 
 ```bash
 curl http://localhost:3001/api/health
@@ -243,20 +243,24 @@ Genie connects to the server's own `/mcp` endpoint with the user's bearer token 
 
 ## Testing & Evaluation
 
-### Typecheck, Unit & Integration Tests (Vitest), Build
+Run these in the order shown, after the [setup](#setup).
+
+### 1. Typecheck, build, then unit and integration tests (Vitest)
 
 ```bash
 npm run typecheck
-npm test
 npm run build
+npm test
 ```
 
+Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
+
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **19 test files, 233 passed (233)** (includes group-order, Genie, and provider tests).
+- `npm test`: **19 test files, 250 passed (250)** (includes group-order, Genie, and provider tests).
 
-### External MCP Contract Suite (`tests/contract/`)
+### 2. External MCP Contract Suite (`tests/contract/`)
 
-Runs a real Python MCP client (`mcp==2.3.0`) against `/mcp` with the server running (`EVAL_TOKEN_RATE_LIMIT_MAX=1000`):
+Runs a real Python MCP client (`mcp==2.3.0`) against `/mcp`. First start the server in another terminal with `EVAL_TOKEN_RATE_LIMIT_MAX=1000 npm run start`, and leave it running for step 3 too:
 
 ```bash
 python3 -m venv .venv
@@ -267,14 +271,14 @@ TWIGGY_BASE_URL=http://localhost:3001 python -m pytest tests/contract -q
 
 Latest verified result: **65 passed** (`tests/contract/` untouched).
 
-### Genie Eval Runner (`tests/evals/`)
+### 3. Genie Eval Runner (`tests/evals/`)
 
 50 cases: all 40 dataset intents + 10 extra adversarial cases (`tests/evals/extra_cases.json`).
 
 - Verify the judge itself (no API key needed):
   ```bash
   source .venv/bin/activate
-  python tests/evals/selftest_evals.py
+  TWIGGY_BASE_URL=http://localhost:3001 python tests/evals/selftest_evals.py
   ```
   It passes the honest agent on 50 of 50 cases and catches all 8 broken ones (`eager`, `liar`, `never_asks`, `wrong_dish`, `ignores_quantity`, `invents`, `stalls`, `no_quota`).
 - Run the real evals with `GOOGLE_GENERATIVE_AI_API_KEY` set in `.env`. This writes `EVAL_REPORT.md` and `eval_results.json`:
