@@ -151,3 +151,15 @@ it("pushes a friend's dish to the host's open page", async () => {
   expect((await reader.read()).value).toContain('"quantity":4');
   await reader.cancel();
 });
+
+it("tells pages open on the old group link when the host starts a new group", async () => {
+  const [host, friend] = [await person(), await person()];
+  const oldGroup = await startedBy(host);
+  const page = await fetch(`${base}/api${oldGroup}/stream`, { headers: friend.auth });
+  const reader = page.body!.pipeThrough(new TextDecoderStream()).getReader();
+  expect((await reader.read()).value).toContain('"status":"open"');
+  const nextGroup = await startedBy(host);
+  expect(nextGroup).not.toBe(oldGroup);
+  expect((await reader.read()).value).toContain('"status":"closed"');
+  await reader.cancel();
+});

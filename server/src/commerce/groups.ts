@@ -76,18 +76,21 @@ export async function startGroup(db: DbClient, auth: AuthContext, restaurantId: 
     throw new CommerceError(`${restaurant.name} does not deliver to your city.`, 422, "OUT_OF_DELIVERY_AREA");
   }
   const code = randomBytes(16).toString("base64url");
-  await db.transaction(async (tx) => {
-    await tx
+  const closedIds = await db.transaction(async (tx) => {
+    const closed = await tx
       .update(groupOrders)
       .set({ status: "closed" })
-      .where(and(eq(groupOrders.hostUserId, auth.userId), eq(groupOrders.status, "open")));
+      .where(and(eq(groupOrders.hostUserId, auth.userId), eq(groupOrders.status, "open")))
+      .returning({ id: groupOrders.id });
     await tx.insert(groupOrders).values({
       code,
       hostUserId: auth.userId,
       restaurantId,
       closesAt: new Date(Date.now() + OPEN_FOR_MS),
     });
+    return closed.map((g) => g.id);
   });
+  for (const id of closedIds) groupChanges.emit(id);
   return viewGroup(db, auth, code);
 }
 

@@ -107,7 +107,9 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <p className="mt-1 text-[0.95rem] text-soft">Friends sign in first. They see first names and dishes, never your address or allergies.</p>
+          <p className="mt-1 text-[0.95rem] text-soft">
+            Friends sign in first. Your diet and allergy rules apply to every dish in this group, without showing them to friends. They see first names and dishes, never your address, diet, or allergies.
+          </p>
         </div>
       )}
 
