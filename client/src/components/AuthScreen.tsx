@@ -35,7 +35,12 @@ function Example() {
   );
 }
 
-export function AuthScreen({ onAuthenticated }: { onAuthenticated: (res: AuthResponse) => void }) {
+interface AuthScreenProps {
+  onAuthenticated: (res: AuthResponse) => void;
+  joiningGroup: boolean;
+}
+
+export function AuthScreen({ onAuthenticated, joiningGroup }: AuthScreenProps) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -76,7 +81,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (res: AuthRes
 
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.15fr_1fr]">
-      <section className="flex flex-col justify-between gap-10 bg-leaf px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12">
+      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-leaf px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
         <p className="sign text-2xl text-turmeric">Twiggy Genie</p>
         <div>
           <h1 className="sign max-w-[13ch] text-[clamp(2.6rem,6.2vw,5rem)]">Say what you feel like eating.</h1>
@@ -89,6 +94,11 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (res: AuthRes
 
       <section className="flex flex-col justify-center bg-white px-5 py-10 sm:px-10 lg:px-16">
         <div className="mx-auto w-full max-w-md">
+          {joiningGroup && (
+            <p className="mb-5 rounded-lg bg-turmeric px-4 py-3 font-semibold text-ink">
+              You are joining a group order. Log in or sign up to add your dishes.
+            </p>
+          )}
           <h2 className="sign text-3xl">{signingUp ? "Create your account" : "Log in"}</h2>
           <p className="mt-1.5 text-soft">
             {signingUp ? "Already have one?" : "New here?"}{" "}

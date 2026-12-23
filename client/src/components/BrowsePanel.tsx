@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Clock, Search, Star } from "lucide-react";
+import { ArrowLeft, Clock, Search, Star, Users } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type CartData, type MenuData, type SearchData } from "../api";
 import { DishRow } from "./DishRow";
@@ -15,11 +15,12 @@ interface BrowsePanelProps {
   cart: CartData | null;
   addingDish: string | null;
   onAddDish: (dishId: string) => void;
+  onStartGroup: (restaurantId: string) => void;
 }
 
 const problem = (err: unknown) => (err instanceof ApiError ? err.message : "Could not reach the server. Try again.");
 
-export function BrowsePanel({ profile, cart, addingDish, onAddDish }: BrowsePanelProps) {
+export function BrowsePanel({ profile, cart, addingDish, onAddDish, onStartGroup }: BrowsePanelProps) {
   const [filters, setFilters] = useState(NO_FILTERS);
   const [found, setFound] = useState<SearchData | null>(null);
   const [menu, setMenu] = useState<MenuData | null>(null);
@@ -81,6 +82,12 @@ export function BrowsePanel({ profile, cart, addingDish, onAddDish }: BrowsePane
           <div className="mt-4">
             <Notice tone="info">This restaurant is closed right now and cannot take orders.</Notice>
           </div>
+        )}
+        {restaurant.is_open && (
+          <button type="button" onClick={() => onStartGroup(restaurant.restaurant_id)} className={`${quietButton} mt-4`}>
+            <Users aria-hidden="true" className="h-4 w-4" />
+            Order with friends
+          </button>
         )}
         {menu.filtered_out_count > 0 && (
           <p className="mt-4 font-medium">
@@ -145,8 +152,23 @@ export function BrowsePanel({ profile, cart, addingDish, onAddDish }: BrowsePane
             className={`${field} pl-10`}
           />
         </label>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {choice("cuisine", "Any cuisine", CUISINES.map((c) => [c, c]))}
+        <div role="group" aria-label="Cuisine" className="no-bar flex gap-2 overflow-x-auto py-1 sm:flex-wrap">
+          {CUISINES.map((c) => {
+            const on = filters.cuisine === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={on}
+                onClick={() => set("cuisine")(on ? "" : c)}
+                className={`min-h-11 shrink-0 rounded-full border px-4 font-medium ${on ? "border-leaf bg-leaf text-white" : "border-line hover:border-leaf"}`}
+              >
+                {c}
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {choice("max_price", "Any price", [["150", "Under ₹150"], ["250", "Under ₹250"], ["400", "Under ₹400"]])}
           {choice("max_eta_minutes", "Any time", [["30", "Within 30 min"], ["45", "Within 45 min"], ["60", "Within 60 min"]])}
           {choice("min_rating", "Any rating", [["4", "Rated 4+"], ["4.5", "Rated 4.5+"]])}
