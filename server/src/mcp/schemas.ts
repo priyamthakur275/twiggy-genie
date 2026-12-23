@@ -17,6 +17,7 @@ export const TrustCheckSchema = z.object({
     "restaurant",
     "budget",
     "eta",
+    "address",
     "quantity",
     "confirmation",
   ]),
@@ -134,6 +135,9 @@ export const SearchRestaurantsToolOutput = {
   shown: z.number(),
   more_available: z.number(),
   empty_reason: z.string().nullable(),
+  alternatives: z
+    .array(McpRestaurantSummarySchema)
+    .describe("Filled only when nothing matched: other dishes that are safe for this user and on sale now. If you suggest something else, name only these."),
   applied_filters: z.object({
     city: CitySchema,
     cuisine: z.string().nullable(),

@@ -4,7 +4,7 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { and, eq, ne } from "drizzle-orm";
-import { withBackup } from "../src/agent/provider.js";
+import { quotaRestMs, withBackup } from "../src/agent/provider.js";
 import { buildGenieSystemPrompt } from "../src/agent/prompt.js";
 import { createApp } from "../src/app.js";
 import { createDbConnection, type DbConnection } from "../src/db/index.js";
@@ -125,4 +125,111 @@ it("does not offer a dessert shop called Biryani Express to someone who wants bi
     for (const r of await search(query)) expect(r.matching_dishes.every((d) => d.name.includes("Biryani")), `${query}: ${r.name}`).toBe(true);
   }
   expect((await search("Biryani Express 31")).map((r) => r.name)).toEqual(["Biryani Express 31"]);
+});
+
+it("stops when the user stops: no later tool runs, and the chat says so", async () => {
+  const { body } = await request(app).post("/api/eval/token").send({ diet: "veg", allergens: [], city: "Bengaluru", budget: 5000 });
+  const auth = { Authorization: `Bearer ${body.token}` };
+  const [dish] = (await request(app).get("/api/restaurants").query({ query: "dosa" }).set(auth)).body.restaurants[0].matching_dishes;
+  const usage = { inputTokens: { total: 1 }, outputTokens: { total: 1 } } as never;
+  // It starts to answer, waits until it is stopped, and then still tries to fill the cart.
+  const model = new MockLanguageModelV4({
+    doStream: async ({ abortSignal }) => ({
+      stream: new ReadableStream<LanguageModelV4StreamPart>({
+        start(out) {
+          chunks.forEach((c) => out.enqueue(c));
+          abortSignal!.addEventListener("abort", () => {
+            out.enqueue({ type: "tool-call", toolCallId: "late", toolName: "add_to_cart", input: JSON.stringify({ dish_id: dish.dish_id, quantity: 1 }) });
+            out.enqueue({ type: "finish", finishReason: { unified: "tool-calls", raw: "x" }, usage });
+            out.close();
+          });
+        },
+      }),
+    }),
+  });
+  const server = createApp(conn.db, testEnv, { modelOverride: model }).listen(0);
+  try {
+    const { port } = server.address() as { port: number };
+    const stop = new AbortController();
+    const res = await fetch(`http://127.0.0.1:${port}/api/chat`, {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "add a dosa" }),
+      signal: stop.signal,
+    });
+    const reader = res.body!.getReader();
+    let seen = "";
+    while (!seen.includes("event: text")) seen += new TextDecoder().decode((await reader.read()).value);
+    stop.abort();
+
+    const { sessions } = (await request(app).get("/api/chat/sessions").set(auth)).body;
+    await vi.waitFor(async () => {
+      const { messages } = (await request(app).get(`/api/chat/sessions/${sessions[0].id}`).set(auth)).body;
+      expect(messages.at(-1).content).toContain("You stopped this reply. No order was placed.");
+    }, 5000);
+    expect((await request(app).get("/api/cart").set(auth)).body.items).toEqual([]);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+it("says why a cart from another city cannot be ordered", async () => {
+  const { body } = await request(app).post("/api/eval/token").send({ diet: "veg", allergens: [], city: "Bengaluru", budget: 5000 });
+  const auth = { Authorization: `Bearer ${body.token}` };
+  const [dish] = (await request(app).get("/api/restaurants").query({ query: "dosa" }).set(auth)).body.restaurants[0].matching_dishes;
+  await request(app).post("/api/cart/items").set(auth).send({ dish_id: dish.dish_id, quantity: 1 });
+  await request(app).patch("/api/profile").set(auth).send({ city: "Delhi", address: "Saket" });
+  const { safety_receipt } = (await request(app).get("/api/cart").set(auth)).body;
+  expect(safety_receipt.eligible).toBe(false);
+  expect(safety_receipt.checks.find((c: { key: string }) => c.key === "address")).toMatchObject({ passed: false, detail: expect.stringContaining("your address is in Delhi") });
+});
+
+it("offers real, safe dishes within the same limits when nothing matches", async () => {
+  const { body } = await request(app).post("/api/eval/token").send({ diet: "nonveg", allergens: ["shellfish"], city: "Mumbai", budget: 500 });
+  const search = async (args: object) => {
+    const res = await request(app)
+      .post("/mcp")
+      .set({ Authorization: `Bearer ${body.token}`, Accept: "application/json, text/event-stream" })
+      .send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search_restaurants", arguments: args } });
+    return JSON.parse(res.text.match(/^data: (.*)$/m)?.[1] ?? res.text).result.structuredContent;
+  };
+  const none = await search({ query: "prawn curry", max_price: 300 });
+  expect(none.restaurants).toEqual([]);
+  expect(none.alternatives.length).toBeGreaterThan(0);
+  for (const { dishes } of none.alternatives) {
+    expect(dishes[0].allergens).not.toContain("shellfish");
+    expect(dishes[0].price).toBeLessThanOrEqual(300);
+  }
+  expect((await search({ query: "chicken" })).alternatives).toEqual([]);
+});
+
+const named = (modelId: string, doStream: () => Promise<never> | Promise<{ stream: ReadableStream<LanguageModelV4StreamPart> }>) => new MockLanguageModelV4({ modelId, doStream });
+const answers = () => Promise.resolve({ stream: simulateReadableStream({ chunks }) });
+
+it("does not keep asking a model that is out of quota for the day", async () => {
+  const main = named("main", () => Promise.reject(new Error("429 quota exceeded: GenerateRequestsPerDay")));
+  const backup = named("backup", answers);
+  const resting = new Map<string, number>();
+  for (let i = 0; i < 3; i++) await withBackup(main, backup, 50, resting).doStream({ prompt });
+  expect([main.doStreamCalls.length, backup.doStreamCalls.length]).toEqual([1, 3]);
+});
+
+it("waits for a short quota pause, and gives up at once when the wait is long", async () => {
+  let calls = 0;
+  const main = named("main", () => Promise.reject(new Error("429 per day")));
+  const busy = named("backup", () => (++calls === 1 ? Promise.reject(new Error("429. Please retry in 0.05s.")) : answers()));
+  await withBackup(main, busy, 50).doStream({ prompt });
+  expect([main.doStreamCalls.length, busy.doStreamCalls.length]).toEqual([1, 2]);
+
+  const empty = named("backup", () => Promise.reject(new Error("429 per day")));
+  const started = Date.now();
+  await expect(withBackup(main, empty, 50).doStream({ prompt })).rejects.toThrow("429");
+  expect(Date.now() - started).toBeLessThan(1000);
+});
+
+it("reads the pause that Google asks for", () => {
+  expect(quotaRestMs(new Error("Please retry in 12.5s."))).toBe(12_750);
+  expect(quotaRestMs(new Error("GenerateRequestsPerDayPerProjectPerModel, retry in 3s"))).toBe(900_000);
+  expect(quotaRestMs(new Error("429"))).toBe(20_000);
 });

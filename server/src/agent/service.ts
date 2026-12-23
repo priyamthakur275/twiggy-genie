@@ -60,6 +60,8 @@ export interface RunGenieTurnOptions {
   modelOverride?: LanguageModel;
   maxSteps?: number;
   emit: (event: ChatSseEvent) => void;
+  /** Aborted when the user stops the reply. No tool runs after that. */
+  signal?: AbortSignal;
 }
 
 const DEFAULT_MAX_STEPS = 10;
@@ -292,7 +294,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       return;
     }
     await saveReply(
-      [fullText.trim(), "(The AI model stopped before finishing this reply. No order was placed.)"]
+      [fullText.trim(), opts.signal?.aborted ? "(You stopped this reply. No order was placed.)" : "(The AI model stopped before finishing this reply. No order was placed.)"]
         .filter(Boolean)
         .join("\n\n")
     );
@@ -323,6 +325,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
           }
         ),
         execute: async (args, execOpts) => {
+          if (opts.signal?.aborted) throw new Error("Stopped by the user");
           const callId = execOpts.toolCallId || `call_${++toolCallSeq}`;
           opts.emit({
             event: "tool_call",
@@ -412,7 +415,9 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       messages: modelMessages,
       tools: aiTools,
       stopWhen: stepCountIs(maxSteps),
-      abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      // withBackup has already tried three times.
+      maxRetries: 1,
+      abortSignal: AbortSignal.any([AbortSignal.timeout(MODEL_TIMEOUT_MS), ...(opts.signal ? [opts.signal] : [])]),
     });
 
     let streamError: unknown = null;
@@ -424,7 +429,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       } else if (part.type === "error") {
         streamError = part.error;
       } else if (part.type === "abort") {
-        streamError = new Error("Model timeout");
+        streamError = new Error(opts.signal?.aborted ? "Stopped by the user" : "Model timeout");
       }
     }
 

@@ -34,9 +34,25 @@ function compactDish(d: PublicDish) {
  */
 export function compactSearchResult(
   res: SearchRestaurantsResult,
-  maxDishesPerRestaurant: number = DEFAULT_MAX_DISHES_PER_RESTAURANT
+  /** What the user can have when nothing matched. */
+  instead: SearchRestaurantsResult["restaurants"] = []
 ): Record<string, unknown> {
-  const compactRestaurants = res.restaurants.map((r) => ({
+  const compactRestaurants = compactRestaurantList(res.restaurants, DEFAULT_MAX_DISHES_PER_RESTAURANT);
+
+  return {
+    restaurants: compactRestaurants,
+    total: res.total,
+    shown: compactRestaurants.length,
+    more_available: Math.max(0, res.total - compactRestaurants.length),
+    empty_reason: res.empty_reason,
+    alternatives: compactRestaurantList(instead, 1),
+    applied_filters: res.applied_filters,
+    allergen_disclaimer: res.allergen_disclaimer,
+  };
+}
+
+function compactRestaurantList(restaurants: SearchRestaurantsResult["restaurants"], maxDishes: number) {
+  return restaurants.map((r) => ({
     restaurant_id: r.restaurant_id,
     name: r.name,
     city: r.city,
@@ -49,19 +65,9 @@ export function compactSearchResult(
     safe_dish_count: r.safe_dish_count,
     min_dish_price: r.min_dish_price,
     dishes: r.matching_dishes
-      .slice(0, maxDishesPerRestaurant)
+      .slice(0, maxDishes)
       .map(compactDish),
   }));
-
-  return {
-    restaurants: compactRestaurants,
-    total: res.total,
-    shown: compactRestaurants.length,
-    more_available: Math.max(0, res.total - compactRestaurants.length),
-    empty_reason: res.empty_reason,
-    applied_filters: res.applied_filters,
-    allergen_disclaimer: res.allergen_disclaimer,
-  };
 }
 
 /**

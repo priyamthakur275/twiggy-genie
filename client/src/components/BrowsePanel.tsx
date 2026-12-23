@@ -8,7 +8,7 @@ import type { BrowseStart } from "./HomePanel";
 import { FavouriteButton, LoadingCards, RestaurantCard } from "./RestaurantCard";
 import { allergenName, chip, CUISINES, DIET_NAMES, field, Notice, quietButton } from "./ui";
 
-const NO_FILTERS = { query: "", cuisine: "", max_price: "", min_rating: "", max_eta_minutes: "", spice_min: "" };
+const NO_FILTERS = { query: "", cuisine: "", diet: "", max_price: "", min_rating: "", max_eta_minutes: "", spice_min: "" };
 
 const SORTS: Record<string, [label: string, order: (a: RestaurantData, b: RestaurantData) => number]> = {
   rating: ["Sort: rating", (a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes],
@@ -17,12 +17,21 @@ const SORTS: Record<string, [label: string, order: (a: RestaurantData, b: Restau
   distance: ["Sort: distance", (a, b) => a.distance_km - b.distance_km],
 };
 
+/** Stricter diets than your own. The server never lets a filter relax the saved diet. */
+const STRICTER: Record<PublicProfile["diet"], Array<[diet: string, label: string]>> = {
+  nonveg: [["veg", "Veg only"], ["eggetarian", "Veg and egg"], ["jain", "Jain only"]],
+  eggetarian: [["veg", "Veg only"], ["jain", "Jain only"]],
+  veg: [["jain", "Jain only"]],
+  jain: [],
+};
+
 const DISH_FILTERS: Array<[label: string, fits: (d: DishData) => boolean]> = [
   ["Rated 4+", (d) => d.rating >= 4],
   ["Under ₹200", (d) => d.price < 200],
   ["Not spicy", (d) => d.spice_level === 0],
   ["Spicy", (d) => d.spice_level >= 3],
-  ["Jain", (d) => d.jain_friendly],
+  ["Veg", (d) => d.veg_type === "veg"],
+  ["Jain", (d) => d.veg_type === "veg" && d.jain_friendly],
 ];
 
 interface BrowsePanelProps {
@@ -80,7 +89,7 @@ export function BrowsePanel(props: BrowsePanelProps) {
     try {
       setMenu(await api.getMenu(id));
       setMenuQuery(filters.query);
-      setDishFilters([]);
+      setDishFilters(filters.diet === "veg" ? ["Veg"] : filters.diet === "jain" ? ["Jain"] : []);
       window.scrollTo({ top: 0 });
     } catch (err) {
       setError(problem(err));
@@ -164,7 +173,7 @@ export function BrowsePanel(props: BrowsePanelProps) {
             <input type="search" value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder="Search this menu" className={`${field} pl-10`} />
           </label>
           <div role="group" aria-label="Show only" className="no-bar mt-2 flex gap-2 overflow-x-auto py-1 sm:flex-wrap">
-            {DISH_FILTERS.map(([label]) => {
+            {DISH_FILTERS.filter(([label]) => label !== "Veg" || profile.diet === "nonveg" || profile.diet === "eggetarian").map(([label]) => {
               const on = dishFilters.includes(label);
               return (
                 <button key={label} type="button" aria-pressed={on} onClick={() => setDishFilters(on ? dishFilters.filter((f) => f !== label) : [...dishFilters, label])} className={chip(on)}>
@@ -269,6 +278,11 @@ export function BrowsePanel(props: BrowsePanelProps) {
           <button type="button" aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)} className={chip(openOnly)}>
             Open now
           </button>
+          {STRICTER[profile.diet].map(([diet, label]) => (
+            <button key={diet} type="button" aria-pressed={filters.diet === diet} onClick={() => set("diet")(filters.diet === diet ? "" : diet)} className={chip(filters.diet === diet)}>
+              {label}
+            </button>
+          ))}
           <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)} className={`${chip(savedOnly)} inline-flex items-center gap-1.5`}>
             <Heart aria-hidden="true" className="h-4 w-4" />
             Favourites

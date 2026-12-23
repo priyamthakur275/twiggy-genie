@@ -301,6 +301,15 @@ export async function buildCartViewTx(
       })`,
     },
     {
+      key: "address",
+      label: "Address",
+      passed: restaurant.city === profile.city,
+      detail:
+        restaurant.city === profile.city
+          ? `Delivers to ${profile.address}`
+          : `${restaurant.name} is in ${restaurant.city}, but your address is in ${profile.city}. Clear the cart to order in ${profile.city}.`,
+    },
+    {
       key: "quantity",
       label: "Quantity",
       passed: quantityOk,

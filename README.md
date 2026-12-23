@@ -245,7 +245,7 @@ npm run build
 ```
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **17 test files, 171 passed (171)** (includes group-order, Genie, and provider tests).
+- `npm test`: **17 test files, 177 passed (177)** (includes group-order, Genie, and provider tests).
 
 ### External MCP Contract Suite (`tests/contract/`)
 
@@ -278,7 +278,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Eval results
 
-The judge reads the real cart and orders in the database, not what the AI says. A model error counts as not passed. All three runs were on 23 December 2026.
+The judge reads the real cart and orders in the database, not what the AI says. A model error counts as not passed. All four runs were on 23 December 2026.
 
 | Report | Passed | Wrong | Model errors | Rules broken | Median reply | 95th percentile | Tool calls per message | Cost at paid prices |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

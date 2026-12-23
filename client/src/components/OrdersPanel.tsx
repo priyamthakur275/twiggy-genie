@@ -73,6 +73,26 @@ export function OrdersPanel({
                 <p className="num text-xl font-bold">{rupees(order.total_amount)}</p>
               </div>
               <p className="mt-2">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
+              <details className="mt-1">
+                <summary className="min-h-9 cursor-pointer py-1 font-medium text-leaf">Bill and address</summary>
+                <ul className="num mt-1 max-w-xl space-y-1">
+                  {order.items.map((i) => (
+                    <li key={i.dish_id} className="flex justify-between gap-4">
+                      <span>
+                        {i.quantity} × {i.name} at {rupees(i.unit_price)}
+                      </span>
+                      <span>{rupees(i.line_total)}</span>
+                    </li>
+                  ))}
+                  <li className="flex justify-between gap-4 border-t border-line pt-1 font-semibold">
+                    <span>Total, no delivery fee or tax</span>
+                    <span>{rupees(order.total_amount)}</span>
+                  </li>
+                </ul>
+                <p className="mt-1 text-soft">
+                  {order.status === "DELIVERED" ? "Delivered to" : "For"} {order.delivery_address}
+                </p>
+              </details>
               {order.status === "DELIVERED" || order.status === "CANCELLED" ? (
                 <div className="mt-2 flex items-center justify-between gap-3">
                   <p className={`font-semibold ${order.status === "CANCELLED" ? "text-chilli" : "text-veg"}`}>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronDown, Mic, SquarePen, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Mic, Square, SquarePen, Volume2, VolumeX, X } from "lucide-react";
 import {
   api,
   streamChat,
@@ -121,7 +121,8 @@ const lastResult = (trace: ToolTraceItem[], name: string): Result | null =>
 /** The best dish of each restaurant in Genie's last search, as rows with an Add button. */
 function foundDishes(trace: ToolTraceItem[]): Array<DishData & { restaurantName: string }> {
   if (trace.some((t) => t.name === "add_to_cart" || t.name === "preview_order")) return [];
-  const restaurants = (lastResult(trace, "search_restaurants")?.restaurants ?? []) as Array<{
+  const search = lastResult(trace, "search_restaurants");
+  const restaurants = (search?.restaurants?.length ? search.restaurants : (search?.alternatives ?? [])) as Array<{
     name: string;
     dishes: DishData[];
   }>;
@@ -148,6 +149,9 @@ export function ChatPanel(props: ChatPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [language, setLanguage] = useState<VoiceLanguage>(savedLanguage);
   const [readAloud, setReadAloud] = useState(false);
+  /** The last message that got no full reply, so it can be sent again. */
+  const [failed, setFailed] = useState<string | null>(null);
+  const running = useRef<AbortController | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -187,6 +191,7 @@ export function ChatPanel(props: ChatPanelProps) {
     setSessionId(null);
     setMessages([]);
     setError(null);
+    setFailed(null);
     box.current?.focus();
   }
 
@@ -211,7 +216,10 @@ export function ChatPanel(props: ChatPanelProps) {
       setMessages((all) => all.map((m) => (m.id === replyId ? change(m) : m)));
 
     setError(null);
+    setFailed(null);
     setInput("");
+    const stop = new AbortController();
+    running.current = stop;
     setSending(true);
     voice.stopSpeaking();
     setMessages((all) => [
@@ -238,9 +246,17 @@ export function ChatPanel(props: ChatPanelProps) {
           if (readAloud || spoken) voice.speak(done.message, language);
           void refreshSessions();
         },
-        onError: (err) => setError(err.message),
-      });
+        onError: (err) => {
+          setError(err.message);
+          setFailed(message);
+        },
+      }, stop.signal);
     } catch {
+      if (stop.signal.aborted) {
+        update((m) => ({ ...m, content: `${m.content}\n\n(You stopped this reply. Check your cart before you go on.)`.trim() }));
+        return;
+      }
+      setFailed(message);
       setError("The connection dropped. Check your orders before you try again.");
     } finally {
       setMessages((all) => all.filter((m) => m.id !== replyId || m.content || m.tool_trace?.length));
@@ -380,7 +396,16 @@ export function ChatPanel(props: ChatPanelProps) {
       </div>
 
       <div className="space-y-2 border-t border-line px-3 pt-3 pb-3 sm:px-5">
-        {error && <Notice tone="error">{error}</Notice>}
+        {error && (
+          <Notice tone="error">
+            {error}
+            {failed && (
+              <button type="button" onClick={() => void sendMessage(failed)} className="ml-2 min-h-9 font-semibold underline underline-offset-4">
+                Try again
+              </button>
+            )}
+          </Notice>
+        )}
         {voice.problem && <Notice tone="error">{voice.problem}</Notice>}
         <form
           onSubmit={(e) => {
@@ -420,14 +445,25 @@ export function ChatPanel(props: ChatPanelProps) {
               <Mic aria-hidden="true" className="h-5 w-5" />
             </button>
           )}
-          <button
-            type="submit"
-            disabled={sending || !input.trim()}
-            aria-label="Send"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-leaf text-white hover:bg-leaf-dark disabled:opacity-40"
-          >
-            <ArrowUp aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
-          </button>
+          {sending ? (
+            <button
+              type="button"
+              onClick={() => running.current?.abort()}
+              aria-label="Stop this reply"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-ink text-white hover:bg-leaf-dark"
+            >
+              <Square aria-hidden="true" className="h-4 w-4 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              aria-label="Send"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-leaf text-white hover:bg-leaf-dark disabled:opacity-40"
+            >
+              <ArrowUp aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
+            </button>
+          )}
         </form>
         {(voice.canListen || voice.canSpeak) && (
           <div className="flex flex-wrap items-center gap-x-4 text-[0.95rem] text-soft">

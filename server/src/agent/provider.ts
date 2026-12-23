@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { APICallError, wrapLanguageModel, type LanguageModel } from "ai";
 import type { LanguageModelV4, LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
@@ -78,39 +79,68 @@ function withModelName(
   return { ...result, stream: result.stream.pipeThrough(addName) };
 }
 
+const MAX_TRIES = 3;
+const LONGEST_WAIT_MS = 12_000;
+const DAILY_QUOTA_REST_MS = 15 * 60 * 1000;
+const QUOTA_REST_MS = 20_000;
+
+/** A model, and the time when it may be asked again. Shared, so a used-up quota is not discovered on every call. */
+type Resting = Map<string, number>;
+const restingModels: Resting = new Map();
+
+/** How long to leave a model alone after a quota error. Google says it in the error. */
+export function quotaRestMs(err: unknown): number {
+  const text = `${err instanceof Error ? err.message : err} ${APICallError.isInstance(err) ? (err.responseBody ?? "") : ""}`;
+  if (/per ?day/i.test(text)) return DAILY_QUOTA_REST_MS;
+  const seconds = Number(text.match(/retry in ([\d.]+)s/i)?.[1] ?? text.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1]);
+  return seconds > 0 ? Math.ceil(seconds * 1000) + 250 : QUOTA_REST_MS;
+}
+
 /**
- * Sends a model call to `backup` when `main` is busy, out of quota or silent for too long, and
- * then gives `main` one last, longer try. Google counts the free quota per model, so the backup
- * has its own. It switches only before a model has said or called anything, so no text or tool
- * call can happen twice.
+ * Answers with `main`, and with `backup` when `main` is busy, out of quota or silent for too long.
+ * Google counts the free quota per model, so the backup has its own. There are three tries in all.
+ * A model that is out of quota rests, and the last try waits for it if the wait is short.
+ * It switches only before a model has said or called anything, so nothing can happen twice.
  */
 export function withBackup(
   main: LanguageModelV4,
   backup: LanguageModelV4,
-  limitMs = FIRST_OUTPUT_LIMIT_MS
+  limitMs = FIRST_OUTPUT_LIMIT_MS,
+  resting: Resting = new Map()
 ): LanguageModelV4 {
+  const keyOf = (model: LanguageModelV4) => `${model === main ? "main" : "backup"} ${model.modelId}`;
+  const restLeft = (model: LanguageModelV4) => Math.max(0, (resting.get(keyOf(model)) ?? 0) - Date.now());
+
   return wrapLanguageModel({
     model: main,
     middleware: {
       specificationVersion: "v4",
       wrapStream: async ({ params }) => {
-        const tries = [
-          { model: main, limit: limitMs },
-          { model: backup, limit: limitMs },
-          { model: main, limit: limitMs * 2 },
-        ];
-        for (const [i, { model, limit }] of tries.entries()) {
+        let last: LanguageModelV4 | undefined;
+        let lastError: unknown;
+        for (let i = 1; i <= MAX_TRIES; i++) {
+          // Take turns, but prefer the model that can be asked soonest.
+          const first: LanguageModelV4 = last === main ? backup : main;
+          const second: LanguageModelV4 = first === main ? backup : main;
+          const model: LanguageModelV4 = restLeft(first) <= restLeft(second) ? first : second;
+          const wait = restLeft(model);
+          if (last && wait > LONGEST_WAIT_MS) throw lastError;
+          if (last && wait > 0) await sleep(wait, undefined, { signal: params.abortSignal });
           try {
-            const result = await streamOnceItAnswers(model, params, limit);
+            const result = await streamOnceItAnswers(model, params, i === MAX_TRIES ? limitMs * 2 : limitMs);
+            resting.delete(keyOf(model));
             return model === backup ? withModelName(result, backup.modelId) : result;
           } catch (err) {
             const { code } = classifyModelError(err);
             const status = APICallError.isInstance(err) && err.statusCode ? ` HTTP ${err.statusCode}` : "";
-            console.warn(`[Genie] ${model.modelId}: ${code}${status} (try ${i + 1} of ${tries.length}).`);
-            if (params.abortSignal?.aborted || !BACKUP_CODES.has(code) || i === tries.length - 1) throw err;
+            console.warn(`[Genie] ${model.modelId}: ${code}${status} (try ${i} of ${MAX_TRIES}).`);
+            if (params.abortSignal?.aborted || !BACKUP_CODES.has(code)) throw err;
+            if (code === "MODEL_QUOTA_EXCEEDED") resting.set(keyOf(model), Date.now() + quotaRestMs(err));
+            last = model;
+            lastError = err;
           }
         }
-        throw new AgentModelError("MODEL_BUSY", "The AI model is temporarily busy.");
+        throw lastError;
       },
     },
   });
@@ -139,7 +169,7 @@ export function resolveLanguageModel(
       });
       const main = google(appEnv.AI_MODEL);
       const backup = appEnv.AI_BACKUP_MODEL;
-      return backup && backup !== appEnv.AI_MODEL ? withBackup(main, google(backup)) : main;
+      return backup && backup !== appEnv.AI_MODEL ? withBackup(main, google(backup), FIRST_OUTPUT_LIMIT_MS, restingModels) : main;
     }
     case "anthropic": {
       if (!appEnv.ANTHROPIC_API_KEY) {

@@ -22,6 +22,7 @@ const passedText = (cart: CartData): Record<string, string> => ({
   budget: `Within your usual ${rupees(cart.budget_limit)}`,
   restaurant: `${cart.restaurant?.name} is open`,
   eta: `Reaches you in about ${cart.eta_minutes} min`,
+  quantity: `${cart.item_count} ${cart.item_count === 1 ? "item" : "items"}, within the limit of 50 each`,
 });
 
 export function CartPanel({
@@ -41,7 +42,10 @@ export function CartPanel({
   const summary = useRef<HTMLDivElement>(null);
   const waitingFor = (secondStep ?? preview)?.confirmation_id;
   useEffect(() => {
-    if (waitingFor) summary.current?.focus();
+    if (!waitingFor) return;
+    summary.current?.focus({ preventScroll: true });
+    // Centred, because on a phone the bottom bar covers the last lines of the page.
+    summary.current?.scrollIntoView({ block: "center" });
   }, [waitingFor]);
 
   function keepEditing() {
@@ -143,8 +147,8 @@ export function CartPanel({
     );
   }
 
-  // The buttons below already show the confirmation step.
-  const checks = (preview ?? cart).safety_receipt.checks.filter((c) => c.key !== "confirmation" && c.key !== "quantity");
+  // The confirmation has its own line below, with the time it runs out.
+  const checks = (preview ?? cart).safety_receipt.checks.filter((c) => c.key !== "confirmation");
   const waiting = secondStep ?? preview;
   const stepper = "flex h-9 w-9 items-center justify-center rounded-md hover:bg-turmeric disabled:opacity-50";
 
@@ -168,7 +172,10 @@ export function CartPanel({
             <VegMark type={item.veg_type} />
             <div className="min-w-0 flex-1">
               <p className="leading-tight font-semibold">{item.name}</p>
-              <p className="num text-[0.95rem]">{rupees(item.line_total)}</p>
+              <p className="num text-[0.95rem]">
+                {rupees(item.line_total)}
+                {item.quantity > 1 && <span className="text-soft"> ({rupees(item.unit_price)} each)</span>}
+              </p>
             </div>
             <div className="num flex shrink-0 items-center font-semibold">
               <button
@@ -201,7 +208,7 @@ export function CartPanel({
         <span>Total</span>
         <strong className="sign text-3xl">{rupees(cart.total_amount)}</strong>
       </p>
-      <p className="mt-1 text-[0.95rem]">No delivery fee or tax added. To {cart.delivery_address}</p>
+      <p className="mt-1 text-[0.95rem]">No delivery fee or tax added.</p>
 
       <ul className="slip-rule mt-4 space-y-1 pt-3 text-[0.95rem]">
         {checks.map((check) => (
@@ -215,6 +222,10 @@ export function CartPanel({
           </li>
         ))}
       </ul>
+
+      <p className="mt-2 text-[0.95rem] text-soft">
+        Allergies are checked against what each restaurant lists. If an allergy is serious, ask the restaurant too.
+      </p>
 
       <div className="mt-4 space-y-2">
         {error && <Notice tone="error">{error}</Notice>}
@@ -233,6 +244,10 @@ export function CartPanel({
             onKeyDown={(e) => e.key === "Escape" && !busy && keepEditing()}
             className="space-y-2 outline-none"
           >
+            <p className="num text-[0.95rem] font-medium">
+              Checked and ready. This price holds until{" "}
+              {new Date(waiting.expires_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}.
+            </p>
             <button type="button" disabled={busy} onClick={() => void handleConfirm(waiting.confirmation_id)} className={`${orderButton} w-full text-lg`}>
               {busy ? "Placing your order…" : `${secondStep ? "Yes, I am sure. Pay" : "Place order for"} ${rupees(waiting.total_amount)}`}
             </button>

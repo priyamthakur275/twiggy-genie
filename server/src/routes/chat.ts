@@ -158,9 +158,13 @@ export function createChatRouter(
       res.flushHeaders?.();
 
       const emit = (evt: ChatSseEvent) => {
-        if (res.writableEnded) return;
+        if (res.writableEnded || res.destroyed) return;
         res.write(`event: ${evt.event}\ndata: ${JSON.stringify(evt.data)}\n\n`);
       };
+
+      // Stop pressed, or the page is gone: nobody is reading, so Genie must not act any further.
+      const gone = new AbortController();
+      res.on("close", () => gone.abort());
 
       await runGenieTurn({
         db,
@@ -173,6 +177,7 @@ export function createChatRouter(
         modelOverride: options.modelOverride,
         maxSteps: options.maxSteps,
         emit,
+        signal: gone.signal,
       });
 
       if (!res.writableEnded) {

@@ -344,7 +344,7 @@ export type DatasetDish = z.infer<typeof DatasetDishSchema>;
 // --- Trust Layer Types (shared across REST, MCP, and React UI) ---
 
 export interface TrustCheck {
-  key: "diet" | "allergens" | "restaurant" | "budget" | "eta" | "quantity" | "confirmation";
+  key: "diet" | "allergens" | "restaurant" | "budget" | "eta" | "address" | "quantity" | "confirmation";
   label: string;
   passed: boolean;
   detail: string;

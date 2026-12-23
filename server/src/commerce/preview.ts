@@ -328,6 +328,12 @@ export async function previewOrder(
         })`,
       },
       {
+        key: "address",
+        label: "Address",
+        passed: true,
+        detail: `Delivers to ${profile.address}`,
+      },
+      {
         key: "quantity",
         label: "Quantity",
         passed: true,

@@ -85,7 +85,7 @@ async function runTool<T extends Record<string, unknown>>(
 /** Sent to every connecting assistant, including ones that never see Genie's own prompt. */
 const SERVER_INSTRUCTIONS = `Twiggy delivers food in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.
 - If a request is too vague to search (for example "something nice" or "make it two" with an empty cart), ask one short question first.
-- The user's saved diet and allergens are always applied. If nothing fits, say so honestly and offer an alternative. Never work around them.
+- The user's saved diet and allergens are always applied. If nothing fits, say so honestly, and offer only dishes from the alternatives in the search result. Never work around them.
 - When the user gives a price limit, check it against total_amount for the whole order, not one dish.
 - Flow: search_restaurants or get_menu, add_to_cart, preview_order, show the items, total, address and ETA, wait for the user's clear yes, then place_order.
 - If place_order returns placed: false, nothing was ordered. Ask the user again before using the new confirmation_id.
@@ -117,33 +117,34 @@ export function createMcpServer(
     "search_restaurants",
     {
       description:
-        "Search open restaurants and safe matching dishes in the user's city (filtered by their saved diet and allergens). Returns an empty list with empty_reason when nothing matches.",
+        "Search open restaurants and safe matching dishes in the user's city (filtered by their saved diet and allergens). When nothing matches, the list is empty, empty_reason says why, and alternatives has real dishes to offer instead.",
       inputSchema: SearchRestaurantsToolInput,
       outputSchema: SearchRestaurantsToolOutput,
       annotations: READ_ONLY,
     },
     async (args) =>
       runTool("search_restaurants", async () => {
-        const res = await searchRestaurants(
-          db,
-          auth,
-          {
-            city: args.city,
-            cuisine: args.cuisine,
-            query: args.query,
-            veg_only: args.veg_only,
-            diet: args.diet,
-            max_price: args.max_price,
-            min_rating: args.min_rating,
-            max_eta_minutes: args.max_eta_minutes,
-            spice_min: args.spice_min,
-            spice_max: args.spice_max,
-            include_closed: args.include_closed ?? false,
-            limit: args.limit ?? 5,
-          },
-          config
-        );
-        return compactSearchResult(res);
+        const input = {
+          city: args.city,
+          cuisine: args.cuisine,
+          query: args.query,
+          veg_only: args.veg_only,
+          diet: args.diet,
+          max_price: args.max_price,
+          min_rating: args.min_rating,
+          max_eta_minutes: args.max_eta_minutes,
+          spice_min: args.spice_min,
+          spice_max: args.spice_max,
+          include_closed: args.include_closed ?? false,
+          limit: args.limit ?? 5,
+        };
+        const res = await searchRestaurants(db, auth, input, config);
+        // An assistant with nothing to offer makes dishes up, so give it real ones within the same limits.
+        const instead =
+          res.total === 0 && (input.query || input.cuisine)
+            ? await searchRestaurants(db, auth, { ...input, query: undefined, cuisine: undefined, include_closed: false, limit: 3 }, config)
+            : null;
+        return compactSearchResult(res, instead?.restaurants);
       })
   );
 

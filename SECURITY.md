@@ -103,6 +103,10 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 - **`F-52`:** After a city change, the old city's restaurants stayed on Home until the new ones loaded. They are now cleared at once.
 - **`F-53`:** Searching in Hindi script, or for symbols only, returned every restaurant, because the search dropped all letters outside a-z. Hindi dish names and one-letter slips ("biriyani") now find the dish, and unknown words find nothing.
 - **`F-54`:** "Biryani" could return a dessert shop named Biryani Express. A restaurant's name no longer counts when the user asks for a food.
+- **`F-55`:** Closing the page or stopping a reply did not stop Genie on the server, so it could go on filling the cart with nobody watching. A stopped reply now runs no further tools.
+- **`F-56`:** A cart from another city could not be ordered, and nothing said why. The safety receipt now has an address check that explains it.
+- **`F-57`:** When nothing matched, Genie suggested dishes that nobody sells ("mutton curry", cases 3 and 33 of the `540d4f6` eval). An empty search now returns real, safe dishes within the same limits, and Genie may name only those.
+- **`F-58`:** A model with no quota left was asked again on every call, more than 300 times in one eval run, which used up time and tries. It now rests, and the last try waits if the pause is short. Neither fix has been measured in a full eval run yet.
 
 ---
 
