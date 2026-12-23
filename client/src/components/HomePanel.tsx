@@ -129,7 +129,7 @@ export function HomePanel(props: HomePanelProps) {
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search dishes or restaurants</span>
             <Search aria-hidden="true" className="absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-soft" />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dosa, biryani, kulfi" className={`${field} pl-10`} />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dosa or biryani" className={`${field} pl-10`} />
           </label>
           <button type="submit" className="min-h-12 rounded-lg bg-turmeric px-5 font-semibold text-ink hover:brightness-95">
             Search
