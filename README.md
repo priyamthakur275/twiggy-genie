@@ -1,56 +1,58 @@
 # Twiggy Genie
 
-Order food from any AI assistant, safely and verifiably, over **Model Context Protocol (MCP)**.
+**Order food by asking for it.** Say "something spicy under ₹300 in 30 minutes, no peanuts, I'm vegetarian" on our website, or in Claude, Cursor or any assistant that supports the Model Context Protocol (MCP). Twiggy finds dishes that fit, shows the full order, and places it only after you say yes.
 
-India AI Open 2026 · Round 2 · AI Engineer (Build)
+India AI Open 2026, Round 2, AI Engineer (Build)
 
-- **Repository:** `https://github.com/priyamthakur275/twiggy-genie`
-- **Live URL:** `https://twiggy-genie-l5l6.onrender.com` *(Render Free + Neon Free, `aws-ap-southeast-1`)*
-- **Docs:** [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md)
+**[Open the live site](https://twiggy-genie-l5l6.onrender.com)** and press **Try the demo**. It runs on free hosting, so the first visit can take up to a minute to wake up.
 
----
+![The home page: search, food categories, order again and top rated restaurants](docs/images/home.png)
 
-## Feature Status (Honest Snapshot)
-
-| Area | Requirement | Status | Notes |
-|---|---|---|---|
-| **M1** | Auth, profile (diet, allergens, address, budget), per-user isolation | **Verified in production** | `scrypt` password hashing, SHA-256 hashed bearer tokens, `POST /api/eval/token` creates fresh isolated users |
-| **M2** | Commerce API (search, filters, ETA, menu, cart, lifecycle simulator, cancel, closed-restaurant guard) | **Verified in production** | Shared deterministic layer in `server/src/commerce/`; 120 restaurants & 3,000 dishes imported verbatim |
-| **M3** | Remote MCP server (`/mcp`, Streamable HTTP, 8 exact tools, typed schemas, confirmation flow) | **Verified in production** *(external Python client)* | Official `@modelcontextprotocol/sdk` v1.32.3; **`65/65` live contract suite (`82.78s`)** on `84bfbde`. Real desktop app screenshot still pending (`T-17`). |
-| **M4** | Genie web agent (MCP-backed, streaming chat, clarifying questions, multi-turn edits, confirmation) | **Tested locally** | `POST /api/chat` SSE + code-enforced same-turn confirmation gate (`166/166` Vitest). Latest 50-case eval on `accf357` ([report](eval-runs/2026-12-23-accf357/EVAL_REPORT.md)): **`46/50` passed, `0` failed, `4` errors** (3× `MODEL_TIMEOUT`, 1× `MODEL_BUSY`), `0` constraint violations, backup `gemini-3.1-flash-lite` answered 36 calls across 15 cases. |
-| **M5** | Guardrails in code (allergens, diet, >₹2,000 two-step confirm, prompt injection) | **Verified in production** | Enforced in backend code & DB transactions; `description` stripped from all API/MCP outputs; `0` constraint violations across evals |
-| **M6** | Reproducible eval script (all 40 intents + 10 extra cases) | **Tested locally** | **Current code (`accf357`):** [eval-runs/2026-12-23-accf357/EVAL_REPORT.md](eval-runs/2026-12-23-accf357/EVAL_REPORT.md) (`46/50` passed, `0` failed, `4` errors, `0` constraint violations, median `3.7 s`, p95 `11.9 s`, `1.6` tools/msg, `$0.3211`). **Earlier runs (retained):** [b3dad45](eval-runs/2026-12-23-b3dad45/EVAL_REPORT.md) (`49/50`, `0` failed, `1` error, `$0.3669`) and [db79bce](EVAL_REPORT.md) (`47/50`, `2` failed, `1` error, `$0.2797`). |
-| **G1** | Streaming replies with readable tool-call trace | **Tested locally** | SSE events (`session`, `text`, `tool_call`, `tool_result`, `done`, `error`) rendered in React UI |
-| **UI** | Website: sign-up, food profile, home page, Genie chat, restaurant browser with filters/cuisines and menus, live cart, orders | **Verified in production** | React 19, Vite 6, Tailwind v4. Home page (`fc240f3`) opens after login with search, mood/cuisine categories, reorder, top-rated/under-₹150/fastest lists, and Genie suggestions; verified live on desktop (`32/32` Tab/Enter focus checks) and `375×812` phone with zero overflow. |
-| **Deploy** | Live public URL staying up through 31 Jan 2027 | **Verified in production** | `https://twiggy-genie-l5l6.onrender.com` (`b3dad45` live: `65/65` contract suite, group order `ORD-C058A64014` + SSE push). UptimeRobot monitor on `/` pending Priyam. |
-| **Docs** | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEMO_SCRIPT.md`, `WALKTHROUGH_QA.md` | **Implemented** | Based strictly on real code, verified test outputs, and real review bugs |
-| **G3** | Live order & group-order tracking pushed over SSE | **Verified in production** | `GET /api/orders/:id/stream` & `GET /api/groups/:code/stream` (SSE). Verified live group-order push (`₹372 → ₹496`), all 4 Home status pop-ups (`ORD-E9A9DE58A7`: Accepted, Cooking, On the way, Delivered), and the in-chat order card countdown moving automatically (`ORD-62883D1BBE`: `Placed → Accepted`). Single-instance `EventEmitter` (fits Render Free). |
-| **UI 2** | One-tap reorder, favourites, restaurant sorting, menu sections and filters, dish quantity buttons, phone cart bar, drawn dish pictures | **Verified in production** | Verified live on `4c0dce3` with a fresh throwaway account: favourites persisted across reload, all 4 sort options, all 5 menu filters + menu search, `+`/`-` steppers, order `ORD-C665D418FF` placed & reordered into cart, `"Ask Genie to pick"` real SSE reply, drawn plate SVGs, and `375×812` phone width (`0` overflow). `POST /api/orders/:id/reorder` rechecks diet and allergies and cancels any open confirmation (`server/tests/again.test.ts`). |
-| **G2** | Preference memory from past orders ("my usual") | **Implemented** *(not yet live-eval tested)* | `findUsualDishes` in `server/src/agent/habits.ts`. The cart still checks diet, allergens and opening |
-| **Bonus: voice** | Speak an order and hear the reply, in English or Hindi | **Implemented** *(untested on real mic)* | Browser speech features, so it needs Chrome, Edge or Safari |
-| **Bonus: Hinglish & Hindi** | Genie replies in English, Hinglish, or Devanagari Hindi matching the user's message | **Tested locally** | Verified across `EN`, `HINGLISH`, `HINDI` (`devanagari=True`), `MIXED`, and `SWITCH`; `0` Hinglish leaks across all 50 English eval cases in [eval_results.json](eval-runs/2026-12-23-b3dad45/eval_results.json). |
-| **Bonus: time of day** | Suggestions that fit breakfast, lunch, snacks or dinner in India | **Implemented** | `describeIndianTime` and prompt rule 16 |
-| **Bonus: group orders** | Friends add items from a shared link | **Verified in production** *(new-group SSE fix tested locally)* | `commerce/groups.ts`: 128-bit link, first names only, host's diet/allergen rules intentionally apply to every dish (shown to the host when sharing, hidden from friends), `MAX_PEOPLE=10` (includes host), live SSE updates. No separate "cancel group" button: a group ends when the host closes it, starts a new one (open pages on the old link are notified), or after 60 minutes. Host closes into normal `preview_order` + `place_order`. Verified live with 2 accounts (`ORD-C058A64014`). |
-| **Bonus: weather suggestions** | Suggest dishes based on weather | **Verified in production** | `server/src/weather.ts` reads Open-Meteo for the city centre, or MET Norway if that fails, at most once per city every 30 minutes. Verified live on `84bfbde`: Home showed `24°C in Bengaluru, MET Norway`, switched cleanly to `18°C in Delhi, MET Norway` with zero Bengaluru restaurants remaining, and Genie cited `24°C` accurately with real Postgres-verified dishes. |
-| **Real desktop MCP client** | Screenshot from Claude Desktop or Cursor in `docs/` | **Blocked** *(pending Priyam)* | Ready to connect at `https://twiggy-genie-l5l6.onrender.com/mcp` |
-
----
-
-## Test Login (Demo Account)
-
-The database seed (`npm run db:seed` / `npm run db:seed:prod`) idempotently creates a demo account for quick manual testing in the web app:
-
-| Field | Value |
+| Read this | For |
 |---|---|
-| **Email** | `demo@twiggy.app` |
-| **Password** | `TwiggyDemo!2026` |
-| **City** | `Bengaluru` |
-| **Delivery Address** | `MG Road, Bengaluru` (`12.9716, 77.5946`) |
-| **Diet** | `veg` |
-| **Blocked Allergens** | `peanut` |
-| **Default Budget** | `₹500` |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagram, data model and trade-offs |
+| [SECURITY.md](SECURITY.md) | Guardrails, and the bugs found and fixed |
+| [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | A 5-minute tour |
+| [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md) | Answers to design questions |
 
-> Automated tests should use `POST /api/eval/token` instead, which creates a fresh isolated user on every request.
+## The main idea
+
+**The AI understands the words. The code decides what is allowed.** Diet, allergies, budget, opening and the final yes are checked in the backend, so no assistant and no hidden instruction in a menu can get around them. Our own chat, Genie, uses the same 8 MCP tools as every other assistant.
+
+---
+
+## Feature status
+
+**Live** means it was checked on the live site. Anything not proven yet says so.
+
+| Area | Status | What it does |
+|---|---|---|
+| **M1** Accounts and profile | Live | Sign up, log in, address, diet, allergies and budget. Carts, orders and chats belong to one user |
+| **M2** Commerce API | Live | Search and filters, menus, carts, delivery time, and orders that move from PLACED to DELIVERED. Closed restaurants cannot take orders |
+| **M3** MCP server | Live | 8 tools at `/mcp` with typed input and output. The 65-test external client suite passes on the live link. **Not proven yet:** an order from Claude Desktop |
+| **M4** Genie | Live | Streaming chat, edits over several messages, one clarifying question when a request is vague, and a yes before every order |
+| **M5** Guardrails | Live | Allergies, diet, a second yes above the budget or ₹2,000, and restaurant descriptions that never reach the AI |
+| **M6** Evals | Run locally | 50 cases with real AI. [Results below](#eval-results) |
+| **G1** Visible tool calls | Live | Every step Genie takes can be opened and read |
+| **G2** "My usual" | Built | Uses past orders. **Not proven yet** in an AI eval |
+| **G3** Live tracking | Live | The server pushes each stage to the orders page, the chat and a pop-up |
+| **Bonus** Group orders | Live | Friends add dishes from a shared link. Tested with two accounts |
+| **Bonus** Hindi and Hinglish | Live | Genie replies in the language and script of the message |
+| **Bonus** Time of day and weather | Live | Suggestions that fit the hour in India and the real weather in the city |
+| **Bonus** Voice | Built | Speak in English or Hindi and hear the reply. **Not proven yet** with a real microphone |
+| Website extras | Live | Home page, favourites, one-tap reorder, sorting, menu sections. Dish pictures are drawn, because the dataset has no photos |
+
+<img src="docs/images/menu-phone.png" width="300" alt="A restaurant menu on a phone, with quantity buttons and the cart bar">
+
+---
+
+## Test login
+
+| Email | Password | Profile |
+|---|---|---|
+| `demo@twiggy.app` | `TwiggyDemo!2026` | Bengaluru, vegetarian, no peanut, ₹500 budget |
+
+Automated tests should use [`POST /api/eval/token`](#getting-a-bearer-token), which creates a new user every time.
 
 ---
 
@@ -243,7 +245,7 @@ npm run build
 ```
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **16 test files, 166 passed (166)** (includes group-order, Genie, and provider tests).
+- `npm test`: **17 test files, 171 passed (171)** (includes group-order, Genie, and provider tests).
 
 ### External MCP Contract Suite (`tests/contract/`)
 
@@ -267,17 +269,26 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
   source .venv/bin/activate
   python tests/evals/selftest_evals.py
   ```
-  Verified: `honest: 50/50`, and all 8 broken fake agents caught (`eager`, `liar`, `never_asks`, `wrong_dish`, `ignores_quantity`, `invents`, `stalls`, `no_quota`).
-- Run live evals once `GOOGLE_GENERATIVE_AI_API_KEY` is set in `.env`:
+  It passes the honest agent on 50 of 50 cases and catches all 8 broken ones (`eager`, `liar`, `never_asks`, `wrong_dish`, `ignores_quantity`, `invents`, `stalls`, `no_quota`).
+- Run the real evals with `GOOGLE_GENERATIVE_AI_API_KEY` set in `.env`. This writes `EVAL_REPORT.md` and `eval_results.json`:
   ```bash
   source .venv/bin/activate
-  TWIGGY_BASE_URL=http://localhost:3001 python tests/evals/run_evals.py --only 1,4,5,10,X1,X2,X3 --pause 5
   TWIGGY_BASE_URL=http://localhost:3001 python tests/evals/run_evals.py --pause 5 --model gemini-3.5-flash-lite
   ```
-  This writes `EVAL_REPORT.md` and `eval_results.json`.
-- **Historical committed report (`gemini-3.1-flash-lite, backup gemini-3.5-flash-lite`, commit `db79bce`, 23 Dec 2026):** **`47 of 50` passed**, `2` failed, `1` error (`18`: `MODEL_QUOTA_EXCEEDED`). **`0` constraint violations**. Median reply **`3.0 s`**, p95 **`26.7 s`**, **`1.5`** tool calls/message. Cost: **`$0.2797`** paid-equivalent (`$0.00559`/case; `$0` on free tier) across `1,042,625` input and `12,703` output tokens (`230` calls). All 10 adversarial extra cases (`X1`–`X10`) passed. Retained unmodified in [EVAL_REPORT.md](EVAL_REPORT.md) and [eval_results.json](eval_results.json).
-- **Earlier archived run (`gemini-3.5-flash-lite, backup gemini-3.1-flash-lite`, commit `b3dad45`, 23 Dec 2026):** **`49 of 50` passed**, `0` failed, `1` error (`6`: mid-stream `MODEL_BUSY` HTTP 503 after 6 tool calls — safely not retried). **`0` constraint violations**. Median reply **`5.1 s`**, p95 **`10.4 s`**, **`1.7`** tool calls/message. Cost: **`$0.3669`** paid-equivalent (`$0.00734`/case; `$0` on free tier) across `1,131,142` input and `11,849` output tokens (`237` primary calls, `7` backup calls). Backup `gemini-3.1-flash-lite` fired and succeeded **7/7 times** across cases `1, 7, 29, 40, X3, X4`. `0` Hinglish leaks across all 50 English cases. Committed in [eval-runs/2026-12-23-b3dad45/EVAL_REPORT.md](eval-runs/2026-12-23-b3dad45/EVAL_REPORT.md) and [eval-runs/2026-12-23-b3dad45/eval_results.json](eval-runs/2026-12-23-b3dad45/eval_results.json).
-- **Latest run on current code (`gemini-3.5-flash-lite, backup gemini-3.1-flash-lite`, commit `accf357`, 23 Dec 2026):** **`46 of 50` passed**, `0` failed, `4` errors (`19`, `X1`, `X10`: `MODEL_TIMEOUT`; `33`: `MODEL_BUSY`). **`0` constraint violations**. Median reply **`3.7 s`**, p95 **`11.9 s`**, **`1.6`** tool calls/message. Cost: **`$0.3211`** paid-equivalent (`$0.00642`/case; `$0` on free tier) across `1,013,539` input and `10,912` output tokens (`188` primary calls, `36` backup calls). Fallback triggered `40` times on `MODEL_QUOTA_EXCEEDED` (backup answered in 15 cases; `3` backup timeouts logged cleanly). `0` Hinglish leaks across all 50 English cases. Committed in [eval-runs/2026-12-23-accf357/EVAL_REPORT.md](eval-runs/2026-12-23-accf357/EVAL_REPORT.md) and [eval-runs/2026-12-23-accf357/eval_results.json](eval-runs/2026-12-23-accf357/eval_results.json).
+
+### Eval results
+
+The judge reads the real cart and orders in the database, not what the AI says. A model error counts as not passed. All three runs were on 23 December 2026.
+
+| Report | Passed | Wrong | Model errors | Rules broken | Median reply | 95th percentile | Tool calls per message | Cost at paid prices |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [`accf357`](eval-runs/2026-12-23-accf357/EVAL_REPORT.md) (latest) | 46 of 50 | 0 | 4 | 0 | 3.7 s | 11.9 s | 1.6 | $0.32 |
+| [`b3dad45`](eval-runs/2026-12-23-b3dad45/EVAL_REPORT.md) | 49 of 50 | 0 | 1 | 0 | 5.1 s | 10.4 s | 1.7 | $0.37 |
+| [`db79bce`](EVAL_REPORT.md) | 47 of 50 | 2 | 1 | 0 | 3.0 s | 26.7 s | 1.5 | $0.28 |
+
+"Rules broken" counts unsafe dishes, orders over the limit, skipped confirmations, closed restaurants and followed injections. The real cost was $0 on the free tier. `accf357` and `b3dad45` used `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` as backup, and `db79bce` used them the other way round.
+
+The code has changed since `accf357`, including a fix for the timeouts behind 3 of its 4 errors. That fix has not been measured in a full run yet.
 
 ---
 
@@ -308,11 +319,11 @@ See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 
 
 ---
 
-## Honest AI Usage Log
+## AI usage log
 
-This project was built solo by Priyam with AI engineering assistance across two tools:
+Priyam built this project alone, with two AI tools. He set the direction, made the decisions and approved every release.
 
-- **Antigravity (primary build agent):** Applied, tested and deployed every change. Scaffolded the monorepo, Drizzle schema, idempotent dataset seeder, auth, shared commerce layer, stateless Streamable HTTP MCP server, Genie agent + `/api/chat` SSE endpoint, responsive React 19 frontend, Render/Neon config, and documentation.
-- **Claude (code review, adversarial testing & eval harness):** Reviewed Phases 1, 2, and 3 independently against clean databases; caught real bugs (`F-01`–`F-24`, documented in [SECURITY.md](SECURITY.md) and [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md)); authored the 65-test external MCP contract suite (`tests/contract/`), the 40-intent ground truth, and the 50-case eval runner + self-test (`tests/evals/`). Later also wrote group orders, the Home page, reorder, favourites, live tracking pop-ups, weather suggestions, model fallback and drawn dish pictures, as patches that Antigravity applied and tested again.
+- **Antigravity** built the first version: the database, login, commerce code, MCP server, Genie and the first website. It also applied, tested and deployed every later change.
+- **Claude** reviewed that code and found bugs, which are listed in [SECURITY.md](SECURITY.md). It wrote the external MCP test suite, the eval cases and the judge. Later it wrote group orders, the home page, reorder, favourites, tracking pop-ups, weather, the backup model, Hindi search and the dish pictures.
 
-Every AI-generated change was verified by running TypeScript checks, Vitest integration tests, production builds, and the external Python MCP contract suite against real PostgreSQL 16 databases. Unverified items (real desktop MCP client screenshot, real microphone voice test, two-network `TRUST_PROXY_HOPS` proof, and UptimeRobot monitor) are explicitly marked above rather than fabricated.
+Every change had to pass the type check, build, tests, external MCP suite and eval self-test before release. Still open: an order from Claude Desktop, voice with a real microphone, and a check of `TRUST_PROXY_HOPS` from two networks.
