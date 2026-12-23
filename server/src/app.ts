@@ -121,6 +121,11 @@ export function createApp(
   const clientDist = path.resolve(__dirname, "../../client/dist");
   const indexHtml = path.join(clientDist, "index.html");
   if (fs.existsSync(indexHtml)) {
+    // The build puts a hash in these names, so a file never changes and can be kept for a year.
+    app.use("/assets", express.static(path.join(clientDist, "assets"), { immutable: true, maxAge: "1y" }));
+    app.use("/assets", (_req, res) => {
+      res.sendStatus(404);
+    });
     app.use(express.static(clientDist, { index: "index.html" }));
     app.get(/^(?!\/(?:api|mcp)(?:\/|$)).*/, (_req, res) => {
       // Pass `root: clientDist` so parent dot-directories (e.g. `.gemini`) don't trip `send`'s dotfile check.

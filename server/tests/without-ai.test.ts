@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 import request from "supertest";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { plainStepFor } from "../src/agent/without-ai.js";
+import { isYes, plainStepFor } from "../src/agent/without-ai.js";
 import { createApp } from "../src/app.js";
 import { createDbConnection, type DbConnection } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
@@ -110,4 +110,15 @@ it("asks for a second press above the budget, and refuses another person's butto
   expect((await p.get("/orders")).orders).toEqual([]);
   await p.chat("Yes, place this order.", { confirmation_id: first.tools[0].data.confirmation_id });
   expect((await p.get("/orders")).orders).toHaveLength(1);
+});
+
+it("tells a typed yes where to order from, and orders nothing", async () => {
+  expect(["Yes, place the order.", "yes", "haan", "ok, confirm my order", "हाँ, ऑर्डर कर दो"].every(isYes)).toBe(true);
+  expect(["yes, something spicy", "no", "", "...", "place", "okra", "order a dosa"].some(isYes)).toBe(false);
+  const p = await person();
+  await summary(p);
+  const reply = await p.chat("Yes, place the order.");
+  expect(reply.say).toMatch(/Nothing is ordered yet.*Review order/);
+  expect(reply.tools).toEqual([]);
+  expect((await p.get("/orders")).orders).toEqual([]);
 });

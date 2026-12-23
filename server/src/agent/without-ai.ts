@@ -13,6 +13,10 @@ export interface PlainStep {
 
 const isHindi = (text: string) => /[\u0900-\u097F]/.test(text);
 
+/** A plain yes, with nothing else in the message to read. */
+export const isYes = (text: string) =>
+  /^\s*(yes|yeah|yep|ok(ay)?|sure|confirm|haan?|ji|हाँ|हां|जी)?[\s,.!]*(please\s+)?((place|confirm)( (the|my|this))? order|order (it|kar ?do)|ऑर्डर कर ?दो|kar ?do|go ahead)?[\s.!]*$/i.test(text) && /\p{L}/u.test(text);
+
 export async function plainStepFor(db: DbClient, message: string): Promise<PlainStep | null> {
   const text = message.toLowerCase();
   if (/\b(track|where)\b.*\border\b|\border\b.*\b(status|kahan|kahaan)\b/.test(text)) return { tool: "track_order", args: {} };

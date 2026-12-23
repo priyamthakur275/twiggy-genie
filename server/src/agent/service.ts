@@ -18,7 +18,7 @@ import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
 import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
-import { isHindi, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
+import { isHindi, isYes, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
 import { cityWeatherSoon } from "../weather.js";
 import { classifyModelError, resolveLanguageModel } from "./provider.js";
 
@@ -301,7 +301,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
   async function answerWithoutAi(code: string): Promise<string | null> {
     if (!NO_AI_CODES.has(code) || toolTrace.length > 0 || fullText || opts.signal?.aborted) return null;
     try {
-      if (hasOpenConfirmation(lastReply)) {
+      if (hasOpenConfirmation(lastReply) || isYes(opts.message)) {
         return "Nothing is ordered yet. My AI is busy, so I cannot read your answer. To place the order, press Review order in your cart.";
       }
       const step = await plainStepFor(opts.db, opts.message);
