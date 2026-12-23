@@ -6,8 +6,6 @@ import type { AuthContext } from "../auth/service.js";
 import type { DbClient } from "../db/index.js";
 import {
   auditEvents,
-  cartItems,
-  carts,
   dishes,
   groupOrderItems,
   groupOrders,
@@ -17,8 +15,7 @@ import {
 } from "../db/schema.js";
 import {
   buildCartViewTx,
-  ensureUserCartTx,
-  invalidateOpenConfirmations,
+  replaceCartTx,
   type CartView,
   type DbOrTx,
 } from "./cart.js";
@@ -261,14 +258,7 @@ export async function closeGroup(
       throw new CommerceError(`One order can have ${MAX_ITEM_QUANTITY} of a dish. The group added ${tooMany.quantity} ${tooMany.dish.name}.`, 409, "INVALID_QUANTITY");
     }
 
-    const cart = await ensureUserCartTx(tx, auth.userId);
-    await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id));
-    await tx.insert(cartItems).values(fits.map((r) => ({ cartId: cart.id, dishId: r.dish.id, quantity: r.quantity })));
-    await tx
-      .update(carts)
-      .set({ restaurantId: group.restaurantId, version: sql`${carts.version} + 1`, updatedAt: new Date() })
-      .where(eq(carts.id, cart.id));
-    await invalidateOpenConfirmations(tx, auth.userId);
+    await replaceCartTx(tx, auth.userId, group.restaurantId, fits.map((r) => ({ dishId: r.dish.id, quantity: r.quantity })));
     await tx.update(groupOrders).set({ status: "closed" }).where(eq(groupOrders.id, group.id));
     await tx.insert(auditEvents).values({
       userId: auth.userId,

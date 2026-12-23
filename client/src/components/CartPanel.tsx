@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Minus, Plus, Trash2 } from "lucide-react";
 import {
   api,
@@ -36,6 +36,18 @@ export function CartPanel({
   const [secondStep, setSecondStep] = useState<
     Extract<PlaceOrderResponse, { placed: false }> | null
   >(null);
+
+  // Focus moves to the summary, not to its button, so a held Enter key cannot place the order.
+  const summary = useRef<HTMLDivElement>(null);
+  const waitingFor = (secondStep ?? preview)?.confirmation_id;
+  useEffect(() => {
+    if (waitingFor) summary.current?.focus();
+  }, [waitingFor]);
+
+  function keepEditing() {
+    setPreview(null);
+    setSecondStep(null);
+  }
 
   // Genie can change the cart while a summary is open. An old summary must not stay on screen.
   useEffect(() => {
@@ -213,22 +225,26 @@ export function CartPanel({
           </div>
         )}
         {waiting ? (
-          <>
+          <div
+            ref={summary}
+            role="group"
+            aria-label="Confirm your order"
+            tabIndex={-1}
+            onKeyDown={(e) => e.key === "Escape" && !busy && keepEditing()}
+            className="space-y-2 outline-none"
+          >
             <button type="button" disabled={busy} onClick={() => void handleConfirm(waiting.confirmation_id)} className={`${orderButton} w-full text-lg`}>
               {busy ? "Placing your order…" : `${secondStep ? "Yes, I am sure. Pay" : "Place order for"} ${rupees(waiting.total_amount)}`}
             </button>
             <button
               type="button"
               disabled={busy}
-              onClick={() => {
-                setPreview(null);
-                setSecondStep(null);
-              }}
+              onClick={keepEditing}
               className="min-h-11 w-full font-medium underline underline-offset-4"
             >
               Keep editing
             </button>
-          </>
+          </div>
         ) : (
           <button
             type="button"

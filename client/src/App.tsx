@@ -53,7 +53,8 @@ export function App() {
   const [announcement, setAnnouncement] = useState("");
   const [addingDish, setAddingDish] = useState<string | null>(null);
   const [addProblem, setAddProblem] = useState<string | null>(null);
-  const [switchTo, setSwitchTo] = useState<string | null>(null);
+  const [switchTo, setSwitchTo] = useState<{ dishId: string } | { orderId: string } | null>(null);
+  const [favourites, setFavourites] = useState<string[]>([]);
   const switchDialog = useRef<HTMLDialogElement>(null);
 
   const refresh = useCallback(async () => {
@@ -95,6 +96,12 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, [refresh]);
 
+  const userId = user?.id;
+  useEffect(() => {
+    setFavourites([]);
+    if (userId) api.getFavourites().then((r) => setFavourites(r.restaurant_ids), () => {});
+  }, [userId]);
+
   // The server pushes each new stage of the orders that are still moving.
   const moving = orders.filter(isMoving).slice(0, 3).map((o) => o.order_id).join(" ");
   useEffect(() => {
@@ -134,6 +141,7 @@ export function App() {
     setUser(res.user);
     setProfile(res.profile);
     void refresh();
+    window.scrollTo({ top: 0 });
   }
 
   async function handleLogout() {
@@ -154,13 +162,54 @@ export function App() {
       setAnnouncement("Added to your cart.");
     } catch (err) {
       if (err instanceof ApiError && err.code === "DIFFERENT_RESTAURANT") {
-        setSwitchTo(dishId);
+        setSwitchTo({ dishId });
         switchDialog.current?.showModal();
       } else {
         setAddProblem(err instanceof ApiError ? err.message : "The dish was not added. Try again.");
       }
     } finally {
       setAddingDish(null);
+    }
+  }
+
+  async function setDishQuantity(dishId: string, quantity: number) {
+    if (!cart?.items.some((i) => i.dish_id === dishId)) return addDish(dishId);
+    setAddingDish(dishId);
+    setAddProblem(null);
+    try {
+      setCart(quantity > 0 ? await api.updateCartItem(dishId, quantity) : await api.removeCartItem(dishId));
+      setAnnouncement("Your cart is updated.");
+    } catch (err) {
+      setAddProblem(err instanceof ApiError ? err.message : "The cart was not changed. Try again.");
+    } finally {
+      setAddingDish(null);
+    }
+  }
+
+  async function reorder(orderId: string) {
+    setAddProblem(null);
+    try {
+      const { cart: next, left_out } = await api.reorder(orderId);
+      setCart(next);
+      setAnnouncement("Your past order is in the cart. Review it to order.");
+      if (left_out.length > 0) setAddProblem(`Left out, because of your diet or allergies: ${left_out.join(", ")}.`);
+      go("cart");
+    } catch (err) {
+      setAddProblem(err instanceof ApiError ? err.message : "The order was not added. Try again.");
+    }
+  }
+
+  function askReorder(order: OrderData) {
+    if (!cart?.item_count) return void reorder(order.order_id);
+    setSwitchTo({ orderId: order.order_id });
+    switchDialog.current?.showModal();
+  }
+
+  async function toggleFavourite(restaurantId: string) {
+    try {
+      setFavourites((await api.setFavourite(restaurantId, !favourites.includes(restaurantId))).restaurant_ids);
+    } catch (err) {
+      setAddProblem(err instanceof ApiError ? err.message : "The favourite was not saved. Try again.");
     }
   }
 
@@ -171,11 +220,17 @@ export function App() {
 
   const count = cart?.item_count ?? 0;
   const badge = (id: View) => (id === "cart" ? count : id === "orders" ? orders.filter(isMoving).length : 0);
-  const dishProps = { cart, addingDish, onAddDish: (id: string) => void addDish(id) };
+  const dishProps = { cart, addingDish, onDishQuantity: (id: string, quantity: number) => void setDishQuantity(id, quantity) };
+  const saveProps = { favourites, onToggleFavourite: (id: string) => void toggleFavourite(id) };
+  const askGenie = (message: string) => {
+    setAsk(message);
+    go("genie");
+  };
+  const cartBar = count > 0 && view !== "cart" && view !== "genie" && view !== "group";
   const shown = (id: View) => (view === id ? "block" : id === "home" && view === "cart" ? "hidden lg:block" : "hidden");
 
   return (
-    <div className="min-h-dvh pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div className={`min-h-dvh ${cartBar ? "pb-[calc(8.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(4.25rem+env(safe-area-inset-bottom))]"} lg:pb-0`}>
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -230,10 +285,9 @@ export function App() {
                 profile={profile}
                 orders={orders}
                 onBrowse={(start) => go("browse", start)}
-                onAskGenie={(message) => {
-                  setAsk(message);
-                  go("genie");
-                }}
+                onAskGenie={askGenie}
+                {...saveProps}
+                onReorder={askReorder}
                 onChangeAddress={() => setProfileOpen(true)}
                 onSeeOrders={() => go("orders")}
               />
@@ -255,7 +309,7 @@ export function App() {
               Back to your group order
             </a>
           )}
-          {view === "browse" && <BrowsePanel key={JSON.stringify(browseStart)} start={browseStart} {...dishProps} profile={profile} onStartGroup={(id) => void startGroup(id)} />}
+          {view === "browse" && <BrowsePanel key={JSON.stringify(browseStart)} start={browseStart} {...dishProps} {...saveProps} profile={profile} onAskGenie={askGenie} onStartGroup={(id) => void startGroup(id)} />}
           {view === "group" && groupCode && (
             <GroupPanel
               key={groupCode}
@@ -269,7 +323,7 @@ export function App() {
               }}
             />
           )}
-          {view === "orders" && <OrdersPanel orders={orders} onOrdersChanged={refresh} onAnnounce={setAnnouncement} />}
+          {view === "orders" && <OrdersPanel orders={orders} onReorder={askReorder} onOrdersChanged={refresh} onAnnounce={setAnnouncement} />}
         </div>
         <aside
           aria-label="Cart"
@@ -288,12 +342,26 @@ export function App() {
       </main>
 
       {addProblem && (
-        <div role="alert" className="fixed inset-x-4 bottom-20 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
+        <div role="alert" className="fixed inset-x-4 bottom-36 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
           <p className="flex-1">{addProblem}</p>
           <button type="button" onClick={() => setAddProblem(null)} className="min-h-10 font-semibold text-turmeric">
             Close
           </button>
         </div>
+      )}
+
+      {cartBar && (
+        <button
+          type="button"
+          onClick={() => go("cart")}
+          className="num fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex min-h-14 items-center justify-between gap-3 rounded-xl bg-turmeric px-4 text-left font-bold shadow-lg lg:hidden"
+        >
+          <span className="min-w-0 truncate">
+            {count} {count === 1 ? "item" : "items"}, {rupees(cart!.total_amount)}
+            <span className="block truncate text-sm font-medium">{cart!.restaurant?.name}</span>
+          </span>
+          <span className="shrink-0 underline underline-offset-4">View cart</span>
+        </button>
       )}
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -321,7 +389,7 @@ export function App() {
           Start a new cart?
         </h2>
         <p className="mt-2 text-soft">
-          One order can come from one restaurant. Adding this dish removes your items from {cart?.restaurant?.name}.
+          {switchTo && "orderId" in switchTo ? "Reordering replaces" : "One order can come from one restaurant. Adding this dish removes"} your items from {cart?.restaurant?.name}.
         </p>
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" autoFocus onClick={() => switchDialog.current?.close()} className={quietButton}>
@@ -331,7 +399,9 @@ export function App() {
             type="button"
             onClick={() => {
               switchDialog.current?.close();
-              if (switchTo) void addDish(switchTo, true);
+              if (!switchTo) return;
+              if ("orderId" in switchTo) void reorder(switchTo.orderId);
+              else void addDish(switchTo.dishId, true);
             }}
             className={primaryButton}
           >

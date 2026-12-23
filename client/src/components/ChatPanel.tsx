@@ -24,7 +24,7 @@ interface ChatPanelProps {
   cart: CartData | null;
   orders: OrderData[];
   addingDish: string | null;
-  onAddDish: (dishId: string) => void;
+  onDishQuantity: (dishId: string, quantity: number) => void;
   onCartOrOrdersChanged: () => void;
 }
 
@@ -129,7 +129,7 @@ function foundDishes(trace: ToolTraceItem[]): Array<DishData & { restaurantName:
 }
 
 export function ChatPanel(props: ChatPanelProps) {
-  const { firstName, aiConfigured, cart, orders, addingDish, onAddDish, onCartOrOrdersChanged } = props;
+  const { firstName, aiConfigured, cart, orders, addingDish, onDishQuantity, onCartOrOrdersChanged } = props;
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -264,7 +264,7 @@ export function ChatPanel(props: ChatPanelProps) {
                 restaurantName={d.restaurantName}
                 inCart={cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity ?? 0}
                 busy={addingDish === d.dish_id}
-                onAdd={() => onAddDish(d.dish_id)}
+                onChange={(quantity) => onDishQuantity(d.dish_id, quantity)}
               />
             ))}
           </ul>

@@ -70,7 +70,7 @@ flowchart TB
 | Shared Contracts | `shared/src/index.ts` | Zod schemas, canonical enums (`CITIES`, `DIETS`, `ALLERGENS`, `ORDER_STATUSES`), city test coordinates, allergen alias normalizer (including `"nuts"` → `peanut` + `tree_nut`), Trust Layer types. |
 | Server Core | `server/src/app.ts`, `server/src/config/env.ts` | Express 5 app, env validation (`TRUST_PROXY_HOPS`, `DIRECT_DATABASE_URL`, `AI_MODEL=gemini-3.5-flash-lite`), Helmet, separate CORS allowlists for app & `/mcp`, safe error handler, static SPA serving with `{ root: clientDist }`. |
 | Auth & Identity | `server/src/auth/{crypto,service}.ts` | `scrypt` password hashing with 16-byte random salt & timing-safe compare, SHA-256 hashed bearer tokens, `POST /api/eval/token` fresh user creation. |
-| Database Layer | `server/src/db/{schema,index,migrate,seed}.ts` | Drizzle ORM schema (16 tables), Neon-ready pooled `pg` client with `pool.on("error")`, advisory-locked migrations over `DIRECT_DATABASE_URL`, idempotent seeder (120 restaurants, 3,000 dishes, `demo@twiggy.app`). |
+| Database Layer | `server/src/db/{schema,index,migrate,seed}.ts` | Drizzle ORM schema (17 tables), Neon-ready pooled `pg` client with `pool.on("error")`, advisory-locked migrations over `DIRECT_DATABASE_URL`, idempotent seeder (120 restaurants, 3,000 dishes, `demo@twiggy.app`). |
 | Commerce Domain | `server/src/commerce/{errors,rules,restaurants,cart,preview,orders,audit}.ts` | Dish/cuisine-first search with plural/word-order matching, Haversine ETA, cart CRUD with atomic `setCartItemQuantity`, Trust Layer receipts, DB-backed confirmations, `FOR UPDATE` transactional placement, persistent lifecycle simulator, cancellation, out-of-transaction refusal auditing (`withRefusalAudit`). |
 | MCP Server | `server/src/mcp/{router,server,schemas,compact}.ts` | Stateless `StreamableHTTPServerTransport` at `/mcp` (`POST` only; `405` on `GET`/`DELETE`), fresh bearer auth & profile reload per request, 8 exact tools with `SERVER_INSTRUCTIONS` and safety annotations, compact search results (default 5 restaurants × 3 dishes). |
 | Genie Agent | `server/src/agent/{provider,prompt,service}.ts`, `server/src/routes/chat.ts` | Provider-agnostic Vercel AI SDK v7 loop (`google` / `anthropic` / `openai`), connects to loopback `http://127.0.0.1:<port>/mcp`, streams H-10 SSE events, enforces same-turn confirmation gate (`issuedInCurrentTurn`) and `maxSteps = 10`, classifies model errors honestly without fabricating replies. |
@@ -91,6 +91,7 @@ erDiagram
     users ||--o{ audit_events : triggers
     users ||--o{ group_orders : hosts
     group_orders ||--o{ group_order_items : collects
+    users ||--o{ favourites : saves
 
     restaurants ||--o{ dishes : serves
     carts ||--o{ cart_items : contains
@@ -123,6 +124,7 @@ Table summary:
 14. `audit_events`: Append-only log of placements, invalidations, and refusals (written outside rolled-back transactions via `withRefusalAudit`).
 15. `group_orders`: One shared link per row: secret code, host, restaurant, open or closed, and closing time.
 16. `group_order_items`: Each friend's dishes. Closing the group adds them up into the host's cart, and nothing is ordered.
+17. `favourites`: The restaurants each user has saved.
 
 ---
 

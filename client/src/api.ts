@@ -276,6 +276,15 @@ export interface GroupData {
 const groupPath = (code: string) => `/api/groups/${encodeURIComponent(code)}`;
 
 export const api = {
+  /** Puts a past order back in the cart. It does not place it. */
+  reorder: (orderId: string) =>
+    apiFetch<{ cart: CartData; left_out: string[] }>(`/api/orders/${encodeURIComponent(orderId)}/reorder`, { method: "POST" }),
+
+  getFavourites: () => apiFetch<{ restaurant_ids: string[] }>("/api/favourites"),
+
+  setFavourite: (restaurantId: string, saved: boolean) =>
+    apiFetch<{ restaurant_ids: string[] }>(`/api/favourites/${encodeURIComponent(restaurantId)}`, { method: saved ? "PUT" : "DELETE" }),
+
   startGroup: (restaurantId: string) =>
     apiFetch<GroupData>("/api/groups", { method: "POST", body: JSON.stringify({ restaurant_id: restaurantId }) }),
 

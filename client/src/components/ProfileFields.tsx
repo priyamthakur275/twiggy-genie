@@ -64,7 +64,12 @@ export function ProfileFields({
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="mb-1 block font-semibold">City</span>
-          <select value={value.city} onChange={(e) => set({ city: e.target.value as City })} className={field}>
+          <select
+            value={value.city}
+            // A saved street does not exist in the new city, so ask for the address again.
+            onChange={(e) => set({ city: e.target.value as City, ...(addressRequired && { address: "" }) })}
+            className={field}
+          >
             {CITIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -90,7 +95,7 @@ export function ProfileFields({
           autoComplete="street-address"
           required={addressRequired}
           minLength={3}
-          placeholder={addressRequired ? undefined : "Leave empty to use the city centre"}
+          placeholder={addressRequired ? `Your address in ${value.city}` : "Leave empty to use the city centre"}
           value={value.address}
           onChange={(e) => set({ address: e.target.value })}
           className={field}

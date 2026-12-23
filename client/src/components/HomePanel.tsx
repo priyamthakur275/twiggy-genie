@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowUp, Clock, MapPin, Search, Star } from "lucide-react";
+import { ArrowUp, MapPin, Search } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type CartData, type OrderData, type RestaurantData, type SearchData } from "../api";
+import { CUISINE_DISH, DishPic } from "./DishPic";
 import { DishRow } from "./DishRow";
-import { CUISINES, field, Notice, quietButton, rupees } from "./ui";
+import { LoadingCards, RestaurantCard } from "./RestaurantCard";
+import { CUISINES, field, Notice, primaryButton, quietButton } from "./ui";
 
 /** Where a tap on the home page leads in the restaurant list. */
 export interface BrowseStart {
@@ -17,7 +19,10 @@ interface HomePanelProps {
   cart: CartData | null;
   orders: OrderData[];
   addingDish: string | null;
-  onAddDish: (dishId: string) => void;
+  onDishQuantity: (dishId: string, quantity: number) => void;
+  favourites: string[];
+  onToggleFavourite: (restaurantId: string) => void;
+  onReorder: (order: OrderData) => void;
   onBrowse: (start: BrowseStart) => void;
   onAskGenie: (message: string) => void;
   onChangeAddress: () => void;
@@ -36,34 +41,28 @@ function mealNow(date: Date) {
   return { greeting: "Up late", asks: ["A late-night bite that arrives fast", "Kuch meetha chahiye, ₹150 ke andar"] };
 }
 
-const dishNames = (r: RestaurantData) =>
-  [...new Set(r.matching_dishes.map((d) => d.name.replace(/ \(.*/, "")))].slice(0, 2).join(", ");
+interface ShelfProps {
+  title: string;
+  restaurants: RestaurantData[];
+  favourites: string[];
+  onOpen: (id: string) => void;
+  onToggleFavourite: (id: string) => void;
+}
 
-function Shelf({ title, restaurants, onOpen }: { title: string; restaurants: RestaurantData[]; onOpen: (id: string) => void }) {
+function Shelf({ title, restaurants, favourites, onOpen, onToggleFavourite }: ShelfProps) {
+  if (restaurants.length === 0) return null;
   return (
     <section aria-label={title} className="mt-9">
       <h3 className="sign text-2xl">{title}</h3>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
         {restaurants.map((r) => (
-          <li key={r.restaurant_id} className="relative flex flex-col rounded-xl border border-line p-4 hover:border-leaf">
-            <button type="button" onClick={() => onOpen(r.restaurant_id)} className="text-left text-xl leading-tight font-bold after:absolute after:inset-0">
-              {r.name}
-            </button>
-            <p className="text-soft">{r.cuisine}</p>
-            <p className="mt-1 line-clamp-1 flex-1 text-[0.95rem]">{dishNames(r)}</p>
-            <p className="num mt-3 flex flex-wrap items-center gap-x-4 text-[0.95rem]">
-              <span className="inline-flex items-center gap-1 font-semibold">
-                <Star aria-hidden="true" className="h-4 w-4 fill-turmeric text-ink" />
-                <span className="sr-only">Rated</span>
-                {r.rating}
-              </span>
-              <span className="inline-flex items-center gap-1 text-soft">
-                <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-                {r.eta_minutes} min
-              </span>
-              <span className="text-soft">from {rupees(r.min_dish_price)}</span>
-            </p>
-          </li>
+          <RestaurantCard
+            key={r.restaurant_id}
+            restaurant={r}
+            saved={favourites.includes(r.restaurant_id)}
+            onOpen={() => onOpen(r.restaurant_id)}
+            onToggleSaved={() => onToggleFavourite(r.restaurant_id)}
+          />
         ))}
       </ul>
     </section>
@@ -71,7 +70,7 @@ function Shelf({ title, restaurants, onOpen }: { title: string; restaurants: Res
 }
 
 export function HomePanel(props: HomePanelProps) {
-  const { firstName, profile, cart, orders, addingDish, onAddDish, onBrowse, onAskGenie } = props;
+  const { firstName, profile, cart, orders, addingDish, onDishQuantity, favourites, onToggleFavourite, onBrowse, onAskGenie } = props;
   const [all, setAll] = useState<SearchData | null>(null);
   const [cheap, setCheap] = useState<SearchData | null>(null);
   const [query, setQuery] = useState("");
@@ -108,6 +107,8 @@ export function HomePanel(props: HomePanelProps) {
     .filter((o, i, list) => list.findIndex((x) => x.restaurant_id === o.restaurant_id) === i)
     .slice(0, 3);
   const moving = orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
+
+  const shelf = { favourites, onToggleFavourite, onOpen: (id: string) => onBrowse({ restaurantId: id }) };
 
   function search(e: FormEvent) {
     e.preventDefault();
@@ -157,17 +158,18 @@ export function HomePanel(props: HomePanelProps) {
         )}
 
         {error && <Notice tone="error">{error}</Notice>}
-        {!all && !error && <p className="working text-soft">Finding food near you…</p>}
+        {!all && !error && <LoadingCards count={6} />}
         {all && open.length === 0 && <p className="text-lg">{all.empty_reason}</p>}
 
         {cuisines.length > 0 && (
           <section aria-label="Food categories">
             <h3 className="sign text-2xl">What are you in the mood for?</h3>
-            <ul className="mt-3 flex flex-wrap gap-2">
+            <ul className="no-bar mt-3 flex gap-2 overflow-x-auto pb-1 sm:gap-4">
               {cuisines.map((c) => (
-                <li key={c.name} className="grow basis-36">
-                  <button type="button" onClick={() => onBrowse({ filters: { cuisine: c.name } })} className="h-full w-full rounded-xl bg-leaf-pale px-4 py-3 text-left hover:bg-turmeric">
-                    <span className="sign block text-lg">{c.name}</span>
+                <li key={c.name} className="shrink-0">
+                  <button type="button" onClick={() => onBrowse({ filters: { cuisine: c.name } })} className="flex w-27 flex-col items-center rounded-xl px-1 py-2 text-center hover:bg-leaf-pale sm:w-32">
+                    <DishPic name={CUISINE_DISH[c.name] ?? ""} className="h-22 w-22 sm:h-26 sm:w-26" />
+                    <span className="mt-2 leading-tight font-bold">{c.name}</span>
                     <span className="num text-sm text-soft">{c.count} open now</span>
                   </button>
                 </li>
@@ -182,12 +184,15 @@ export function HomePanel(props: HomePanelProps) {
             <ul className="mt-3 divide-y divide-line border-y border-line">
               {again.map((o) => (
                 <li key={o.restaurant_id} className="flex items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <p className="font-bold">{o.restaurant_name}</p>
-                    <p className="truncate text-[0.95rem] text-soft">{o.items.map((i) => i.name).join(", ")}</p>
+                  <DishPic name={o.items[0]?.name ?? ""} className="h-14 w-14" />
+                  <div className="min-w-0 flex-1">
+                    <button type="button" aria-label={`Open the menu of ${o.restaurant_name}`} onClick={() => onBrowse({ restaurantId: o.restaurant_id })} className="text-left font-bold underline-offset-4 hover:underline">
+                      {o.restaurant_name}
+                    </button>
+                    <p className="truncate text-[0.95rem] text-soft">{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
                   </div>
-                  <button type="button" aria-label={`Open the menu of ${o.restaurant_name}`} onClick={() => onBrowse({ restaurantId: o.restaurant_id })} className={`${quietButton} shrink-0`}>
-                    Open menu
+                  <button type="button" aria-label={`Reorder from ${o.restaurant_name}`} onClick={() => props.onReorder(o)} className={`${primaryButton} shrink-0`}>
+                    Reorder
                   </button>
                 </li>
               ))}
@@ -195,20 +200,21 @@ export function HomePanel(props: HomePanelProps) {
           </section>
         )}
 
-        {best.length > 0 && <Shelf title="Top rated near you" restaurants={best} onOpen={(id) => onBrowse({ restaurantId: id })} />}
+        <Shelf title="Your favourites" restaurants={open.filter((r) => favourites.includes(r.restaurant_id))} {...shelf} />
+        <Shelf title="Top rated near you" restaurants={best} {...shelf} />
 
         {cheapDishes.length > 0 && (
           <section aria-label={`Dishes under ₹${CHEAP}`} className="mt-9">
             <h3 className="sign text-2xl">Under ₹{CHEAP}</h3>
             <ul className="mt-2 divide-y divide-line border-y border-line xl:grid xl:grid-cols-2 xl:gap-x-10">
               {cheapDishes.map(({ dish, restaurant }) => (
-                <DishRow key={dish.dish_id} dish={dish} restaurantName={restaurant} inCart={cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity ?? 0} busy={addingDish === dish.dish_id} onAdd={() => onAddDish(dish.dish_id)} />
+                <DishRow key={dish.dish_id} dish={dish} restaurantName={restaurant} inCart={cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity ?? 0} busy={addingDish === dish.dish_id} onChange={(quantity) => onDishQuantity(dish.dish_id, quantity)} />
               ))}
             </ul>
           </section>
         )}
 
-        {fastest.length > 0 && <Shelf title="Quickest to reach you" restaurants={fastest} onOpen={(id) => onBrowse({ restaurantId: id })} />}
+        <Shelf title="Quickest to reach you" restaurants={fastest} {...shelf} />
 
         {open.length > 0 && (
           <button type="button" onClick={() => onBrowse({})} className={`${quietButton} mt-7 w-full sm:w-auto`}>

@@ -6,6 +6,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -396,4 +397,19 @@ export const groupOrderItems = pgTable(
     uniqueIndex("group_order_items_unique_idx").on(table.groupId, table.userId, table.dishId),
     check("group_order_items_quantity_check", sql`${table.quantity} > 0`),
   ]
+);
+
+// 17. favourites: the restaurants a user has saved
+export const favourites = pgTable(
+  "favourites",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.restaurantId] })]
 );

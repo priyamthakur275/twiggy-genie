@@ -413,6 +413,23 @@ export async function viewCart(
   return buildCartViewTx(db, auth.userId, config);
 }
 
+/** Puts these dishes in the cart in place of what was there. The caller has checked every dish. */
+export async function replaceCartTx(
+  tx: DbOrTx,
+  userId: string,
+  restaurantId: string,
+  items: Array<{ dishId: string; quantity: number }>
+): Promise<void> {
+  const cart = await ensureUserCartTx(tx, userId);
+  await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id));
+  await tx.insert(cartItems).values(items.map((i) => ({ cartId: cart.id, ...i })));
+  await tx
+    .update(carts)
+    .set({ restaurantId, version: sql`${carts.version} + 1`, updatedAt: new Date() })
+    .where(eq(carts.id, cart.id));
+  await invalidateOpenConfirmations(tx, userId);
+}
+
 export async function addToCart(
   db: DbClient,
   auth: AuthContext,

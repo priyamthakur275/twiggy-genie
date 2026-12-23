@@ -23,6 +23,9 @@ export const orderButton =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-ink px-4 font-semibold text-turmeric hover:bg-leaf-dark disabled:cursor-not-allowed disabled:opacity-50";
 export const quietButton =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 font-medium text-ink hover:border-leaf disabled:cursor-not-allowed disabled:opacity-50";
+/** A filter that is on or off. */
+export const chip = (on: boolean) =>
+  `min-h-11 shrink-0 rounded-full border px-4 font-medium ${on ? "border-leaf bg-leaf text-white" : "border-line bg-white hover:border-leaf"}`;
 export const field =
   "min-h-12 w-full rounded-lg border border-line bg-white px-3 text-ink placeholder:text-soft hover:border-leaf";
 

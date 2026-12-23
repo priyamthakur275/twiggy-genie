@@ -22,6 +22,13 @@
       "when": 1798012398449,
       "tag": "0002_narrow_skullbuster",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798028038752,
+      "tag": "0003_favourites",
+      "breakpoints": true
     }
   ]
 }

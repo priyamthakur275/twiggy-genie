@@ -16,6 +16,7 @@ import { CommerceError } from "./commerce/errors.js";
 import { buildCommerceConfig } from "./commerce/rules.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createChatRouter, type ChatRouterOptions } from "./routes/chat.js";
+import { createAgainRouter } from "./routes/again.js";
 import { createCommerceRouter } from "./routes/commerce.js";
 import { createGroupRouter } from "./routes/groups.js";
 import { createEvalRouter } from "./routes/eval.js";
@@ -104,6 +105,7 @@ export function createApp(
   app.use("/api", createEvalRouter(db, appEnv.EVAL_TOKEN_RATE_LIMIT_MAX));
   app.use("/api", createCommerceRouter(db, commerceConfig));
   app.use("/api", createGroupRouter(db, commerceConfig));
+  app.use("/api", createAgainRouter(db, commerceConfig));
   app.use("/api", createChatRouter(db, appEnv, chatOptions));
 
   // 404 handler for unknown API routes

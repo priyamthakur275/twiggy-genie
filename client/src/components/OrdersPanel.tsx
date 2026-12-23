@@ -5,12 +5,14 @@ import { Notice, quietButton, rupees } from "./ui";
 
 interface OrdersPanelProps {
   orders: OrderData[];
+  onReorder: (order: OrderData) => void;
   onOrdersChanged: () => void;
   onAnnounce: (msg: string) => void;
 }
 
 export function OrdersPanel({
   orders,
+  onReorder,
   onOrdersChanged,
   onAnnounce,
 }: OrdersPanelProps) {
@@ -72,9 +74,14 @@ export function OrdersPanel({
               </div>
               <p className="mt-2">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
               {order.status === "DELIVERED" || order.status === "CANCELLED" ? (
-                <p className={`mt-2 font-semibold ${order.status === "CANCELLED" ? "text-chilli" : "text-veg"}`}>
-                  {order.status === "CANCELLED" ? "Cancelled" : "Delivered"}
-                </p>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <p className={`font-semibold ${order.status === "CANCELLED" ? "text-chilli" : "text-veg"}`}>
+                    {order.status === "CANCELLED" ? "Cancelled" : "Delivered"}
+                  </p>
+                  <button type="button" aria-label={`Reorder ${order.order_id} from ${order.restaurant_name}`} onClick={() => onReorder(order)} className={quietButton}>
+                    Reorder
+                  </button>
+                </div>
               ) : (
                 <div className="mt-4 max-w-xl">
                   <OrderTrack order={order} />
