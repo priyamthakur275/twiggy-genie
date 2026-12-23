@@ -96,12 +96,13 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 - **`F-20` (High):** Parallel `mode: "set"` calls added up (`2` sent 5× gave `10`) → moved lookup inside the locked cart transaction.
 - **`F-21` (High):** Restaurant name matching returned unrelated dishes (e.g., "dosa" returning Butter Chicken from "Dosa Junction") → dish/cuisine-first ranking.
 - **`F-25` (Critical):** If the AI model failed right after placing an order, the user saw "please try again" and the chat never mentioned the order, inviting a duplicate → Genie now reports the placed order itself and saves it.
+- **`F-46`–`F-48`:** Fixed primary stream abort on timeout (`e0a709d`), logged backup failures explicitly, shortened silence timeout to `10 s`, and enforced English/Hinglish/Devanagari Hindi language matching in prompt rule 14.
 
 ---
 
 ## 8. Known Residual Risks & Limitations
 
 - `npm audit` reports 4 moderate advisories inside `drizzle-kit` (dev-time migration tool only; left unforced to avoid downgrading `drizzle-kit`).
-- Render Free's exact reverse-proxy hop count (`TRUST_PROXY_HOPS`, currently `1`) must be verified against `req.ip` after live deployment.
-- Real live evaluation against Gemini (`EVAL_REPORT.md`) has not yet been run because `GOOGLE_GENERATIVE_AI_API_KEY` is not yet configured.
+- Spoofed `X-Forwarded-For` headers did not bypass rate limits on Render Free (`TRUST_PROXY_HOPS=1`); testing from two separate external networks remains unverified from a single host.
+- Real live evaluations have been committed across three runs (most recent: [eval-runs/2026-12-23-accf357/EVAL_REPORT.md](eval-runs/2026-12-23-accf357/EVAL_REPORT.md), `46/50` passed, `0` failed, `4` model errors, `0` constraint violations). Backup calls use the outer `90 s` timeout rather than the `10 s` first-output limit, which caused `3` backup timeouts under heavy load.
 - All allergen data comes from the competition dataset and is not a medical guarantee.

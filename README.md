@@ -125,7 +125,7 @@ Response:
 
 ### Option 2 — Signup / API Token
 
-Sign up via the web UI or `POST /api/auth/signup`, or generate a named MCP token via the **Profile & MCP** dialog (`POST /api/auth/tokens`). Raw bearer tokens are never stored in PostgreSQL — only SHA-256 digests (`api_tokens.token_hash`).
+Sign up via the web UI or `POST /api/auth/signup`, or generate an MCP token via the **Your food profile** dialog (**Create a token** button, calling `POST /api/auth/tokens`). Raw bearer tokens are never stored in PostgreSQL — only SHA-256 digests (`api_tokens.token_hash`).
 
 ---
 

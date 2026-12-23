@@ -5,7 +5,7 @@ Use this script for a crisp, honest live walkthrough showing the web app, safety
 ---
 
 ## Pre-demo Checklist (2 minutes before)
-1. Server is running (live Render URL once deployed, or `EVAL_TOKEN_RATE_LIMIT_MAX=1000 npm run start` locally on `http://localhost:3001`).
+1. Server is live at `https://twiggy-genie-l5l6.onrender.com` (or run `EVAL_TOKEN_RATE_LIMIT_MAX=1000 npm run start` locally on `http://localhost:3001`).
 2. `GOOGLE_GENERATIVE_AI_API_KEY` is configured if demonstrating live Genie replies (check `/api/health` → `ai_configured: true`).
 3. Have a second terminal or MCP Inspector ready for Step 6.
 4. Confirm you have the demo login handy:
@@ -18,9 +18,9 @@ Use this script for a crisp, honest live walkthrough showing the web app, safety
 ## 1. Login & Profile Constraints (45s)
 - Open the app in a fresh/incognito window.
 - Sign in with `demo@twiggy.app` / `TwiggyDemo!2026`.
-- Open **Profile & MCP** to show:
+- Open **Your food profile** (click the diet/city button in the header) to show:
   - City (`Bengaluru`), Diet (`veg`), Allergens (`peanut`), Default Budget (`₹500`).
-  - Point out the **Generate MCP Token** button — raw tokens are shown once and stored only as SHA-256 hashes.
+  - Point out the **Create a token** button — raw tokens are shown once and stored only as SHA-256 hashes.
 - Mention: *"Every cart, confirmation, order, and chat session belongs strictly to this authenticated user."*
 
 ## 2. Natural-Language Ordering & Streaming Tool Trace (60s)
@@ -31,7 +31,7 @@ Use this script for a crisp, honest live walkthrough showing the web app, safety
   - Expandable **tool-call trace** showing real MCP calls (`search_restaurants`, etc.) against `/mcp` — not a fake UI mock.
   - Note: if no LLM key is set or the quota hits 429, show how honestly the UI surfaces the error instead of inventing a response.
 
-## 3. Cart, Order Assurance Receipt & Explicit Confirmation (60s)
+## 3. Cart, Safety Checks & Explicit Confirmation (60s)
 - Ask Genie to add a dish and preview the order, or press **Add** in **Restaurants**.
 - Show the yellow order slip on the right and its safety checks:
   - Diet match (`veg`)
@@ -44,7 +44,7 @@ Use this script for a crisp, honest live walkthrough showing the web app, safety
 
 ## 4. Two-Step High-Value / Over-Budget Guardrail (45s)
 - Push the cart above `₹500` (saved budget) or `₹2,000` (high-value threshold).
-- Show what happens when you click **Place Order**:
+- Show what happens when you click **Review order**, then **Place order for ₹...**:
   - The **first** call places **nothing** (`placed: false`).
   - The backend issues a **second** single-use confirmation ID.
   - Only clicking the **second** confirmation button (or sending a new yes) actually places the order.
