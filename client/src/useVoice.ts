@@ -25,6 +25,17 @@ const PROBLEMS: Record<string, string> = {
   network: "Speech recognition needs an internet connection.",
 };
 
+/** Genie's reply as sentences to say aloud: no symbols, no order codes, and prices as people say them. */
+export function forSpeech(text: string, language: VoiceLanguage): string[] {
+  return text
+    .replace(/[*`#_]/g, "")
+    .replace(/ORD-\w+/g, "")
+    .replace(/₹\s?([\d,]+)/g, language === "hi-IN" ? "$1 रुपये" : "$1 rupees")
+    .split(/\n+|(?<=[.!?।])\s+/)
+    .map((line) => line.replace(/^\s*(\d+\.|[-•])\s*/, "").trim())
+    .filter((line) => /[\p{L}\p{N}]/u.test(line));
+}
+
 /** Speech in and out, using what the browser already has. Nothing is sent to our server. */
 export function useVoice(onHeard: (text: string, isFinal: boolean) => void) {
   const [listening, setListening] = useState(false);
@@ -60,11 +71,17 @@ export function useVoice(onHeard: (text: string, isFinal: boolean) => void) {
   }
 
   function speak(text: string, language: VoiceLanguage) {
-    const plain = text.replace(/[*`#_]/g, "").replace(/₹\s?/g, "rupees ").replace(/ORD-\w+/g, "");
-    const speech = new SpeechSynthesisUtterance(plain);
-    speech.lang = /[\u0900-\u097F]/.test(plain) ? "hi-IN" : language;
-    window.speechSynthesis?.cancel();
-    window.speechSynthesis?.speak(speech);
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : language;
+    const voice = window.speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === lang);
+    // One sentence at a time, because Chrome can go silent in the middle of a long text.
+    for (const sentence of forSpeech(text, lang)) {
+      const speech = new SpeechSynthesisUtterance(sentence);
+      speech.lang = lang;
+      if (voice) speech.voice = voice;
+      window.speechSynthesis.speak(speech);
+    }
   }
 
   return {

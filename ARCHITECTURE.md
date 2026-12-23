@@ -78,7 +78,7 @@ flowchart TB
 
 ---
 
-## 4. Database Schema (16 Normalized Tables)
+## 4. Database Schema (17 Normalized Tables)
 
 ```mermaid
 erDiagram

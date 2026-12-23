@@ -128,6 +128,16 @@ function foundDishes(trace: ToolTraceItem[]): Array<DishData & { restaurantName:
   return restaurants.slice(0, 4).flatMap((r) => r.dishes.slice(0, 1).map((d) => ({ ...d, restaurantName: r.name })));
 }
 
+const LANGUAGE_KEY = "twiggy-voice-language";
+
+function savedLanguage(): VoiceLanguage {
+  try {
+    return localStorage.getItem(LANGUAGE_KEY) === "hi-IN" ? "hi-IN" : "en-IN";
+  } catch {
+    return "en-IN";
+  }
+}
+
 export function ChatPanel(props: ChatPanelProps) {
   const { firstName, aiConfigured, cart, orders, addingDish, onDishQuantity, onCartOrOrdersChanged } = props;
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
@@ -136,14 +146,14 @@ export function ChatPanel(props: ChatPanelProps) {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
+  const [language, setLanguage] = useState<VoiceLanguage>(savedLanguage);
   const [readAloud, setReadAloud] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
   const voice = useVoice((text, isFinal) => {
     setInput(text);
-    if (isFinal) void sendMessage(text);
+    if (isFinal) void sendMessage(text, true);
   });
 
   // Cleared before sending, so the same message is never sent twice.
@@ -191,7 +201,8 @@ export function ChatPanel(props: ChatPanelProps) {
     }
   }
 
-  async function sendMessage(text: string) {
+  /** A spoken message gets a spoken reply. */
+  async function sendMessage(text: string, spoken = false) {
     const message = text.trim();
     if (!message || sending) return;
     const now = new Date().toISOString();
@@ -224,7 +235,7 @@ export function ChatPanel(props: ChatPanelProps) {
         },
         onDone: (done) => {
           update((m) => (m.content.trim() ? m : { ...m, content: done.message }));
-          if (readAloud) voice.speak(done.message, language);
+          if (readAloud || spoken) voice.speak(done.message, language);
           void refreshSessions();
         },
         onError: (err) => setError(err.message),
@@ -425,7 +436,15 @@ export function ChatPanel(props: ChatPanelProps) {
                 Speak in
                 <select
                   value={language}
-                  onChange={(e) => setLanguage(e.target.value as VoiceLanguage)}
+                  onChange={(e) => {
+                    const next = e.target.value as VoiceLanguage;
+                    setLanguage(next);
+                    try {
+                      localStorage.setItem(LANGUAGE_KEY, next);
+                    } catch {
+                      // Private windows can refuse storage. The choice still works until the page closes.
+                    }
+                  }}
                   className="bg-transparent font-medium text-ink"
                 >
                   <option value="en-IN">English</option>
