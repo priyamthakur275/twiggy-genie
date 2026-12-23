@@ -19,3 +19,6 @@
 - 22 Dec 2026, Claude: checked the run on `4a989e2` and added a backup model for 429 and 503 errors (F-37). 143 tests pass.
 - 22 Dec 2026, Claude: checked the backup model run on `46802e9` and added a log line for failed replies (F-38).
 - 22 Dec 2026, Claude: Genie now switches model after 20 seconds of silence, and timeouts have their own error code (F-39). 144 tests pass.
+- 23 Dec 2026, Claude: read the full brief and added constraint violations and cost to the eval report (F-40).
+- 23 Dec 2026, Claude: redesigned the website and added restaurant browsing, live order tracking, voice and Hinglish (F-41 to F-45). 145 tests and 65 contract tests pass.
+- 23 Dec 2026, Claude: added "my usual" from past orders (G2) and time-of-day suggestions. 147 tests pass.

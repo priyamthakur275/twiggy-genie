@@ -32,14 +32,14 @@ Use this script for a crisp, honest live walkthrough showing the web app, safety
   - Note: if no LLM key is set or the quota hits 429, show how honestly the UI surfaces the error instead of inventing a response.
 
 ## 3. Cart, Order Assurance Receipt & Explicit Confirmation (60s)
-- Ask Genie to add a dish and preview the order (or add a dish from the Cart panel).
-- Open the **Cart** panel and show the **Order Assurance / Safety Receipt**:
+- Ask Genie to add a dish and preview the order, or press **Add** in **Restaurants**.
+- Show the yellow order slip on the right and its safety checks:
   - Diet match (`veg`)
   - Allergens clear (plus honest dataset disclaimer)
   - Restaurant open (`is_open = true`)
   - Budget status (`total_amount` vs `₹500`)
   - ETA breakdown (prep time + Haversine road estimate)
-  - Confirmation state (`cnf_...`, single-use, expiring)
+  - The confirmation id (`cnf_...`, single-use, expiring) is issued by **Review order** and used by **Place order**
 - Point out: *"Even if the AI calls `preview_order` and `place_order` in the same turn, our code blocks `place_order` until the user replies in a new message."*
 
 ## 4. Two-Step High-Value / Over-Budget Guardrail (45s)
@@ -58,7 +58,7 @@ Use this script for a crisp, honest live walkthrough showing the web app, safety
 
 ## 6. Order Lifecycle & Cancel (30s)
 - Open the **Orders** tab.
-- Click **Refresh** (note: **no idle polling**, keeping Neon Free within its compute quota).
+- Watch the order move by itself. The server pushes each stage (`GET /api/orders/:id/stream`), so the page never polls the database.
 - Show simulated progression (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`, `60s` per stage) and cancel an order in `PLACED`/`ACCEPTED`.
 
 ## 7. Real External MCP Client (45s)

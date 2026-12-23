@@ -85,7 +85,7 @@ Independent reviews caught several serious issues (full list in `SECURITY.md` an
 - **Neon Free** instead of Render's free Postgres because Render's free database expires after 30 days, before the 31 January 2027 deadline.
 - **Render Free** with `/` as the health check and monitor URL (never `/api/health`) keeps the web service awake without waking Neon, staying within Neon's 100 free compute hours/month.
 - **Stateless `/mcp`** means restarts on Render Free never drop live session state.
-- **Zero idle polling** in the React client protects Neon's compute quota.
+- **No idle polling** in the web app protects Neon's compute quota. Order tracking is pushed over SSE, and the server sleeps until the next stage is due.
 
 ### 12. What trade-offs or unfinished items remain?
 - **Live deployment:** `render.yaml` and `DIRECT_DATABASE_URL` migrations are ready, waiting on Priyam's Neon/Render setup and `TRUST_PROXY_HOPS` verification against live `req.ip`.

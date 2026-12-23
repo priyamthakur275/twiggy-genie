@@ -92,6 +92,17 @@ dish, no skipped confirmation and no false order claim. The second confirmation 
 | F-37 | Genie stops for everyone once the free quota of the day is used up | High | 14 of 50 cases got 429 and 2 got 503 in the run on `4a989e2` | `withBackup` in `provider.ts` and `AI_BACKUP_MODEL`, with a unit test. Worked with real Gemini on `46802e9`: 38 backup calls |
 | F-38 | The server never logged why a reply failed | Medium | X1 ended with `MODEL_NETWORK_ERROR` on `46802e9`, and the log had no reason. It could be a network error or the 90 s limit | `handleFailure` now logs the reason, the time and the number of tool calls. It showed the cause of X1: see F-39 |
 | F-39 | `gemini-3.1-flash-lite` goes silent on X1, and the user waits 90 seconds for an error | High | Two of two runs. Log on `f32b0dc`: `Reply failed after 90122 ms and 0 tool calls` | `withBackup` now also switches if a model gives no output for 20 seconds, or fails inside the stream before any output. `gemini-3.5-flash-lite` passed X1 earlier. Unit tested, not yet tested with real Gemini |
+| F-40 | The eval report did not show constraint violations or cost, which M6 in the brief asks for | High | `docs/BRIEF.md`, M6 | `/api/chat` now reports tokens per model call, and `run_evals.py` prints both numbers. The committed report is older, so it needs the next full run |
+
+## 23 Dec 2026: full brief and website redesign
+
+| # | Finding | Severity | Fix |
+|---|---|---|---|
+| F-41 | The website had no way to browse restaurants or menus | High | `BrowsePanel` with search and five filters |
+| F-42 | Order status changed only after pressing Refresh (G3) | Medium | SSE stream, shown in the chat and in Orders. New test for stages and ownership |
+| F-43 | Genie's bold text and lists appeared as raw `**` marks | Medium | `RichText` in `ui.tsx`, which never inserts HTML |
+| F-44 | If the connection dropped during a reply, the chat stayed locked | Medium | `ChatPanel` now always unlocks and tells the user to check their orders |
+| F-45 | Generic design, technical labels such as "Order Assurance Receipt" | Medium | New design: leaf green, kitchen order slip, the Indian veg mark and plain wording |
 
 ## What the contract suite does not cover
 

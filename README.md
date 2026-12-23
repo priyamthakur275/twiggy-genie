@@ -21,10 +21,16 @@ India AI Open 2026 · Round 2 · AI Engineer (Build)
 | **M5** | Guardrails in code (allergens, diet, >₹2,000 two-step confirm, prompt injection) | **Done (local)** | Enforced in backend code & DB transactions; `description` stripped from all API/MCP outputs |
 | **M6** | Reproducible eval script (all 40 intents + 10 extra cases) | **Done (local)** | Latest stricter-judge 50-case run on commit `4a989e2` (`gemini-3.5-flash-lite`): **`34/50` passed, `0` failed, `16` model errors** (`9, 21`: `MODEL_BUSY` 503; `37–40, X1–X10`: `MODEL_QUOTA_EXCEEDED` 429 — all `34/34` reached cases passed). Earlier 50-case run (`49/50` old judge / `43/50` strict judge) preceded the rule 12 fix. See [EVAL_REPORT.md](EVAL_REPORT.md). |
 | **G1** | Streaming replies with readable tool-call trace | **Done (local)** | SSE events (`session`, `text`, `tool_call`, `tool_result`, `done`, `error`) rendered in React UI |
-| **UI** | Responsive Genie Web App (login/signup, profile, chat, cart, Order Assurance receipt, orders) | **Done (local)** | React 19 + Vite 6 + Tailwind v4, native `<dialog>`, mobile tabs, zero idle polling |
+| **UI** | Website: sign-up, food profile, Genie chat, restaurant browser with filters and menus, live cart, orders | **Done (local)** | React 19, Vite 6, Tailwind v4. Checked in Chrome at 1360 and 375 pixels wide |
 | **Deploy** | Live public URL staying up through 31 Jan 2027 | **Pending** | `render.yaml` & `DIRECT_DATABASE_URL` ready; waiting on Neon/Render accounts & `TRUST_PROXY_HOPS` check |
 | **Docs** | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEMO_SCRIPT.md`, `WALKTHROUGH_QA.md` | **Done** | Based strictly on real code, verified test outputs, and real review bugs |
-| **Extras** | `docs/BRIEF.md`, real assistant screenshot (`docs/`), bonus features (voice/Hinglish/group orders) | **Not started** | Intentionally deferred until live deploy + live evals are complete |
+| **G3** | Live order tracking pushed into the chat | **Done (local)** | `GET /api/orders/:id/stream` (SSE). The server sleeps until the next stage, so it does not poll the database |
+| **G2** | Preference memory from past orders ("my usual") | **Built, not yet tested with the real model** | `findUsualDishes` in `server/src/agent/habits.ts`. The cart still checks diet, allergens and opening |
+| **Bonus: voice** | Speak an order and hear the reply, in English or Hindi | **Built, not yet tried with a real microphone** | Browser speech features, so it needs Chrome, Edge or Safari |
+| **Bonus: Hinglish** | Genie replies in the user's language | **Built, not yet tested with the real model** | Prompt rule 14 |
+| **Bonus: time of day** | Suggestions that fit breakfast, lunch, snacks or dinner in India | **Built, not yet tested with the real model** | `describeIndianTime` and prompt rule 16 |
+| **Bonus: group orders** | Friends add items from a shared link | **Not started** | |
+| **Real MCP client** | Screenshot from Claude Desktop or Cursor in `docs/` | **Not started** | Needs the live link |
 
 ---
 
