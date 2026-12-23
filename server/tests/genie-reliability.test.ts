@@ -116,3 +116,13 @@ it("tells Genie plainly when the weather is not known", () => {
   expect(text({ temperature_c: 22, raining: true, source: { name: "", url: "" } })).toContain("Weather in Pune now: 22°C, raining");
   expect(text(null)).toContain("Weather in Pune now: NOT KNOWN");
 });
+
+it("does not offer a dessert shop called Biryani Express to someone who wants biryani", async () => {
+  const { body } = await request(app).post("/api/eval/token").send({ diet: "veg", allergens: [], city: "Bengaluru", budget: 500 });
+  const search = async (query: string) =>
+    (await request(app).get("/api/restaurants").query({ query }).set("Authorization", `Bearer ${body.token}`)).body.restaurants as Array<{ name: string; matching_dishes: Array<{ name: string }> }>;
+  for (const query of ["biryani", "biriyani", "बिरयानी"]) {
+    for (const r of await search(query)) expect(r.matching_dishes.every((d) => d.name.includes("Biryani")), `${query}: ${r.name}`).toBe(true);
+  }
+  expect((await search("Biryani Express 31")).map((r) => r.name)).toEqual(["Biryani Express 31"]);
+});

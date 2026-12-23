@@ -9,6 +9,7 @@ import {
 } from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
 import { dishes, restaurants } from "../db/schema.js";
+import { matchesWords, queryWordsFor, searchWords } from "./words.js";
 import type { AuthContext } from "../auth/service.js";
 import { CommerceError } from "./errors.js";
 import {
@@ -113,21 +114,32 @@ function buildAllergenNote(allergens: Allergen[]): string {
     : `Listed allergens: ${allergens.join(", ")}`;
 }
 
-const FILLER_WORDS = new Set(["a", "the", "some", "food", "dish", "meal", "item"]);
-
-/** "Chicken Biryanis" -> ["chicken", "biryani"] */
-function searchWords(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .map((word) => (word.length > 3 && !word.endsWith("ss") ? word.replace(/s$/, "") : word))
-    .filter((word) => word && !FILLER_WORDS.has(word));
+interface MenuWords {
+  /** Words in dish and cuisine names. */
+  food: Set<string>;
+  /** The food words, and the words in restaurant names. */
+  all: Set<string>;
 }
 
-/** True when every searched word starts some word of the text, in any order. */
-function matchesWords(wanted: string[], text: string): boolean {
-  const available = searchWords(text);
-  return wanted.every((word) => available.some((candidate) => candidate.startsWith(word)));
+const menuWords = new WeakMap<DbClient, Promise<MenuWords>>();
+
+/** The words the menus use. Read once, because the menus do not change while the server runs. */
+function allMenuWords(db: DbClient): Promise<MenuWords> {
+  let words = menuWords.get(db);
+  if (!words) {
+    words = Promise.all([
+      db.selectDistinct({ name: dishes.name }).from(dishes),
+      db.selectDistinct({ name: restaurants.cuisine }).from(restaurants),
+      db.select({ name: restaurants.name }).from(restaurants),
+    ]).then(([dishNames, cuisines, restaurantNames]) => {
+      const food = [...dishNames, ...cuisines].flatMap((row) => searchWords(row.name));
+      return { food: new Set(food), all: new Set([...food, ...restaurantNames.flatMap((row) => searchWords(row.name))]) };
+    });
+    // A failed read must not be remembered.
+    words.catch(() => menuWords.delete(db));
+    menuWords.set(db, words);
+  }
+  return words;
 }
 
 export async function searchRestaurants(
@@ -144,7 +156,10 @@ export async function searchRestaurants(
   );
   const excludedAllergens = auth.profile.allergens;
   const cuisineNeedle = input.cuisine?.trim().toLowerCase() ?? null;
-  const queryWords = searchWords(input.query ?? "");
+  const words = await allMenuWords(db);
+  const queryWords = input.query ? queryWordsFor(input.query, words.all) : [];
+  // "Biryani" asks for a food. "Biryani Express" asks for a restaurant.
+  const asksForFood = queryWords.length > 0 && queryWords.every((word) => words.food.has(word));
 
   const conditions = [eq(restaurants.city, city)];
   if (!input.include_closed) {
@@ -227,8 +242,8 @@ export async function searchRestaurants(
     else dishesByRestaurant.set(d.restaurantId, [d]);
   }
 
-  // Restaurant names mislead: "Dosa Junction 7" sells desserts. A name only counts
-  // when no dish or cuisine in the city matches the search.
+  // Restaurant names mislead: "Dosa Junction 7" sells desserts. A name only counts when the
+  // search is not just food words, and no dish or cuisine in the city matches it.
   const cuisineOf = new Map(filteredByRestaurantMeta.map((r) => [r.id, r.cuisine]));
   const someDishMatches = allDishes.some((d) =>
     matchesWords(queryWords, `${d.name} ${cuisineOf.get(d.restaurantId)}`)
@@ -250,7 +265,7 @@ export async function searchRestaurants(
     const travel = calculateTravelMinutes(r, auth.profile, config);
     const restaurantMatchesQuery =
       matchesWords(queryWords, r.cuisine) ||
-      (!someDishMatches && matchesWords(queryWords, r.name));
+      (!asksForFood && !someDishMatches && matchesWords(queryWords, r.name));
 
     const matching: PublicDish[] = [];
     for (const d of rDishes) {

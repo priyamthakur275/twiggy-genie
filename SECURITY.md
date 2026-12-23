@@ -101,6 +101,8 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 - **`F-50`:** A silent backup model used up the whole 90 seconds of a reply (timeouts in cases 19, X1 and X10 of the `accf357` eval). Each model now has a limit for its first words, and the main model gets one last try. No live eval has measured this fix yet.
 - **`F-51`:** With no weather data, Genie still said "a pleasant evening in Bengaluru". The prompt now states when the weather is NOT KNOWN and forbids describing it.
 - **`F-52`:** After a city change, the old city's restaurants stayed on Home until the new ones loaded. They are now cleared at once.
+- **`F-53`:** Searching in Hindi script, or for symbols only, returned every restaurant, because the search dropped all letters outside a-z. Hindi dish names and one-letter slips ("biriyani") now find the dish, and unknown words find nothing.
+- **`F-54`:** "Biryani" could return a dessert shop named Biryani Express. A restaurant's name no longer counts when the user asks for a food.
 
 ---
 
