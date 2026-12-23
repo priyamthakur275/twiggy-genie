@@ -8,18 +8,20 @@ import {
   type ModelMessage,
   type ToolSet,
 } from "ai";
-import { and, asc, desc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { ORDER_PENDING_TEXT } from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
-import { carts, chatMessages, chatSessions, orders } from "../db/schema.js";
+import { chatMessages, chatSessions } from "../db/schema.js";
 import type { AuthContext } from "../auth/service.js";
 import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
 import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
-import { cancelledReply, earlierOrderReply, isHindi, isYes, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
+import { cancelledReply, earlierOrderReply, isHindi, isYes, pendingReply, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
 import { cityWeatherSoon } from "../weather.js";
+import { checkOrder, confirmationIdOf, findOrder, type FoundOrder, type PlacedOrder } from "./order-check.js";
 import { classifyModelError, emptyReply, resolveLanguageModel } from "./provider.js";
 
 export interface ToolTraceEntry {
@@ -147,6 +149,20 @@ function hasOpenConfirmation(row: typeof chatMessages.$inferSelect | undefined):
   return Boolean((last?.data as { confirmation_id?: string; placed?: boolean } | null)?.confirmation_id) && (last?.data as { placed?: boolean }).placed !== true;
 }
 
+/** Set when the answer to place_order was lost, and the database cannot tell yet whether there is an order. */
+const STATUS_UNKNOWN = "ORDER_STATUS_UNKNOWN";
+const errorOf = (entry: { data: unknown } | undefined) => (entry?.data as { error?: string } | null | undefined)?.error;
+
+/** A place_order call of which nobody knows yet what it did. */
+const findLostCall = (trace: ToolTraceEntry[] | null): ToolTraceEntry | null =>
+  (trace ?? []).filter((t) => t.name === "place_order" && errorOf(t) === STATUS_UNKNOWN).at(-1) ?? null;
+
+/** False when place_order did not say clearly whether it ordered. A server fault is not a clear answer. */
+function isClearAnswer({ isError, data }: ReturnType<typeof extractJsonToolResult>): boolean {
+  if (!isError) return typeof (data as { placed?: unknown } | null)?.placed === "boolean";
+  return data !== null && errorOf({ data }) !== STATUS_UNKNOWN && errorOf({ data }) !== "INTERNAL_ERROR";
+}
+
 /** The placed order in this turn's tool results, if there is one. */
 function findPlacedOrder(trace: ToolTraceEntry[]) {
   for (const entry of trace) {
@@ -155,49 +171,6 @@ function findPlacedOrder(trace: ToolTraceEntry[]) {
   }
   return null;
 }
-
-interface PlacedOrder {
-  order_id: string;
-  total_amount: number;
-  eta_minutes: number;
-  delivery_address: string;
-}
-
-interface FoundOrder extends PlacedOrder {
-  status: string;
-  placed_at: Date;
-}
-
-/** This user's newest order that fits, as it is now in the database. It may be cancelled. */
-async function findOrder(
-  db: DbClient,
-  userId: string,
-  by: { orderId: string } | { since: Date } | { confirmationId: string; since?: Date }
-): Promise<FoundOrder | null> {
-  const [order] = await db
-    .select({
-      order_id: orders.id,
-      total_amount: orders.totalAmount,
-      eta_minutes: orders.etaMinutes,
-      delivery_address: orders.deliveryAddress,
-      status: orders.status,
-      placed_at: orders.placedAt,
-    })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.userId, userId),
-        "orderId" in by ? eq(orders.id, by.orderId) : undefined,
-        "confirmationId" in by ? eq(orders.confirmationId, by.confirmationId) : undefined,
-        "since" in by && by.since ? gte(orders.placedAt, by.since) : undefined
-      )
-    )
-    .orderBy(desc(orders.placedAt))
-    .limit(1);
-  return order ?? null;
-}
-
-const confirmationIdOf = (args: unknown) => String((args as { confirmation_id?: unknown } | null)?.confirmation_id ?? "").trim();
 
 /**
  * Ensures the target session exists and belongs to `auth.userId`.
@@ -332,25 +305,25 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
   const working = new Set<Promise<unknown>>();
 
   /**
-   * Calls one MCP tool. If the answer to place_order is lost, the database knows whether this call
-   * made an order. An order from before the call does not count: its id has only been used again.
+   * Calls one MCP tool. If place_order gives no clear answer, the database is asked what it did.
+   * It is never sent again: only the user may decide that, after checking the Orders page.
    */
   async function askMcp(name: string, args: Record<string, unknown>): Promise<ReturnType<typeof extractJsonToolResult>> {
     const askedAt = new Date();
     try {
-      return extractJsonToolResult(await mcpClient.callTool({ name, arguments: args }));
+      const answer = extractJsonToolResult(await mcpClient.callTool({ name, arguments: args }));
+      if (name !== "place_order" || isClearAnswer(answer)) return answer;
     } catch (err) {
       if (name !== "place_order") throw err;
-      const { userId } = opts.auth;
-      const order = await opts.db.transaction(async (tx) => {
-        // place_order holds the cart while it works, so this waits until it has finished.
-        await tx.select({ id: carts.id }).from(carts).where(eq(carts.userId, userId)).for("update");
-        return findOrder(tx, userId, { confirmationId: confirmationIdOf(args), since: askedAt });
-      });
-      if (!order) throw err;
-      const { order_id, total_amount, eta_minutes, delivery_address } = order;
-      return { isError: false, data: { placed: true, order: { order_id, total_amount, eta_minutes, delivery_address } } };
+      console.error(`[Genie] The answer to place_order was lost. ${err instanceof Error ? err.message : err}`);
     }
+    const found = await checkOrder(opts.db, opts.auth.userId, confirmationIdOf(args));
+    if (found === "unknown") return { isError: true, data: { error: STATUS_UNKNOWN, message: ORDER_PENDING_TEXT } };
+    if (found === "none") return { isError: true, data: { error: "ORDER_NOT_PLACED", message: "This call did not place an order. The database was checked." } };
+    // An order from before the call does not count: its id has only been used again.
+    if (found.placed_at < askedAt) return { isError: true, data: { error: "CONFIRMATION_ALREADY_USED", message: `This order was made earlier as ${found.order_id}.` } };
+    const { order_id, total_amount, eta_minutes, delivery_address } = found;
+    return { isError: false, data: { placed: true, order_id, order: { order_id, total_amount, eta_minutes, delivery_address } } };
   }
 
   /** Calls one MCP tool as this user, and records it for the page and the chat history. */
@@ -395,7 +368,34 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
   /** The order that this reply has placed, if there is one, as it is now. */
   async function orderOfThisReply(): Promise<FoundOrder | null> {
     const placed = findPlacedOrder(toolTrace);
-    return placed && findOrder(opts.db, opts.auth.userId, { orderId: placed.order_id });
+    if (!placed) return null;
+    // If the database cannot be read now, the answer from place_order is still true.
+    const now = await findOrder(opts.db, opts.auth.userId, { orderId: placed.order_id }).catch(() => null);
+    return now ?? { ...placed, status: "PLACED", placed_at: new Date() };
+  }
+
+  /** An earlier reply in this chat could not say whether there is an order. This says what is known now. */
+  async function earlierLostOrder(): Promise<string | null> {
+    const hindi = isHindi(opts.message);
+    const replies = historyRows.filter((row) => row.role === "assistant");
+    const at = replies.map((row) => Boolean(findLostCall(row.toolTrace as unknown as ToolTraceEntry[] | null))).lastIndexOf(true);
+    if (at < 0) return null;
+    const lost = findLostCall(replies[at]!.toolTrace as unknown as ToolTraceEntry[])!;
+    const found = await checkOrder(opts.db, opts.auth.userId, confirmationIdOf(lost.args));
+    if (found === "none") return null;
+    if (found === "unknown") return pendingReply(hindi);
+    const alreadyTold = replies.slice(at + 1).some((row) => row.content.includes(found.order_id));
+    return alreadyTold ? null : earlierOrderReply(found, hindi);
+  }
+
+  /** Ends the reply by saying that the order is not certain. It is no error, because an error offers "Try again". */
+  async function endAsPending() {
+    const notice = pendingReply(isHindi(opts.message));
+    opts.emit({ event: "text", data: { delta: fullText ? `\n\n${notice}` : notice } });
+    const message = [fullText.trim(), notice].filter(Boolean).join("\n\n");
+    // The database may be what has failed, and the user must get the answer all the same.
+    await saveReply(message).catch((err: Error) => console.error(`[Genie] The reply was not saved. ${err.message}`));
+    emitDone(message);
   }
 
   /** An order from before this reply, when place_order was refused because its summary was already used. */
@@ -432,10 +432,11 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       emitDone(message);
       return;
     }
+    if (findLostCall(toolTrace)) return endAsPending();
     const classified = classifyModelError(err);
     const earlier = await orderAlreadyMade();
-    if (earlier) {
-      const notice = earlierOrderReply(earlier, isHindi(opts.message));
+    const notice = earlier ? earlierOrderReply(earlier, isHindi(opts.message)) : await earlierLostOrder();
+    if (notice) {
       opts.emit({ event: "text", data: { delta: fullText ? `\n\n${notice}` : notice } });
       await saveReply([fullText.trim(), notice].filter(Boolean).join("\n\n"));
       opts.emit({ event: "error", data: classified });
@@ -465,6 +466,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       const callId = `button_${Date.now()}`;
       opts.emit({ event: "tool_call", data: { id: callId, name: "place_order", args } });
       const { isError, data } = await callTool(callId, "place_order", args);
+      if (findLostCall(toolTrace)) return await endAsPending();
       fullText = placedReply((data ?? {}) as Record<string, unknown>, isError, isHindi(lastReply?.content ?? ""));
       opts.emit({ event: "text", data: { delta: fullText } });
       await saveReply(fullText);
@@ -563,7 +565,8 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       system: systemPrompt,
       messages: modelMessages,
       tools: aiTools,
-      stopWhen: stepCountIs(maxSteps),
+      // After a lost place_order the AI gets no more steps, so it can neither try again nor guess.
+      stopWhen: [stepCountIs(maxSteps), () => findLostCall(toolTrace) !== null],
       // withBackup has already tried three times.
       maxRetries: 1,
       abortSignal: AbortSignal.any([AbortSignal.timeout(MODEL_TIMEOUT_MS), ...(opts.signal ? [opts.signal] : [])]),
@@ -588,6 +591,10 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     }
 
     const order = await orderOfThisReply();
+    if (!order && findLostCall(toolTrace)) {
+      await endAsPending();
+      return;
+    }
     if (!fullText.trim() && toolTrace.length === 0) {
       await handleFailure(emptyReply());
       return;

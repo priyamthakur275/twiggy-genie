@@ -429,3 +429,12 @@ export type CancelOrderInput = z.infer<typeof CancelOrderInputSchema>;
 
 export const ALLERGEN_DISCLAIMER =
   "Allergen checks are based on the dataset's listed allergens for each dish. Always confirm directly with the restaurant if you have a severe allergy.";
+
+/** For when the answer to placing an order is lost. Nobody may say then that there is no order. */
+export const ORDER_PENDING_TEXT =
+  "I could not find out whether this order went through, so its confirmation is pending. Please check the Orders page before you order again.";
+
+/** What to show when placing an order failed. Only a refusal from the server (4xx) proves that there is no order. */
+export function placeOrderProblem(answer: { status: number; message: string } | null): string {
+  return answer && answer.status >= 400 && answer.status < 500 ? answer.message : ORDER_PENDING_TEXT;
+}

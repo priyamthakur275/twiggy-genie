@@ -193,7 +193,7 @@ export function createChatRouter(
         res.write(
           `event: error\ndata: ${JSON.stringify({
             code: "INTERNAL_ERROR",
-            message: "Stream interrupted unexpectedly.",
+            message: "The reply stopped halfway. Check your orders before you try again.",
           })}\n\n`
         );
         res.end();

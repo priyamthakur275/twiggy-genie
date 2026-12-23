@@ -83,7 +83,9 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
         const label = running
           ? `${step?.doing ?? t.name}…`
           : t.is_error
-            ? `Stopped: ${(t.data as Result | null)?.message ?? "this step was not allowed"}`
+            ? (t.data as Result | null)?.error === "ORDER_STATUS_UNKNOWN"
+              ? "Order confirmation is pending"
+              : `Stopped: ${(t.data as Result | null)?.message ?? "this step was not allowed"}`
             : (step?.done((t.data as Result | null) ?? {}) ?? t.name);
         return (
           <li key={t.id}>
@@ -266,7 +268,7 @@ export function ChatPanel(props: ChatPanelProps) {
       }, stop.signal, confirmationId);
     } catch {
       if (stop.signal.aborted) {
-        update((m) => ({ ...m, content: `${m.content}\n\n(You stopped this reply. Check your cart before you go on.)`.trim() }));
+        update((m) => ({ ...m, content: `${m.content}\n\n(You stopped this reply. Check your cart and orders before you go on.)`.trim() }));
         return;
       }
       setFailed(message);

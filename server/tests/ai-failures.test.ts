@@ -5,7 +5,8 @@ import type { LanguageModelV4, LanguageModelV4StreamPart } from "@ai-sdk/provide
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { withBackup } from "../src/agent/provider.js";
+import { ORDER_PENDING_TEXT, placeOrderProblem } from "@twiggy/shared";
+import { classifyModelError, withBackup } from "../src/agent/provider.js";
 import { createApp } from "../src/app.js";
 import { getActiveDataDir, loadEnv } from "../src/config/env.js";
 import { createDbConnection, type DbConnection } from "../src/db/index.js";
@@ -255,30 +256,58 @@ it.each(["the user presses Stop", "the AI time limit runs out"])("tells the trut
 });
 
 /**
- * A server with a bad network between Genie and /mcp. It passes everything on, but the answer to
- * place_order is lost: after the server has finished, or "early", while it is still working.
+ * A server with a bad network between Genie and /mcp. Everything passes, except place_order:
+ * - "answer": the server finishes, and then its answer is lost.
+ * - "early": the connection is lost while the server is still working.
+ * - "request": the connection is lost before the server hears anything. `deliver` sends the request later.
+ * - "silence": the server finishes, but nothing ever comes back.
+ * - "internal": the server finishes, but the answer says INTERNAL_ERROR.
  */
-async function startWithBadNetwork() {
-  const network: { loses: "nothing" | "answer" | "early" } = { loses: "nothing" };
+async function startWithBadNetwork(model: LanguageModelV4 = scripted()) {
+  const network = {
+    loses: "nothing" as "nothing" | "answer" | "early" | "request" | "silence" | "internal",
+    /** How many times place_order was sent. */
+    asked: 0,
+    deliver: async () => {},
+  };
   let target = "";
   const proxy = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
       const body = Buffer.concat(chunks);
-      const lose = body.includes('"place_order"') && network.loses !== "nothing";
-      const onward = http.request(`${target}/mcp`, { method: req.method, headers: req.headers }, (answer) => {
-        if (lose) return void answer.resume().on("end", () => res.destroy());
-        res.writeHead(answer.statusCode!, answer.headers);
-        answer.pipe(res);
+      const isOrder = body.includes('"place_order"');
+      if (isOrder) network.asked++;
+      const loses = isOrder ? network.loses : "nothing";
+      const send = () => new Promise<void>((done) => {
+        const onward = http.request(`${target}/mcp`, { method: req.method, headers: req.headers }, (answer) => {
+          if (loses === "nothing") {
+            res.writeHead(answer.statusCode!, answer.headers);
+            return void answer.pipe(res);
+          }
+          answer.resume().on("end", () => {
+            done();
+            if (loses === "answer") res.destroy();
+            if (loses === "internal") {
+              const text = JSON.stringify({ error: "INTERNAL_ERROR", message: "An unexpected error occurred." });
+              res.writeHead(200, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(body.toString()).id, result: { isError: true, content: [{ type: "text", text }] } }));
+            }
+          });
+        });
+        onward.end(body);
       });
-      onward.end(body);
-      if (lose && network.loses === "early") setTimeout(() => res.destroy(), 300);
+      if (loses === "request") {
+        network.deliver = send;
+        return void res.destroy();
+      }
+      void send();
+      if (loses === "early") setTimeout(() => res.destroy(), 300);
     });
   });
   await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
   servers.push(proxy);
-  target = await start(scripted(), { mcpUrl: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}/mcp` });
+  target = await start(model, { mcpUrl: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}/mcp` });
   return { url: target, network };
 }
 
@@ -302,6 +331,212 @@ it("tells the truth when the connection is lost while place_order is still worki
   await sleep(900);
   await letGo();
   await expectOneVisibleOrder(p, await sent);
+});
+
+// --- When nobody can know yet whether there is an order ---
+
+const CLAIMS_NO_ORDER = /no order was placed|nothing (is|was) ordered|not placed|could not place/i;
+
+/** The reply says that it is not certain, and where to look. The saved chat says the same. */
+async function expectPending(p: Person, reply: { say: string; error?: string }) {
+  for (const text of [reply.say, await p.lastReply()]) {
+    expect(text).toMatch(/confirmation is pending/i);
+    expect(text).toContain("Orders page");
+    expect(text).not.toMatch(CLAIMS_NO_ORDER);
+    expect(text).not.toContain("is placed");
+  }
+  // An error would show a "Try again" button, which would send the yes again.
+  expect(reply.error).toBeUndefined();
+}
+
+it("says pending when place_order is lost on the way, and a late order is found by the next yes", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  network.loses = "request";
+  // The AI would try again, and would then say something untrue. It must not get the chance.
+  steps = [place, place, say("No order was placed.")];
+  await expectPending(p, await p.chat("Yes, place the order."));
+  expect(network.asked).toBe(1);
+  expect(steps).toHaveLength(2);
+  expect(await p.orders()).toEqual([]);
+
+  // Still not known, and the AI is down now.
+  steps = [];
+  const stillPending = await p.chat("yes");
+  expect(stillPending.say).toMatch(/confirmation is pending/i);
+  expect(stillPending.say).not.toMatch(CLAIMS_NO_ORDER);
+
+  // The lost request arrives after all.
+  await network.deliver();
+  const [order] = await p.orders();
+  expect((await p.chat("yes")).say).toContain(order!.order_id);
+  network.loses = "nothing";
+  steps = [place, say("It is there already.")];
+  await p.chat("Yes, place the order.");
+  expect(await p.orders()).toHaveLength(1);
+});
+
+it("still says pending when a second place_order in the same step is refused", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  network.loses = "request";
+  steps = [(prompt) => parts(call("place_order", lastId(prompt)), call("place_order", '{"confirmation_id":"cnf_made_up"}'), finish("tool-calls"))];
+  const reply = await p.chat("Yes, place the order.");
+  await expectPending(p, reply);
+});
+
+it("orders once when the user says yes again before the lost request arrives", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  network.loses = "request";
+  steps = [place];
+  await expectPending(p, await p.chat("Yes, place the order."));
+  network.loses = "nothing";
+  steps = [place, say("Placed.")];
+  await expectOneVisibleOrder(p, await p.chat("Yes, place the order."));
+  await network.deliver();
+  expect(await p.orders()).toHaveLength(1);
+});
+
+it("orders once when the user makes a new summary before the lost request arrives", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  network.loses = "request";
+  steps = [place];
+  await expectPending(p, await p.chat("Yes, place the order."));
+  network.loses = "nothing";
+  steps = [use("preview_order"), say("₹343. Shall I order?")];
+  await p.chat("Show me the summary again");
+  await network.deliver();
+  expect(await p.orders()).toEqual([]);
+  steps = [place, say("Placed.")];
+  await expectOneVisibleOrder(p, await p.chat("Yes, place the order."));
+});
+
+it("says pending when the connection is lost and place_order is stuck in the database", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  const letGo = await holdCart(p);
+  network.loses = "early";
+  steps = [place, place];
+  await expectPending(p, await p.chat("Yes, place the order."));
+  expect(network.asked).toBe(1);
+  await letGo();
+  await vi.waitFor(async () => expect(await p.orders()).toHaveLength(1), 3000);
+  expect((await p.chat("yes")).say).toContain((await p.orders())[0]!.order_id);
+});
+
+/** The MCP client gives up after 60 seconds. This makes it 700 ms. */
+function shortMcpTimeout() {
+  const real = globalThis.setTimeout;
+  return vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number, ...rest: []) =>
+    real(fn, ms === 60_000 ? 700 : ms, ...rest)) as typeof setTimeout);
+}
+
+it.each([["finds the order", false], ["says pending", true]])("%s when place_order never answers", async (_name, stuck) => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  const letGo = stuck ? await holdCart(p) : async () => {};
+  network.loses = "silence";
+  steps = [place];
+  const shorter = shortMcpTimeout();
+  const reply = await p.chat("Yes, place the order.");
+  shorter.mockRestore();
+  if (stuck) await expectPending(p, reply);
+  else await expectOneVisibleOrder(p, reply);
+  await letGo();
+  await vi.waitFor(async () => expect(await p.orders()).toHaveLength(1), 3000);
+  expect(network.asked).toBe(1);
+});
+
+it("finds the order when the server placed it but answered with an internal error", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  network.loses = "internal";
+  steps = [place, broken("503 overloaded")];
+  const reply = await p.chat("Yes, place the order.");
+  await expectOneVisibleOrder(p, reply);
+  expect(reply.say).toContain("is placed");
+});
+
+it("says pending when the button under the summary is pressed and the request is lost", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  network.loses = "request";
+  const { rows } = await conn.pool.query("select id from order_confirmations where user_id = (select user_id from chat_sessions where id = $1)", [p.session()]);
+  await expectPending(p, await p.chat("Yes, place this order.", { confirmation_id: rows[0].id }));
+  expect(network.asked).toBe(1);
+});
+
+it("saves pending when the user presses Stop and the request is lost", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  network.loses = "request";
+  steps = [place, silence];
+  const stop = new AbortController();
+  const sent = fetch(`${p.url}/api/chat`, {
+    method: "POST", signal: stop.signal, headers: { ...p.auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Yes, place the order.", session_id: p.session() }),
+  }).then((r) => r.text()).catch(() => "");
+  await vi.waitFor(() => expect(network.asked).toBe(1), 3000);
+  stop.abort();
+  await sent;
+  await vi.waitFor(async () => expect(await p.lastReply()).toMatch(/confirmation is pending/i), 8000);
+  expect(await p.lastReply()).not.toMatch(CLAIMS_NO_ORDER);
+});
+
+it("may say that nothing was ordered when the database has proved it", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await (await person(url)).atSummary();
+  // The cart changed after the summary, so the summary can never be used.
+  await request(url).post("/api/cart/items").set(p.auth).send({ dish_id: "D0001", quantity: 1 });
+  network.loses = "answer";
+  steps = [place, broken("503 overloaded")];
+  await p.chat("Yes, place the order.");
+  expect(await p.lastReply()).toMatch(CLAIMS_NO_ORDER);
+  expect(await p.lastReply()).not.toMatch(/pending/i);
+  expect(await p.orders()).toEqual([]);
+});
+
+it("tells other assistants that the status is not known when the database is lost during place_order", async () => {
+  const p = await (await person()).atSummary();
+  const { rows } = await conn.pool.query("select id from order_confirmations where user_id = (select user_id from chat_sessions where id = $1)", [p.session()]);
+  const client = await conn.pool.connect();
+  await client.query("begin");
+  const { rows: held } = await client.query("select pg_backend_pid() pid from carts where user_id = (select user_id from chat_sessions where id = $1) for update", [p.session()]);
+  const sent = request(p.url).post("/mcp").set(p.auth).set("Accept", "application/json, text/event-stream")
+    .send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "place_order", arguments: { confirmation_id: rows[0].id } } }).then((r) => r.text);
+  // Cut the database connection of the one request that is waiting for this cart.
+  await vi.waitFor(async () => {
+    const cut = await conn.pool.query("select pg_terminate_backend(pid) from pg_stat_activity where $1 = any(pg_blocking_pids(pid))", [held[0].pid]);
+    expect(cut.rowCount).toBe(1);
+  }, 3000);
+  const answer = await sent;
+  await client.query("commit");
+  client.release();
+  // Without its own error listener, the lost connection would stop the whole server here.
+  // Vitest reports that as an unhandled error, and the run fails.
+  expect((await request(p.url).get("/api/health")).status).toBe(200);
+  expect(answer).toContain("ORDER_STATUS_UNKNOWN");
+  expect(answer).toContain("track_order");
+  expect(answer).not.toMatch(CLAIMS_NO_ORDER);
+});
+
+it("never lets an AI error message claim that there is no order", () => {
+  for (const reason of ["429 quota", "401", "503 overloaded", "404 not found", "timeout", "fetch failed", "something else"]) {
+    expect(classifyModelError(new Error(reason)).message).not.toMatch(/order was placed|no unconfirmed/i);
+  }
+});
+
+it.each<[string, { status: number; message: string } | null, boolean]>([
+  ["the connection drops", null, true],
+  ["the server fails", { status: 500, message: "An unexpected server error occurred." }, true],
+  ["the host gives up waiting", { status: 502, message: "Request failed (502)." }, true],
+  ["the server refuses", { status: 409, message: "This confirmation_id has expired." }, false],
+])("tells the cart page the truth when %s", (_name, answer, pending) => {
+  expect(placeOrderProblem(answer)).toBe(pending ? ORDER_PENDING_TEXT : answer!.message);
+  expect(ORDER_PENDING_TEXT).toMatch(/confirmation is pending.*Orders page/i);
+  expect(ORDER_PENDING_TEXT).not.toMatch(CLAIMS_NO_ORDER);
 });
 
 // --- Orders from before this message, and cancelled orders ---

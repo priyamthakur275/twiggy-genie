@@ -37,6 +37,12 @@ export function createDbConnection(connectionString: string): DbConnection {
     console.error("Idle database connection lost:", err.message);
   });
 
+  // The pool listens only to idle connections. One that is lost in the middle of a transaction
+  // needs its own listener, or the whole server exits. The query itself still fails.
+  pool.on("connect", (client) => {
+    client.on("error", (err) => console.error("Database connection lost during a query:", err.message));
+  });
+
   const db = drizzle(pool, { schema });
 
   return {

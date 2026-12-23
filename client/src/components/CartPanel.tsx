@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ORDER_PENDING_TEXT, placeOrderProblem } from "@twiggy/shared";
 import { AlertTriangle, Check, Minus, Plus, Trash2 } from "lucide-react";
 import {
   api,
@@ -13,6 +14,8 @@ interface CartPanelProps {
   cart: CartData | null;
   onCartChanged: (cart: CartData) => void;
   onOrderPlaced: (orderId: string) => void;
+  /** The answer was lost, so nobody knows whether there is an order. */
+  onOrderPending: (message: string) => void;
   onAnnounce: (msg: string) => void;
 }
 
@@ -29,6 +32,7 @@ export function CartPanel({
   cart,
   onCartChanged,
   onOrderPlaced,
+  onOrderPending,
   onAnnounce,
 }: CartPanelProps) {
   const [busy, setBusy] = useState(false);
@@ -126,7 +130,9 @@ export function CartPanel({
         onAnnounce(`Order ${res.order_id} placed.`);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not place order.");
+      const problem = placeOrderProblem(err instanceof ApiError ? err : null);
+      if (problem === ORDER_PENDING_TEXT) onOrderPending(problem);
+      else setError(problem);
       setPreview(null);
       setSecondStep(null);
     } finally {

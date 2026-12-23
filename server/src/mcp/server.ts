@@ -75,6 +75,12 @@ async function runTool<T extends Record<string, unknown>>(
       `MCP tool ${toolName} unexpected error:`,
       err instanceof Error ? err.message : "Unknown error"
     );
+    if (toolName === "place_order") {
+      return errorResult(
+        "ORDER_STATUS_UNKNOWN",
+        "It is not known whether this order went through. Do not call place_order again. Call track_order to check, and tell the user that the confirmation is pending."
+      );
+    }
     return errorResult(
       "INTERNAL_ERROR",
       "An unexpected error occurred while processing this request."

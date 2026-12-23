@@ -256,7 +256,7 @@ export function classifyModelError(err: unknown): {
     return {
       code: "MODEL_BUSY",
       message:
-        "The AI model is temporarily busy due to high demand. No unconfirmed order was placed. Please try again in a moment.",
+        "The AI model is temporarily busy due to high demand. Please try again in a moment.",
     };
   }
 
@@ -276,7 +276,7 @@ export function classifyModelError(err: unknown): {
     return {
       code: "MODEL_TIMEOUT",
       message:
-        "The AI model took too long to answer. No unconfirmed order was placed. Please try again.",
+        "The AI model took too long to answer. Please try again.",
     };
   }
 
@@ -295,6 +295,6 @@ export function classifyModelError(err: unknown): {
   return {
     code: "MODEL_ERROR",
     message:
-      "The AI model failed to generate a reply. No unconfirmed order was placed. Please try again.",
+      "The AI model failed to generate a reply. Please try again.",
   };
 }

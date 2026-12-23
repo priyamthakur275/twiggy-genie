@@ -1,3 +1,4 @@
+import { ORDER_PENDING_TEXT } from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
 import { foodWordsIn } from "../commerce/restaurants.js";
 
@@ -61,6 +62,12 @@ export function placedReply(result: Record<string, unknown>, isError: boolean, h
     ? `आपका ऑर्डर हो गया। ऑर्डर ${order.order_id}, कुल ₹${order.total_amount}, लगभग ${order.eta_minutes} मिनट में ${order.delivery_address} पर पहुँचेगा।`
     : `Your order ${order.order_id} is placed: ₹${order.total_amount}, arriving in about ${order.eta_minutes} minutes at ${order.delivery_address}.`;
 }
+
+/** Nobody knows yet whether there is an order. */
+export const pendingReply = (hindi: boolean) =>
+  hindi
+    ? "मैं पता नहीं कर पाया कि यह ऑर्डर हुआ या नहीं, इसलिए इसकी पुष्टि अभी बाकी है। दोबारा ऑर्डर करने से पहले Orders पेज देखिए।"
+    : ORDER_PENDING_TEXT;
 
 export const cancelledReply = (orderId: string, hindi: boolean) =>
   hindi ? `आपका ऑर्डर ${orderId} रद्द हो गया है।` : `Your order ${orderId} was cancelled.`;

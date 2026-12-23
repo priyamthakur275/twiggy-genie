@@ -85,6 +85,12 @@ export function App() {
     }
   }, []);
 
+  // Loaded again on every visit, because this page has to be right when an answer was lost.
+  const seesOrders = user !== null && view === "orders";
+  useEffect(() => {
+    if (seesOrders) void refresh();
+  }, [seesOrders, refresh]);
+
   useEffect(() => {
     const onHash = () => {
       const next = readAddress();
@@ -407,6 +413,11 @@ export function App() {
               onOrderPlaced={async () => {
                 await refresh();
                 go("orders");
+              }}
+              onOrderPending={(message) => {
+                // If the order exists, the cart is empty now, so the message cannot be in the cart.
+                setAddProblem(message);
+                void refresh();
               }}
               onAnnounce={setAnnouncement}
             />
