@@ -1,5 +1,7 @@
 # Twiggy Genie
 
+[![CI](https://github.com/priyamthakur275/twiggy-genie/actions/workflows/ci.yml/badge.svg)](https://github.com/priyamthakur275/twiggy-genie/actions/workflows/ci.yml)
+
 **Order food by asking for it.** Say "something spicy under ₹300 in 30 minutes, no peanuts, I'm vegetarian" on our website, or in Claude, Cursor or any assistant that supports the Model Context Protocol (MCP). Twiggy finds dishes that fit, shows the full order, and places it only after you say yes.
 
 India AI Open 2026, Round 2, AI Engineer (Build)
