@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { Router } from "express";
 import {
   AddToCartInputSchema,
@@ -238,6 +239,39 @@ export function createCommerceRouter(
       res.status(200).json(order);
     } catch (err) {
       next(err);
+    }
+  });
+
+  /**
+   * Pushes an order's status to the browser as it changes. It sleeps until the next stage
+   * is due, so an open page does not keep asking the database.
+   */
+  router.get("/orders/:id/stream", requireAuth, async (req, res, next) => {
+    const orderId = String(req.params.id ?? "");
+    const closed = new AbortController();
+    res.on("close", () => closed.abort());
+    try {
+      let order = await trackOrder(db, req.auth!, orderId, config);
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      });
+      const heartbeat = setInterval(() => res.write(": still here\n\n"), 25_000);
+      closed.signal.addEventListener("abort", () => clearInterval(heartbeat));
+
+      while (!closed.signal.aborted) {
+        res.write(`event: order\ndata: ${JSON.stringify(order)}\n\n`);
+        if (!order.next_stage_at) break;
+        const wait = Math.max(250, new Date(order.next_stage_at).getTime() - Date.now() + 250);
+        await sleep(wait, undefined, { signal: closed.signal });
+        order = await trackOrder(db, req.auth!, orderId, config);
+      }
+      res.end();
+    } catch (err) {
+      if (closed.signal.aborted) return;
+      if (res.headersSent) res.end();
+      else next(err);
     }
   });
 
