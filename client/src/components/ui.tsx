@@ -2,6 +2,10 @@ import type { ReactNode } from "react";
 import { Flame } from "lucide-react";
 import type { Allergen, Diet } from "@twiggy/shared";
 
+export const CUISINES = [
+  "Biryani", "Chinese", "Desserts", "Healthy", "North Indian", "Seafood", "South Indian", "Street Food",
+];
+
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
 export const DIET_NAMES: Record<Diet, string> = {

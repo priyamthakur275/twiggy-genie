@@ -3,14 +3,14 @@ import { ArrowLeft, Clock, Search, Star, Users } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type CartData, type MenuData, type SearchData } from "../api";
 import { DishRow } from "./DishRow";
-import { allergenName, DIET_NAMES, field, Notice, quietButton, rupees } from "./ui";
+import type { BrowseStart } from "./HomePanel";
+import { allergenName, DIET_NAMES, CUISINES, field, Notice, quietButton, rupees } from "./ui";
 
-const CUISINES = [
-  "Biryani", "Chinese", "Desserts", "Healthy", "North Indian", "Seafood", "South Indian", "Street Food",
-];
 const NO_FILTERS = { query: "", cuisine: "", max_price: "", min_rating: "", max_eta_minutes: "", spice_min: "" };
 
 interface BrowsePanelProps {
+  /** A search or a restaurant picked on the home page. */
+  start: BrowseStart | null;
   profile: PublicProfile;
   cart: CartData | null;
   addingDish: string | null;
@@ -20,8 +20,8 @@ interface BrowsePanelProps {
 
 const problem = (err: unknown) => (err instanceof ApiError ? err.message : "Could not reach the server. Try again.");
 
-export function BrowsePanel({ profile, cart, addingDish, onAddDish, onStartGroup }: BrowsePanelProps) {
-  const [filters, setFilters] = useState(NO_FILTERS);
+export function BrowsePanel({ start, profile, cart, addingDish, onAddDish, onStartGroup }: BrowsePanelProps) {
+  const [filters, setFilters] = useState({ ...NO_FILTERS, ...start?.filters });
   const [found, setFound] = useState<SearchData | null>(null);
   const [menu, setMenu] = useState<MenuData | null>(null);
   const [menuQuery, setMenuQuery] = useState("");
@@ -57,6 +57,10 @@ export function BrowsePanel({ profile, cart, addingDish, onAddDish, onStartGroup
       setError(problem(err));
     }
   }
+
+  useEffect(() => {
+    if (start?.restaurantId) void openMenu(start.restaurantId);
+  }, []);
 
   const set = (name: keyof typeof NO_FILTERS) => (value: string) => setFilters((f) => ({ ...f, [name]: value }));
   const quantityOf = (dishId: string) => cart?.items.find((i) => i.dish_id === dishId)?.quantity ?? 0;

@@ -17,6 +17,9 @@ import { Notice, orderButton, quietButton, RichText, rupees } from "./ui";
 
 interface ChatPanelProps {
   firstName: string;
+  /** A message sent from the home page. */
+  ask: string | null;
+  onAsked: () => void;
   aiConfigured: boolean | null;
   cart: CartData | null;
   orders: OrderData[];
@@ -142,6 +145,22 @@ export function ChatPanel(props: ChatPanelProps) {
     setInput(text);
     if (isFinal) void sendMessage(text);
   });
+
+  // Cleared before sending, so the same message is never sent twice.
+  const pending = useRef<string | null>(null);
+  useEffect(() => {
+    pending.current = props.ask;
+    if (!props.ask) return;
+    const timer = setTimeout(() => {
+      const message = pending.current;
+      pending.current = null;
+      props.onAsked();
+      // While Genie is still replying, keep the message in the box.
+      if (message && sending) setInput(message);
+      else if (message) void sendMessage(message);
+    });
+    return () => clearTimeout(timer);
+  }, [props.ask]);
 
   const refreshSessions = () => api.listSessions().then((r) => setSessions(r.sessions), () => {});
 
