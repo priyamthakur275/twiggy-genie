@@ -61,6 +61,17 @@ async function streamOnceItAnswers(model: LanguageModelV4, params: StreamOptions
   }
 }
 
+/** Marks a reply with the model that wrote it, so token use is counted for the right model. */
+function withModelName(
+  result: Awaited<ReturnType<LanguageModelV4["doStream"]>>,
+  modelId: string
+) {
+  const addName = new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
+    start: (out) => out.enqueue({ type: "response-metadata", modelId }),
+  });
+  return { ...result, stream: result.stream.pipeThrough(addName) };
+}
+
 /**
  * Sends a model call to `backup` when `main` is busy, out of quota or silent for too long.
  * Google counts the free quota per model, so the backup has its own. It switches only before
@@ -82,7 +93,7 @@ export function withBackup(
           const { code } = classifyModelError(err);
           if (params.abortSignal?.aborted || !BACKUP_CODES.has(code)) throw err;
           console.warn(`[Genie] ${main.modelId}: ${code}. Using ${backup.modelId}.`);
-          return backup.doStream(params);
+          return withModelName(await backup.doStream(params), backup.modelId);
         }
       },
     },

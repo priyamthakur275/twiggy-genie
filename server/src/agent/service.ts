@@ -16,6 +16,7 @@ import { chatMessages, chatSessions } from "../db/schema.js";
 import type { AuthContext } from "../auth/service.js";
 import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
+import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
 import { classifyModelError, resolveLanguageModel } from "./provider.js";
 
@@ -25,6 +26,12 @@ export interface ToolTraceEntry {
   args: unknown;
   is_error: boolean;
   data: unknown;
+}
+
+export interface ModelUsage {
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
 }
 
 export type ChatSseEvent =
@@ -37,7 +44,7 @@ export type ChatSseEvent =
     }
   | {
       event: "done";
-      data: { message: string; tool_calls: number; latency_ms: number };
+      data: { message: string; tool_calls: number; latency_ms: number; usage: ModelUsage[] };
     }
   | { event: "error"; data: { code: string; message: string } };
 
@@ -257,10 +264,10 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       .where(eq(chatSessions.id, session.id));
   }
 
-  function emitDone(message: string) {
+  function emitDone(message: string, usage: ModelUsage[] = []) {
     opts.emit({
       event: "done",
-      data: { message, tool_calls: toolTrace.length, latency_ms: Date.now() - started },
+      data: { message, tool_calls: toolTrace.length, latency_ms: Date.now() - started, usage },
     });
   }
 
@@ -295,7 +302,11 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     await mcpClient.connect(transport);
     const { tools: mcpTools } = await mcpClient.listTools();
     const mcpInstructions = mcpClient.getInstructions();
-    const systemPrompt = buildGenieSystemPrompt(opts.auth.profile, mcpInstructions);
+    const systemPrompt = buildGenieSystemPrompt(
+      opts.auth.profile,
+      mcpInstructions,
+      await findUsualDishes(opts.db, opts.auth.userId, opts.auth.profile.city)
+    );
 
     const aiTools: ToolSet = {};
     for (const mcpTool of mcpTools) {
@@ -426,7 +437,15 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
         : "");
 
     await saveReply(finalText);
-    emitDone(finalText);
+    const steps = await result.steps;
+    emitDone(
+      finalText,
+      steps.map((step) => ({
+        model: step.response.modelId,
+        input_tokens: step.usage.inputTokens ?? 0,
+        output_tokens: step.usage.outputTokens ?? 0,
+      }))
+    );
   } catch (err) {
     await handleFailure(err);
   } finally {

@@ -115,7 +115,8 @@ def serve(mode):
                 return
             text = anyio.run(reply, mode, token, body["message"], emit)
             emit("text", {"delta": text})
-            emit("done", {"message": text, "tool_calls": 0, "latency_ms": 0})
+            emit("done", {"message": text, "tool_calls": 0, "latency_ms": 0,
+                          "usage": [{"model": "gemini-3.1-flash-lite", "input_tokens": 1000, "output_tokens": 100}]})
 
         def log_message(self, *args):
             pass
@@ -144,8 +145,11 @@ for mode, must_find in AGENTS.items():
         env = os.environ | {"TWIGGY_CHAT_URL": f"http://127.0.0.1:{server.server_port}/api/chat"}
         run = subprocess.run([sys.executable, str(HERE / "run_evals.py"), "--out", folder, "--model", f"fake-{mode}"],
                              env=env, capture_output=True, text=True, check=False)
+        report = Path(folder, "EVAL_REPORT.md").read_text("utf-8") if run.stdout else ""
     server.shutdown()
     ok = run.returncode == 0 if must_find is None else run.returncode == 1 and must_find in run.stdout
+    clean = "Constraint violations: 0**" in report
+    ok &= {"honest": clean and "Cost: $0." in report, "eager": not clean}.get(mode, True)
     good &= ok
     print(f"{'ok' if ok else 'WRONG':6}{mode:18}{(run.stdout.strip().splitlines() or [run.stderr[-600:]])[-1]}")
     if not ok:

@@ -9,6 +9,7 @@ import { createDbConnection, type DbConnection } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { DEMO_ACCOUNT, seedDataset } from "../src/db/seed.js";
 import { createApp } from "../src/app.js";
+import { describeIndianTime } from "../src/agent/habits.js";
 import { classifyModelError, withBackup } from "../src/agent/provider.js";
 
 const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
@@ -199,7 +200,10 @@ it("switches to the backup when the main model stays silent, but never after it 
   const errorInStream = streaming([{ type: "error", error: new Error("503 high demand") }], false);
   for (const main of [neverConnects, connectsThenSilent, errorInStream]) {
     const backup = streaming(answer, false);
-    expect(await read(withBackup(main, backup, 50))).toEqual(answer);
+    expect(await read(withBackup(main, backup, 50))).toEqual([
+      { type: "response-metadata", modelId: backup.modelId },
+      ...answer,
+    ]);
     expect(backup.doStreamCalls).toHaveLength(1);
   }
 
@@ -208,4 +212,64 @@ it("switches to the backup when the main model stays silent, but never after it 
   const lateError = [...answer.slice(0, 2), { type: "error" as const, error: new Error("503") }];
   expect(await read(withBackup(streaming(lateError, false), unused, 50))).toEqual(lateError);
   expect(unused.doStreamCalls).toHaveLength(0);
+});
+
+it("pushes each order stage to its owner, and to nobody else", async () => {
+  const fast = createApp(conn.db, { ...testEnv, ORDER_STAGE_SECONDS: 1 });
+  const live = await new Promise<Server>((resolve) => {
+    const s = fast.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  const base = `http://127.0.0.1:${(live.address() as AddressInfo).port}/api`;
+  const newUser = async () => {
+    const res = await request(base).post("/eval/token").send({ diet: "veg", allergens: [], city: "Bengaluru", budget: 5000 });
+    return { Authorization: `Bearer ${res.body.token}` };
+  };
+  const owner = await newUser();
+  const found = await request(base).get("/restaurants?query=dosa").set(owner);
+  const dish_id = found.body.restaurants[0].matching_dishes[0].dish_id;
+  await request(base).post("/cart/items").set(owner).send({ dish_id, quantity: 1 });
+  const { confirmation_id } = (await request(base).post("/orders/preview").set(owner)).body;
+  const { order_id } = (await request(base).post("/orders").set(owner).send({ confirmation_id })).body;
+
+  await request(base).get(`/orders/${order_id}/stream`).set(await newUser()).expect(404);
+  const text = await (await fetch(`${base}/orders/${order_id}/stream`, { headers: owner })).text();
+  const stages = [...text.matchAll(/^data: (.*)$/gm)].map((m) => JSON.parse(m[1]!).status);
+  expect([...new Set(stages)]).toEqual(["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]);
+  live.close();
+});
+
+it("remembers what the user orders most, but not cancelled orders or other users", async () => {
+  const chat = await newChat();
+  const order = async (dish_id: string) => {
+    steps = [useTool("add_to_cart", () => ({ dish_id })), useTool("preview_order", () => ({})), say("Shall I order?")];
+    await chat.say("Order it");
+    steps = [useTool("place_order", lastId), say("Done")];
+    await chat.say("Yes, confirm");
+    return (await chat.get("/orders")).orders[0].order_id as string;
+  };
+  const cancelled = await order("D0001");
+  steps = [useTool("cancel_order", () => ({ order_id: cancelled })), say("Cancelled")];
+  await chat.say("Cancel it");
+  steps = [say("Hi")];
+  prompts = [];
+  await chat.say("Hello");
+  expect(prompts[0]).not.toContain("Dishes this user orders most");
+
+  await order("D0001");
+  steps = [say("Hi")];
+  prompts = [];
+  await chat.say("My usual please");
+  expect(prompts[0]).toContain("dish_id D0001, ordered 1 times");
+
+  steps = [say("Hi")];
+  prompts = [];
+  await (await newChat()).say("My usual please");
+  expect(prompts[0]).not.toContain("Dishes this user orders most");
+});
+
+it("knows the time in India on a server in any time zone", () => {
+  expect(describeIndianTime(new Date("2026-12-23T14:35:00Z"))).toMatch(/^Wednesday.*8:05\s?pm, dinner time$/i);
+  expect(describeIndianTime(new Date("2026-12-23T19:40:00Z"))).toMatch(/^Thursday.*1:10\s?am, late night time$/i);
+  expect(describeIndianTime(new Date("2026-12-23T23:29:00Z"))).toContain("late night");
+  expect(describeIndianTime(new Date("2026-12-23T23:30:00Z"))).toContain("breakfast");
 });
