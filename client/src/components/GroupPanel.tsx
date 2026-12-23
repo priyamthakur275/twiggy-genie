@@ -91,9 +91,11 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
         From {group.restaurant.name}.{" "}
         {open ? `Add your dishes before ${closes}.` : "This group order is closed, so no more dishes can be added."}
       </p>
-      <p className="mt-1 text-[0.95rem] text-soft">
-        Group policy: each item must fit both your own food rules and the host&apos;s food rules, because the final order is placed on the host&apos;s account. Private diets and allergies are never shared.
-      </p>
+      {!group.is_host && (
+        <p className="mt-1 text-[0.95rem] text-soft">
+          Group policy: each item must fit both your own food rules and the host&apos;s food rules, because the final order is placed on the host&apos;s account. Private diets and allergies are never shared.
+        </p>
+      )}
 
       {group.is_host && open && (
         <div className="mt-5">
@@ -108,7 +110,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
             </button>
           </div>
           <p className="mt-1 text-[0.95rem] text-soft">
-            Friends sign in first. Your diet and allergy rules apply to every dish in this group, without showing them to friends. They see first names and dishes, never your address, diet, or allergies.
+            Friends sign in first and see only first names and dishes. Your diet and allergy rules apply to every dish in this group, without showing your address, diet, or allergies to friends.
           </p>
         </div>
       )}
