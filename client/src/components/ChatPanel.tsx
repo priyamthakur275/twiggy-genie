@@ -207,7 +207,7 @@ export function ChatPanel(props: ChatPanelProps) {
   }
 
   /** A spoken message gets a spoken reply. */
-  async function sendMessage(text: string, spoken = false) {
+  async function sendMessage(text: string, spoken = false, confirmationId?: string) {
     const message = text.trim();
     if (!message || sending) return;
     const now = new Date().toISOString();
@@ -250,7 +250,7 @@ export function ChatPanel(props: ChatPanelProps) {
           setError(err.message);
           setFailed(message);
         },
-      }, stop.signal);
+      }, stop.signal, confirmationId);
     } catch {
       if (stop.signal.aborted) {
         update((m) => ({ ...m, content: `${m.content}\n\n(You stopped this reply. Check your cart before you go on.)`.trim() }));
@@ -299,7 +299,7 @@ export function ChatPanel(props: ChatPanelProps) {
         )}
         {idle && waiting && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={orderButton} onClick={() => void sendMessage("Yes, I confirm. Place this order.")}>
+            <button type="button" className={orderButton} onClick={() => void sendMessage("Yes, place this order.", false, waiting.confirmation_id)}>
               {placed ? `Yes, I am sure. Pay ${rupees(waiting.total_amount)}` : `Yes, order for ${rupees(waiting.total_amount)}`}
             </button>
             <button type="button" className={quietButton} onClick={() => box.current?.focus()}>

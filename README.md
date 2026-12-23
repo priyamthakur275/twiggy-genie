@@ -33,6 +33,7 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 | **M4** Genie | Live | Streaming chat, edits over several messages, one clarifying question when a request is vague, and a yes before every order |
 | **M5** Guardrails | Live | Allergies, diet, a second yes above the budget or ₹2,000, and restaurant descriptions that never reach the AI |
 | **M6** Evals | Run locally | 50 cases with real AI. [Results below](#eval-results) |
+| Genie without AI | Tested locally | If every AI model is busy or out of free quota, Genie runs a plain search and says so. The button under an order summary places the order through the same MCP tool, with no AI |
 | **G1** Visible tool calls | Live | Every step Genie takes can be opened and read |
 | **G2** "My usual" | Built | Uses past orders. **Not proven yet** in an AI eval |
 | **G3** Live tracking | Live | The server pushes each stage to the orders page, the chat and a pop-up |
@@ -245,7 +246,7 @@ npm run build
 ```
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **17 test files, 180 passed (180)** (includes group-order, Genie, and provider tests).
+- `npm test`: **18 test files, 185 passed (185)** (includes group-order, Genie, and provider tests).
 
 ### External MCP Contract Suite (`tests/contract/`)
 

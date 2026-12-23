@@ -107,6 +107,7 @@ All of these were reproduced and fixed during independent reviews (see `COLLABOR
 - **`F-56`:** A cart from another city could not be ordered, and nothing said why. The safety receipt now has an address check that explains it.
 - **`F-57`:** When nothing matched, Genie suggested dishes that nobody sells ("mutton curry", cases 3 and 33 of the `540d4f6` eval). An empty search now returns real, safe dishes within the same limits, and Genie may name only those.
 - **`F-58`:** A model with no quota left was asked again on every call, more than 300 times in one eval run, which used up time and tries. It now rests, and the last try waits if the pause is short. Neither fix has been measured in a full eval run yet.
+- **`F-59`:** On the live site the AI ran out of quota exactly when a user said yes to an order. The button under the summary now places the order without AI, through the same `place_order` tool and checks. With no AI, typed words can search or track, but can never add a dish or place an order (`server/src/agent/without-ai.ts`).
 
 ---
 

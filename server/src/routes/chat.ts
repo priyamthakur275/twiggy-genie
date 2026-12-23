@@ -22,6 +22,8 @@ const ChatRequestSchema = z.object({
     .min(1, "Message cannot be empty.")
     .max(2000, "Message must be 2,000 characters or fewer."),
   session_id: z.string().uuid("Invalid session_id format.").optional(),
+  /** From the button under an order summary. The order is placed by the same MCP tool, without the AI. */
+  confirmation_id: z.string().trim().min(1).max(100).optional(),
 });
 
 const UuidParamSchema = z.string().uuid();
@@ -174,6 +176,7 @@ export function createChatRouter(
         mcpUrl,
         message: parsed.data.message,
         sessionId: parsed.data.session_id,
+        confirmationId: parsed.data.confirmation_id,
         modelOverride: options.modelOverride,
         maxSteps: options.maxSteps,
         emit,

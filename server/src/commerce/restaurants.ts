@@ -142,6 +142,12 @@ function allMenuWords(db: DbClient): Promise<MenuWords> {
   return words;
 }
 
+/** The words of a message that name a dish or a cuisine on the menus. */
+export async function foodWordsIn(db: DbClient, message: string): Promise<string[]> {
+  const words = await allMenuWords(db);
+  return [...new Set(queryWordsFor(message, words.all).filter((word) => words.food.has(word)))];
+}
+
 export async function searchRestaurants(
   db: DbClient,
   auth: AuthContext,

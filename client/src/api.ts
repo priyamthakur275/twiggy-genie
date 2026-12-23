@@ -483,7 +483,8 @@ export async function streamChat(
   message: string,
   sessionId: string | null,
   handlers: StreamHandlers,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  confirmationId?: string
 ): Promise<void> {
   const token = getStoredToken();
   const res = await fetch("/api/chat", {
@@ -493,7 +494,7 @@ export async function streamChat(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(
-      sessionId ? { message, session_id: sessionId } : { message }
+      { message, session_id: sessionId ?? undefined, confirmation_id: confirmationId }
     ),
     signal,
   });

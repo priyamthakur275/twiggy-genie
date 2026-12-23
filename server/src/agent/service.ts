@@ -18,6 +18,7 @@ import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
 import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
+import { isHindi, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
 import { cityWeatherSoon } from "../weather.js";
 import { classifyModelError, resolveLanguageModel } from "./provider.js";
 
@@ -57,6 +58,8 @@ export interface RunGenieTurnOptions {
   mcpUrl: string;
   message: string;
   sessionId?: string;
+  /** Set when the user pressed the button under an order summary. */
+  confirmationId?: string;
   modelOverride?: LanguageModel;
   maxSteps?: number;
   emit: (event: ChatSseEvent) => void;
@@ -130,6 +133,15 @@ function toModelMessages(rows: Array<typeof chatMessages.$inferSelect>): ModelMe
       text,
     ];
   });
+}
+
+const NO_AI_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "MODEL_NETWORK_ERROR"]);
+
+/** True when the last reply showed an order summary that is still waiting for a yes. */
+function hasOpenConfirmation(row: typeof chatMessages.$inferSelect | undefined): boolean {
+  const trace = (row?.toolTrace ?? []) as unknown as ToolTraceEntry[];
+  const last = trace.filter((t) => !t.is_error && (t.name === "preview_order" || t.name === "place_order")).at(-1);
+  return Boolean((last?.data as { confirmation_id?: string; placed?: boolean } | null)?.confirmation_id) && (last?.data as { placed?: boolean }).placed !== true;
 }
 
 /** The placed order in this turn's tool results, if there is one. */
@@ -224,15 +236,18 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     .orderBy(asc(chatMessages.createdAt));
 
   const modelMessages = toModelMessages(historyRows);
+  const lastReply = historyRows.filter((row) => row.role === "assistant").at(-1);
 
   // Resolve model first so missing API key fails cleanly before spinning up MCP.
-  let model: LanguageModel;
-  try {
-    model = resolveLanguageModel(opts.appEnv, opts.modelOverride);
-  } catch (err) {
-    const classified = classifyModelError(err);
-    opts.emit({ event: "error", data: classified });
-    return;
+  let model: LanguageModel | null = null;
+  if (!opts.confirmationId) {
+    try {
+      model = resolveLanguageModel(opts.appEnv, opts.modelOverride);
+    } catch (err) {
+      const classified = classifyModelError(err);
+      opts.emit({ event: "error", data: classified });
+      return;
+    }
   }
 
   // Connect to THIS app's own `/mcp` Streamable HTTP endpoint using the user's token.
@@ -274,6 +289,33 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     });
   }
 
+  /** Calls one MCP tool as this user, and records it for the page and the chat history. */
+  async function callTool(callId: string, name: string, args: Record<string, unknown>) {
+    const parsed = extractJsonToolResult(await mcpClient.callTool({ name, arguments: args }));
+    toolTrace.push({ id: callId, name, args, is_error: parsed.isError, data: parsed.data });
+    opts.emit({ event: "tool_result", data: { id: callId, name, is_error: parsed.isError, data: parsed.data } });
+    return parsed;
+  }
+
+  /** Every model is busy: search or track by plain rules, so the user is not left with nothing. */
+  async function answerWithoutAi(code: string): Promise<string | null> {
+    if (!NO_AI_CODES.has(code) || toolTrace.length > 0 || fullText || opts.signal?.aborted) return null;
+    try {
+      if (hasOpenConfirmation(lastReply)) {
+        return "Nothing is ordered yet. My AI is busy, so I cannot read your answer. To place the order, press Review order in your cart.";
+      }
+      const step = await plainStepFor(opts.db, opts.message);
+      if (!step) return null;
+      const callId = `plain_${Date.now()}`;
+      opts.emit({ event: "tool_call", data: { id: callId, name: step.tool, args: step.args } });
+      const { isError, data } = await callTool(callId, step.tool, step.args);
+      if (isError) return null;
+      return step.tool === "track_order" ? "My AI is busy right now, but here is your latest order." : plainSearchReply(opts.message, data ?? {});
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * The model can fail after a tool has already changed something. If an order was placed,
    * the user must hear about it, or they will order again.
@@ -293,16 +335,38 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       emitDone(message);
       return;
     }
+    const classified = classifyModelError(err);
+    const plain = await answerWithoutAi(classified.code);
+    if (plain) {
+      opts.emit({ event: "text", data: { delta: plain } });
+      await saveReply(plain);
+      // Still an error: a plain search is not an answer from the AI, and the evals must not count it.
+      opts.emit({ event: "error", data: { ...classified, message: "Genie's AI is busy. Try again in a minute, or use the menus and your cart as usual." } });
+      return;
+    }
     await saveReply(
       [fullText.trim(), opts.signal?.aborted ? "(You stopped this reply. No order was placed.)" : "(The AI model stopped before finishing this reply. No order was placed.)"]
         .filter(Boolean)
         .join("\n\n")
     );
-    opts.emit({ event: "error", data: classifyModelError(err) });
+    opts.emit({ event: "error", data: classified });
   }
 
   try {
     await mcpClient.connect(transport);
+
+    if (opts.confirmationId || !model) {
+      const args = { confirmation_id: opts.confirmationId ?? "" };
+      const callId = `button_${Date.now()}`;
+      opts.emit({ event: "tool_call", data: { id: callId, name: "place_order", args } });
+      const { isError, data } = await callTool(callId, "place_order", args);
+      fullText = placedReply((data ?? {}) as Record<string, unknown>, isError, isHindi(lastReply?.content ?? ""));
+      opts.emit({ event: "text", data: { delta: fullText } });
+      await saveReply(fullText);
+      emitDone(fullText);
+      return;
+    }
+
     const { tools: mcpTools } = await mcpClient.listTools();
     const mcpInstructions = mcpClient.getInstructions();
     const systemPrompt = buildGenieSystemPrompt(
@@ -364,11 +428,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
             }
           }
 
-          const rawResult = await mcpClient.callTool({
-            name: toolName,
-            arguments: args ?? {},
-          });
-          const parsed = extractJsonToolResult(rawResult);
+          const parsed = await callTool(callId, toolName, args ?? {});
 
           // Record any confirmation_id issued during this turn so it cannot be
           // redeemed before the user replies in a subsequent message.
@@ -388,22 +448,6 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
             }
           }
 
-          toolTrace.push({
-            id: callId,
-            name: toolName,
-            args,
-            is_error: parsed.isError,
-            data: parsed.data,
-          });
-          opts.emit({
-            event: "tool_result",
-            data: {
-              id: callId,
-              name: toolName,
-              is_error: parsed.isError,
-              data: parsed.data,
-            },
-          });
           return parsed.data;
         },
       });
