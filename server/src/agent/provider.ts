@@ -17,9 +17,12 @@ export class AgentModelError extends Error {
 }
 
 // Unavailable: Google retires models, and one retired backup must not stop the others.
-const BACKUP_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT", "MODEL_UNAVAILABLE"]);
-const OUTPUT_PARTS = new Set(["text-delta", "tool-input-start", "tool-call", "finish"]);
+const BACKUP_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "MODEL_EMPTY"]);
+const OUTPUT_PARTS = new Set(["text-delta", "tool-input-start", "tool-call"]);
 const FIRST_OUTPUT_LIMIT_MS = 10_000;
+
+export const emptyReply = () =>
+  new AgentModelError("MODEL_EMPTY", "The AI model sent an empty reply. Please try again.");
 
 type StreamOptions = Parameters<LanguageModelV4["doStream"]>[0];
 
@@ -44,7 +47,7 @@ async function streamOnceItAnswers(model: LanguageModelV4, params: StreamOptions
     const held: LanguageModelV4StreamPart[] = [];
     while (true) {
       const { done, value } = await Promise.race([reader.read(), tooSlow]);
-      if (done) break;
+      if (done || value.type === "finish") throw emptyReply();
       if (value.type === "error") throw value.error;
       held.push(value);
       if (OUTPUT_PARTS.has(value.type)) break;

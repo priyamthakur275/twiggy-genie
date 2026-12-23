@@ -8,11 +8,11 @@ import {
   type ModelMessage,
   type ToolSet,
 } from "ai";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { DbClient } from "../db/index.js";
-import { chatMessages, chatSessions } from "../db/schema.js";
+import { chatMessages, chatSessions, orders } from "../db/schema.js";
 import type { AuthContext } from "../auth/service.js";
 import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
@@ -20,7 +20,7 @@ import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
 import { isHindi, isYes, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
 import { cityWeatherSoon } from "../weather.js";
-import { classifyModelError, resolveLanguageModel } from "./provider.js";
+import { classifyModelError, emptyReply, resolveLanguageModel } from "./provider.js";
 
 export interface ToolTraceEntry {
   id: string;
@@ -135,7 +135,10 @@ function toModelMessages(rows: Array<typeof chatMessages.$inferSelect>): ModelMe
   });
 }
 
-const NO_AI_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "MODEL_NETWORK_ERROR"]);
+const NO_AI_CODES = new Set(["MODEL_QUOTA_EXCEEDED", "MODEL_BUSY", "MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "MODEL_NETWORK_ERROR", "MODEL_EMPTY"]);
+
+/** An order summary can be used for this long, so a yes is never about an older order. */
+const SUMMARY_LIFETIME_MS = 10 * 60 * 1000;
 
 /** True when the last reply showed an order summary that is still waiting for a yes. */
 function hasOpenConfirmation(row: typeof chatMessages.$inferSelect | undefined): boolean {
@@ -158,6 +161,17 @@ interface PlacedOrder {
   total_amount: number;
   eta_minutes: number;
   delivery_address: string;
+}
+
+/** The user's newest order since a time that is not cancelled, or the one made with a confirmation ID. */
+async function findOrder(db: DbClient, userId: string, by: { since: Date } | { confirmationId: string }): Promise<PlacedOrder | null> {
+  const [order] = await db
+    .select({ order_id: orders.id, total_amount: orders.totalAmount, eta_minutes: orders.etaMinutes, delivery_address: orders.deliveryAddress })
+    .from(orders)
+    .where(and(eq(orders.userId, userId), "since" in by ? and(gt(orders.placedAt, by.since), ne(orders.status, "CANCELLED")) : eq(orders.confirmationId, by.confirmationId)))
+    .orderBy(desc(orders.placedAt))
+    .limit(1);
+  return order ?? null;
 }
 
 /**
@@ -289,9 +303,29 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     });
   }
 
+  /** Tool calls that are still working. An order can be placed after the AI has failed or the user has stopped. */
+  const working = new Set<Promise<unknown>>();
+
+  /** Calls one MCP tool. If the answer to place_order is lost, the database knows whether there is an order. */
+  async function askMcp(name: string, args: Record<string, unknown>): Promise<ReturnType<typeof extractJsonToolResult>> {
+    try {
+      return extractJsonToolResult(await mcpClient.callTool({ name, arguments: args }));
+    } catch (err) {
+      const order = name === "place_order" && (await findOrder(opts.db, opts.auth.userId, { confirmationId: String(args.confirmation_id) }));
+      if (!order) throw err;
+      return { isError: false, data: { placed: true, order } };
+    }
+  }
+
   /** Calls one MCP tool as this user, and records it for the page and the chat history. */
-  async function callTool(callId: string, name: string, args: Record<string, unknown>) {
-    const parsed = extractJsonToolResult(await mcpClient.callTool({ name, arguments: args }));
+  function callTool(callId: string, name: string, args: Record<string, unknown>) {
+    const call = recordTool(callId, name, args);
+    working.add(call);
+    return call.finally(() => working.delete(call));
+  }
+
+  async function recordTool(callId: string, name: string, args: Record<string, unknown>) {
+    const parsed = await askMcp(name, args);
     toolTrace.push({ id: callId, name, args, is_error: parsed.isError, data: parsed.data });
     opts.emit({ event: "tool_result", data: { id: callId, name, is_error: parsed.isError, data: parsed.data } });
     return parsed;
@@ -301,7 +335,13 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
   async function answerWithoutAi(code: string): Promise<string | null> {
     if (!NO_AI_CODES.has(code) || toolTrace.length > 0 || fullText || opts.signal?.aborted) return null;
     try {
-      if (hasOpenConfirmation(lastReply) || isYes(opts.message)) {
+      const summaryWaits = hasOpenConfirmation(lastReply);
+      if (summaryWaits || isYes(opts.message)) {
+        const since = summaryWaits ? lastReply!.createdAt : new Date(Date.now() - SUMMARY_LIFETIME_MS);
+        const order = await findOrder(opts.db, opts.auth.userId, { since });
+        if (order) {
+          return `${placedNotice(order)} I did not order anything else. My AI is busy right now, so for another order press Review order in your cart.`;
+        }
         return "Nothing is ordered yet. My AI is busy, so I cannot read your answer. To place the order, press Review order in your cart.";
       }
       const step = await plainStepFor(opts.db, opts.message);
@@ -316,6 +356,16 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     }
   }
 
+  const placedNotice = (order: PlacedOrder) => placedReply({ placed: true, order }, false, isHindi(opts.message));
+
+  /** Adds the order to a reply that does not mention it, because the AI failed or forgot. */
+  function withOrder(text: string, order: PlacedOrder): string {
+    if (text.includes(order.order_id)) return text;
+    const notice = placedNotice(order);
+    opts.emit({ event: "text", data: { delta: text ? `\n\n${notice}` : notice } });
+    return [text, notice].filter(Boolean).join("\n\n");
+  }
+
   /**
    * The model can fail after a tool has already changed something. If an order was placed,
    * the user must hear about it, or they will order again.
@@ -326,11 +376,11 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     console.error(
       `[Genie] Reply failed after ${Date.now() - started} ms and ${toolTrace.length} tool calls. ${reason.slice(0, 500)}`
     );
+    // Only when every tool has finished is it known whether there is an order.
+    await Promise.allSettled(working);
     const order = findPlacedOrder(toolTrace);
     if (order) {
-      const notice = `Your order ${order.order_id} is placed: ₹${order.total_amount}, arriving in about ${order.eta_minutes} minutes at ${order.delivery_address}.`;
-      opts.emit({ event: "text", data: { delta: fullText ? `\n\n${notice}` : notice } });
-      const message = [fullText.trim(), notice].filter(Boolean).join("\n\n");
+      const message = withOrder(fullText.trim(), order);
       await saveReply(message);
       emitDone(message);
       return;
@@ -482,8 +532,14 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       return;
     }
 
+    const order = findPlacedOrder(toolTrace);
+    if (!fullText.trim() && toolTrace.length === 0) {
+      await handleFailure(emptyReply());
+      return;
+    }
+
     const finalText =
-      fullText.trim() ||
+      (order ? withOrder(fullText.trim(), order) : fullText.trim()) ||
       (toolTrace.length > 0
         ? "I completed those steps. Let me know how you'd like to proceed."
         : "");
