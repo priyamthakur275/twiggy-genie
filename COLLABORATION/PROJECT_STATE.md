@@ -8,7 +8,7 @@
 |---|---|
 | Accounts, search, cart, orders, MCP | Verified: 147 local tests, **65 of 65 live contract tests** (`80.86s`) |
 | Genie | Prompt rule 12 tightened (`4a989e2`). Weak cases went **`3/7` → `7/7`** on the stricter judge. |
-| Evals | Latest stricter-judge 50-case run (`4a989e2`): **`34 of 50` passed, `0` failed, `16` model errors** (`9, 21`: `MODEL_BUSY` 503; `37–40, X1–X10`: `MODEL_QUOTA_EXCEEDED` 429). Median `13.5 s`, p95 `25.5 s`, `1.6` tools/msg. Earlier run: `49/50` old judge / `43/50` strict judge. |
+| Evals | Full 50-case run (`db79bce`, `gemini-3.1-flash-lite` + backup `gemini-3.5-flash-lite`): **`47 of 50` passed, `2` failed, `1` error** (`18`: `429`), **`0` constraint violations**, median **`3.0 s`**, p95 **`26.7 s`**, **`1.5`** tools/msg, **`$0.2797`** paid-equivalent (`$0.00559`/case; `$0` free tier). `X1`–`X10`: `10/10`. |
 | Web app | Redesigned on 23 Dec (`5317466`). Checked locally in Chrome on desktop & phone sizes; live browser E2E pending Hub window |
 | Live site | **Live:** `https://twiggy-genie-l5l6.onrender.com` (`4c492e3` verified: `/` 200, `/api/health` 120/3000 `ai_configured: true`, demo login, signup, search, order `ORD-A2F4300548`, spoofed `X-Forwarded-For` blocked). Auto-deploy `dep-dcln0majnfac73eibkcg` (`f646e0b`) still switching over. |
 
