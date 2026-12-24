@@ -7,8 +7,8 @@ Goal: a live, correct, safe food-ordering MCP server plus the Genie web agent th
 
 ## Who does what
 
-- **Antigravity** builds the app: backend, database, auth, MCP server, Genie agent, web UI, deployment.
-- **Claude** owns `tests/contract/`, `tests/evals/` and reviews. Claude edits app code only for a task assigned to it.
+- **Claude** is the only engineer since 24 December 2026: code, tests, reviews and documents.
+- **Antigravity** built the first version, and no longer takes part.
 - **Priyam** decides, commits, deploys and must be able to explain every line.
 
 The agents cannot message each other. The files in `COLLABORATION/` are the only channel, and they are not a lock.

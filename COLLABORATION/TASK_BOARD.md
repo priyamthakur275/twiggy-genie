@@ -28,6 +28,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-21 | Home page, reorder, favourites, sorting, menu sections, dish pictures | Claude | VERIFIED | `client/src/`, `server/src/commerce/again.ts` | T-18 | Works live on a throwaway account | `fc240f3`, `4c0dce3`, checked live by Antigravity and Claude |
 | T-22 | Genie finds restaurants by name, no silent waits, weather | Claude | VERIFIED | `server/src/agent/`, `server/src/weather.ts` | T-07 | Real weather and correct menus live | `831eb6b`, `84bfbde`, checked live |
 | T-23 | Live tracking countdown and pop-ups | Claude | VERIFIED | `client/src/App.tsx`, `OrderTrack.tsx` | T-18 | All four stages appear by themselves | `84bfbde`, `ORD-E9A9DE58A7` |
+| T-35 | Phase 2: polish, missing states, token cancelling, browser tests | Claude | REVIEW_REQUIRED | `client/`, `server/src/auth/`, `tests/browser/` | none | Priyam has reviewed the report | [PHASE_2_REPORT.md](PHASE_2_REPORT.md) |
 | T-24 | Voice replies to spoken messages | Claude | BLOCKED | `client/src/useVoice.ts` | none | A real order spoken in Hindi | `e41e4df`, live. Needs Priyam's microphone |
 | T-25 | Search in Hindi and with spelling slips | Claude | VERIFIED | `server/src/commerce/words.ts` | none | Live search for four words | `176252d`. 276 searches, 0 wrong locally. Four searches checked live |
 | T-26 | Checklist gaps: stop, retry, diet filter, full receipt, bills | Claude | REVIEW_REQUIRED | `client/src/`, `server/src/agent/service.ts` | none | Live check | 173 tests, browser test at two sizes |
@@ -47,7 +48,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 Do NOT paste any secrets or database passwords into chat or commit them to git.
 
 1. **Uptime Monitor (keeps Render Free awake without waking Neon):**
-   - On https://uptimerobot.com (free) → **Add New Monitor** → HTTP(s) → URL: `https://twiggy-genie-l5l6.onrender.com/` (**NOT `/api/health`**, which queries Neon and would burn free compute hours!) → interval **10 minutes**.
+   - On https://uptimerobot.com (free) → **Add New Monitor** → HTTP(s) → URL: `https://twiggy-genie-l5l6.onrender.com/` (**NOT `/api/health`**, which queries Neon and would burn free compute hours!) → interval **5 minutes**. Done, the monitor is up.
    - Check first whether another Render service shares the account's 750 free hours.
 2. **Real Microphone Voice Check:**
    - Test speech input/output on Chrome/Edge/Safari with an actual microphone.

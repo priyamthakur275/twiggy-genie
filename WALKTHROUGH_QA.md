@@ -144,7 +144,6 @@ The tools and the safety rules would stay the same.
 
 - The free AI can be slow or busy.
 - Voice depends on the browser, and it is not proven with a real microphone yet.
-- There is no page to cancel an old MCP token.
 - There are no real payments, restaurants or riders. It is sample data.
 
 ### 20. How did you use AI to build this?

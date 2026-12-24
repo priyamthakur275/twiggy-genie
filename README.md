@@ -256,7 +256,7 @@ npm test
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **19 test files, 250 passed (250)** (includes group-order, Genie, and provider tests).
+- `npm test`: **20 test files, 253 passed (253)** (includes group-order, Genie, and provider tests).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -270,6 +270,10 @@ TWIGGY_BASE_URL=http://localhost:3001 python -m pytest tests/contract -q
 ```
 
 Latest verified result: **65 passed** (`tests/contract/` untouched).
+
+### Browser tests (`tests/browser/`)
+
+A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. See [tests/browser/README.md](tests/browser/README.md).
 
 ### 3. Genie Eval Runner (`tests/evals/`)
 
