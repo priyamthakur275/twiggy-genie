@@ -35,3 +35,4 @@
 - 24 Dec 2026, Claude: Phase 2 on `phase2/polish`: warmer pages, an own Genie character, retry and offline states, no old dishes after a profile change, keyboard focus, token cancelling, and browser tests.
 - 24 Dec 2026, Claude: Phase 3 on `phase3/submission`: 20-minute walkthrough, 28 questions, new scorecard, submission checklist and voice state tests.
 - 24 Dec 2026, Claude: `AI_USAGE.md`, `docs/MCP_DEMO_EVIDENCE.md`, spoken script, 36 questions, voice test sheet, final checklist, and a voice message that names Brave.
+- 24 Dec 2026, Claude: `tests/data/check_menus.py` (1,560 menus), restart test, REST API list, risk table and question 37.

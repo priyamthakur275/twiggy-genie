@@ -1,6 +1,13 @@
 # Final submission checklist
 
-**Deadline: 26 December 2026, 11:59 PM IST. Late work is not scored.** The [rules page](https://acciojob.com/aiopen/rules.html) says so, read on 24 December. The contest home page says "21–27 Dec". Use the 26th.
+**Submit by 26 December 2026, 11:59 PM IST. Late work is not scored.** Read on 24 December:
+
+| Page | What it says |
+|---|---|
+| [Rules](https://acciojob.com/aiopen/rules.html) | "26 Dec, 11:59 PM: Round 2 submission, then a short AI walkthrough" |
+| [Contest home page](https://acciojob.com/aiopen/) | Round 2, submit and walkthrough: 21 to 27 December |
+
+So the **walkthrough may have to be finished by 27 December**. Priyam checks both dates in the portal after logging in, or asks contactus@acciojob.com. Until then, plan both for the 26th.
 
 Only Priyam submits.
 
@@ -19,7 +26,7 @@ Only Priyam submits.
 - [x] Eight MCP tools used from Claude Desktop, with an order placed, tracked and cancelled: `ORD-D9D54F5D76`
 - [x] No key, password or token in any commit (whole Git history scanned on 24 December)
 - [x] Official cases, judge and contract tests never changed
-- [x] README, architecture diagram, security, AI usage, scorecard, script and 36 questions
+- [x] README, architecture diagram, security, AI usage, scorecard, script and 37 questions
 
 ## Before submitting, in this order
 

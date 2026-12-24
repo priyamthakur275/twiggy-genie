@@ -15,7 +15,7 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diagram, data model and trade-offs |
 | [SECURITY.md](SECURITY.md) | Guardrails, and the bugs found and fixed |
 | [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | A 20-minute walkthrough, a 5-minute tour and a plan for failures |
-| [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md) | 36 design questions with answers |
+| [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md) | 37 design questions with answers |
 | [MCP_DEMO_EVIDENCE.md](docs/MCP_DEMO_EVIDENCE.md) | A real order through Claude Desktop, tool by tool |
 | [SCORECARD.md](COLLABORATION/SCORECARD.md) | Every contest requirement with its proof |
 | [AI_USAGE.md](AI_USAGE.md) | How AI tools were used |
@@ -226,6 +226,24 @@ Every tool exposes a description, safety annotations, typed Zod input schema (no
 
 ---
 
+## REST API
+
+The website uses these. All paths start with `/api`. All need a bearer token, except health, sign up, log in and the eval token. They follow the same rules as the MCP tools.
+
+| Area | Endpoints |
+|---|---|
+| Health | `GET /health` |
+| Account | `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `PATCH /profile` |
+| Tokens | `POST /eval/token`, `POST /auth/tokens`, `GET /auth/tokens`, `DELETE /auth/tokens/:id` |
+| Restaurants | `GET /restaurants` (filters as in `search_restaurants`), `GET /restaurants/:id/menu` |
+| Cart | `GET /cart`, `DELETE /cart`, `POST /cart/items`, `PATCH /cart/items/:dishId`, `DELETE /cart/items/:dishId` |
+| Orders | `POST /orders/preview`, `POST /orders`, `GET /orders`, `GET /orders/:id`, `GET /orders/:id/stream`, `POST /orders/:id/cancel`, `POST /orders/:id/reorder` |
+| Group orders | `POST /groups`, `GET /groups/:code`, `GET /groups/:code/menu`, `POST /groups/:code/items`, `POST /groups/:code/close`, `GET /groups/:code/stream` |
+| Extras | `GET /favourites`, `PUT /favourites/:id`, `DELETE /favourites/:id`, `GET /weather` |
+| Genie | Below |
+
+---
+
 ## Genie Streaming Chat API (`POST /api/chat`)
 
 Requires `Authorization: Bearer <token>` and JSON body:
@@ -290,6 +308,10 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 ### Browser tests (`tests/browser/`)
 
 A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **36 passed**. See [tests/browser/README.md](tests/browser/README.md).
+
+### Menu check (`tests/data/`)
+
+`python tests/data/check_menus.py` compares all 120 menus with the original dataset, for 13 kinds of user: every diet, every allergy, and two combinations. It needs a running server and no AI. Latest result: **1,560 menus checked, 0 wrong**.
 
 ### 3. Genie Eval Runner (`tests/evals/`)
 

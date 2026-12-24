@@ -61,6 +61,8 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
+| Menus for every diet and allergy match the dataset | Verified locally | `tests/data/check_menus.py`: 1,560 menus, 0 wrong |
+| Carts, confirmations and orders survive a hard restart | Verified locally | 24 Dec: server killed. The order, the cart and an open confirmation still worked, and a used one was refused |
 | Allergy and diet, in code (M5) | Verified in production | 24 Dec, from Claude: `ALLERGEN_VIOLATION` and `DIET_VIOLATION` |
 | Second yes above ₹2,000 or the budget | Verified in production | Contract suite on the live link. 24 Dec: a summary of ₹3,430 asked for two confirmations |
 | Hidden instructions are ignored | Verified in production | 24 Dec: searches over all 120 restaurants returned no description |
@@ -104,5 +106,5 @@ This table gives no points, because only the judges can.
 | Requirement | Status | Evidence |
 |---|---|---|
 | Spoken script for 20 minutes, three pitches, plan for failures | Verified locally | `DEMO_SCRIPT.md` |
-| 36 questions with answers | Verified locally | `WALKTHROUGH_QA.md` |
+| 37 questions with answers | Verified locally | `WALKTHROUGH_QA.md` |
 | Priyam can explain it without notes | Blocked | Two practice interviews. Nobody can do this for him |

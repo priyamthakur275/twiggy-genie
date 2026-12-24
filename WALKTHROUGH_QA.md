@@ -248,6 +248,14 @@ I change settings: `AI_PROVIDER`, `AI_MODEL` and the key. The code uses the Verc
 
 *Proof: `resolveLanguageModel` in `server/src/agent/provider.ts`.*
 
+### 37. Where did you decide not to use AI?
+
+Everywhere a mistake would cost money or hurt somebody: diet, allergies, prices, budget, delivery time, the confirmation and the order status. Those have one right answer, so they are normal code with tests. The buttons for search, cart and orders also work without AI.
+
+I use AI where the input has no fixed form: understanding "something light, not too spicy", choosing the next tool, and writing the reply.
+
+For building, I used AI for most of the code. I did not let the same AI judge its own work: another one reviewed it, and the tests decide. See `AI_USAGE.md`.
+
 ## Three bugs worth telling
 
 1. **The order that nobody heard about.** The AI placed an order, then ran out of quota before it could say so. The user saw "please try again". Now the server checks its own tool results and tells the user.

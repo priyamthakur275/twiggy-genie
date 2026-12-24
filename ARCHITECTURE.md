@@ -242,3 +242,17 @@ This version is one small server and one small database, which is right for a co
 5. **Order stages.** Today they are worked out from the time since the order. With real restaurants, a worker would receive their updates.
 
 The 8 MCP tools, the confirmation flow and the safety checks would stay as they are.
+
+---
+
+## 10. Risks
+
+| Risk | What reduces it | What remains |
+|---|---|---|
+| The free AI quota runs out while somebody tests | Backup models, then a plain search and an order button without AI | No real conversation until the next day |
+| The AI says something wrong | Rules are in code, replies are checked by evals | A clumsy or wrong sentence is still possible |
+| The free server sleeps or restarts | A ping every 5 minutes. Carts, confirmations and orders are in the database, and a hard restart was tested | Up to a minute of waiting, and an open chat reply is lost |
+| The database is unreachable | Clear error pages, and an uncertain order is reported as pending | No ordering until it is back |
+| An order is placed twice | Row locks, single-use confirmations and a unique rule in the database | None known |
+| A token is stolen | Only hashes are stored, tokens end and can be cancelled | It works until it ends or is cancelled |
+| The dataset misses an allergen | A notice next to every safety check | We cannot know what the data does not say |
