@@ -244,6 +244,12 @@ Now the server rejects reserved labels (`session-*` and `eval-token`, ignoring c
 
 *Proof: `server/src/auth/service.ts`, `server/src/routes/auth.ts`, `server/tests/assistant-tokens.test.ts`.*
 
+### 34b. Which Genie replies work without calling an AI model?
+
+Three whole-message requests go straight to the same MCP tools without calling a model: tracking the latest order (`track_order`), showing the cart (`view_cart`), and showing the order summary (`preview_order`). The message has to match the entire phrase in English, Hinglish or Hindi — anything longer or unclear goes to the AI. It never places an order, changes a cart or reads a "yes", and its `done` event reports `usage: []`. A summary produced without AI still puts its `confirmation_id` in chat history so a following "yes" (and the ₹2,000 second confirmation) works the same way as before.
+
+*Proof: `server/src/agent/quick.ts`, `server/src/agent/service.ts`, `server/tests/quick-replies.test.ts`.*
+
 ### 35. Can an order be cancelled and prepared at the same time?
 
 No. Tracking and cancelling both lock the order row. Cancelling works out the current stage first, and is refused from PREPARING onwards. A late status update cannot bring a cancelled order back.

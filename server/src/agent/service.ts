@@ -19,6 +19,7 @@ import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
 import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
+import { formatQuickReply, matchQuickRequest } from "./quick.js";
 import { cancelledReply, earlierOrderReply, isHindi, isYes, pendingReply, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
 import { cityWeatherSoon } from "../weather.js";
 import { checkOrder, confirmationIdOf, findOrder, type FoundOrder, type PlacedOrder } from "./order-check.js";
@@ -250,9 +251,12 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
   const modelMessages = toModelMessages(historyRows);
   const lastReply = historyRows.filter((row) => row.role === "assistant").at(-1);
 
+  // Whole-message shortcuts (cart, order status, order summary) need no AI key.
+  const quick = opts.confirmationId ? null : matchQuickRequest(opts.message);
+
   // Resolve model first so missing API key fails cleanly before spinning up MCP.
   let model: LanguageModel | null = null;
-  if (!opts.confirmationId) {
+  if (!opts.confirmationId && !quick) {
     try {
       model = resolveLanguageModel(opts.appEnv, opts.modelOverride);
     } catch (err) {
@@ -460,6 +464,17 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
 
   try {
     await mcpClient.connect(transport);
+
+    if (quick) {
+      const callId = `quick_${Date.now()}`;
+      opts.emit({ event: "tool_call", data: { id: callId, name: quick.tool, args: {} } });
+      const { isError, data } = await callTool(callId, quick.tool, {});
+      fullText = formatQuickReply(quick, isError, data);
+      opts.emit({ event: "text", data: { delta: fullText } });
+      await saveReply(fullText);
+      emitDone(fullText, []);
+      return;
+    }
 
     if (opts.confirmationId || !model) {
       const args = { confirmation_id: opts.confirmationId ?? "" };
