@@ -2,6 +2,8 @@
 
 Checked on 24 December 2026, by Claude. "Live" is commit `fecfb9d` on https://twiggy-genie-l5l6.onrender.com. Phase 2 and 3 are on the branch `phase3/submission` and **not live yet**.
 
+Some live checks were made on an earlier commit. The row then names that commit. The whole contract suite last ran on the live link at `f2a258c`, not at `fecfb9d`.
+
 Each row has one status: Verified in production, Verified locally, Partly verified, Not implemented, Failed or Blocked.
 
 ## 1. Accounts and data (10 points)

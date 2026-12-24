@@ -286,7 +286,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. See [tests/browser/README.md](tests/browser/README.md).
+A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **35 passed**. See [tests/browser/README.md](tests/browser/README.md).
 
 ### 3. Genie Eval Runner (`tests/evals/`)
 
