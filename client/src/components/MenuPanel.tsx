@@ -46,10 +46,15 @@ export function MenuPanel(props: MenuPanelProps) {
   const [query, setQuery] = useState(start?.query ?? "");
   const [filters, setFilters] = useState<string[]>(start?.diet === "veg" ? ["Veg"] : start?.diet === "jain" ? ["Jain"] : []);
   const [section, setSection] = useState("");
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [attempt, again] = useAgain(error !== null);
   const body = useRef<HTMLDivElement>(null);
   const tabs = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    setExpandedGroups([]);
+  }, [restaurantId]);
 
   // Read again when the profile changes, because a new diet or allergy changes the menu.
   useEffect(() => {
@@ -238,6 +243,21 @@ export function MenuPanel(props: MenuPanelProps) {
       <div ref={body}>
         {names.map((name) => {
           const group = dishes.filter((d) => baseName(d.name) === name).sort((a, b) => a.price - b.price);
+          const autoShowAll = Boolean(wanted) || filters.length > 0 || names.length === 1;
+          const isExpanded = expandedGroups.includes(name);
+          const listId = `menu-group-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+          const visible =
+            group.length <= 3 || autoShowAll || isExpanded
+              ? group
+              : group.filter(
+                  (d, idx) =>
+                    idx < 3 || (cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity ?? 0) > 0
+                );
+          const canToggle = !autoShowAll && group.length > 3 && (isExpanded || visible.length < group.length);
+          const toggleGroup = () =>
+            setExpandedGroups((prev) =>
+              prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]
+            );
           return (
             <section key={name} aria-label={name} className="scroll-mt-34 pt-8 sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-7">
               {/* Every size of a dish looks the same, so one good photo stands for the group. */}
@@ -246,8 +266,8 @@ export function MenuPanel(props: MenuPanelProps) {
               <h3 className="sign text-2xl">
                 {name} <span className="num font-sans text-base font-normal text-soft">{group.length}</span>
               </h3>
-              <ul className="mt-1 divide-y divide-line">
-                {group.map((d) => (
+              <ul id={listId} className="mt-1 divide-y divide-line">
+                {visible.map((d) => (
                   <DishRow
                     key={d.dish_id}
                     dish={d}
@@ -257,6 +277,17 @@ export function MenuPanel(props: MenuPanelProps) {
                   />
                 ))}
               </ul>
+              {canToggle && (
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-controls={listId}
+                  onClick={toggleGroup}
+                  className="mt-2 inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-leaf underline underline-offset-4 hover:bg-leaf-pale/60"
+                >
+                  {isExpanded ? "Show fewer choices" : `Show all ${group.length} choices`}
+                </button>
+              )}
               </div>
             </section>
           );

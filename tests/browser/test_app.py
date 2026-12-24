@@ -50,6 +50,9 @@ def test_everything_shown_fits_the_person(person, diet, allergens, city):
     checked = 0
     for place in [r for r in RESTAURANTS.values() if r["city"] == city and r["is_open"]][:6]:
         p.go(f"menu={place['id']}")
+        show_all = p.page.locator("section[aria-labelledby=menu-title] button[aria-expanded='false']:has-text('Show all ')")
+        while show_all.count() > 0:
+            show_all.first.click()
         rows = p.page.locator("section[aria-labelledby=menu-title] li:has(button[aria-label^='Add '])")
         for row in rows.all_inner_texts():
             price = int(re.search(r"₹([\d,]+)", row)[1].replace(",", ""))
@@ -576,3 +579,69 @@ def test_header_keeps_cart_and_diet_readable_at_laptop_widths(person, width):
     assert info["overflow"] <= 0, info
     assert info["cartSameLine"] and info["cartHeight"] <= 48 and "\n" not in (info["cartText"] or ""), info
     assert info["dietFound"] and not info["dietTruncated"], info
+
+
+def test_shorter_menus_expand_keep_cart_and_focus(person):
+    p = person(1440, "nonveg", (), "Bengaluru")
+    # Pick the first open Bengaluru restaurant with a dish group of 4+ choices.
+    target = None
+    for place in [r for r in RESTAURANTS.values() if r["city"] == "Bengaluru" and r["is_open"]]:
+        menu = p.api(f"/restaurants/{place['id']}/menu")
+        groups = {}
+        for d in menu["dishes"]:
+            base = re.sub(r"\s*\([^)]*\)", "", d["name"]).strip()
+            groups.setdefault(base, []).append(d)
+        big = [(name, sorted(items, key=lambda x: x["price"])) for name, items in groups.items() if len(items) > 3]
+        if big:
+            big.sort(key=lambda kv: -len(kv[1]))
+            target = (place["id"], menu["dishes"], big[0][0], big[0][1])
+            break
+    assert target is not None
+    rest_id, all_server_dishes, group_name, group_dishes = target
+    total = len(group_dishes)
+
+    p.go(f"menu={rest_id}")
+    section = p.page.locator(f"section[aria-label='{group_name}']")
+    items = section.locator("li:has(button[aria-label^='Add '])")
+    assert items.count() == 3
+    for d in group_dishes[:3]:
+        assert d["name"] in section.inner_text()
+
+    toggle = section.locator("button[aria-expanded]")
+    assert toggle.get_attribute("aria-expanded") == "false"
+    assert f"Show all {total} choices" in toggle.inner_text()
+
+    # Expand with keyboard and keep focus on the button.
+    toggle.focus()
+    p.page.keyboard.press("Enter")
+    assert toggle.get_attribute("aria-expanded") == "true"
+    assert items.count() == total
+    assert p.page.evaluate("document.activeElement.hasAttribute('aria-expanded')")
+
+    # Collapse again with keyboard.
+    p.page.keyboard.press("Enter")
+    assert toggle.get_attribute("aria-expanded") == "false"
+    assert items.count() == 3
+
+    # A dish in the cart always stays visible, even if it is not among the 3 cheapest.
+    expensive = group_dishes[-1]
+    p.api("/cart/items", "POST", dish_id=expensive["dish_id"], quantity=1)
+    p.page.reload()
+    p.go(f"menu={rest_id}")
+    section = p.page.locator(f"section[aria-label='{group_name}']")
+    assert expensive["name"] in section.inner_text()
+
+    # Searching shows all matching choices automatically.
+    p.page.get_by_label("Search this menu").fill(group_name)
+    p.page.wait_for_timeout(150)
+    assert section.locator("li").count() == total
+
+    # Clear search, expand all groups, and verify every server dish is reachable.
+    p.page.get_by_label("Search this menu").fill("")
+    p.page.wait_for_timeout(150)
+    show_all = p.page.locator("section[aria-labelledby=menu-title] button[aria-expanded='false']:has-text('Show all ')")
+    while show_all.count() > 0:
+        show_all.first.click()
+    all_shown_text = p.page.locator("section[aria-labelledby=menu-title]").inner_text()
+    for d in all_server_dishes:
+        assert d["name"] in all_shown_text, d["name"]
