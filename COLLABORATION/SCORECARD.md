@@ -11,9 +11,9 @@ Each row has one status: Verified in production, Verified locally, Partly verifi
 | Accounts and data | 10 | Complete and live |
 | Commerce API | 15 | Complete and live |
 | MCP server | 20 | Complete and live |
-| Genie | 20 | Live. The full live eval is open |
+| Genie | 20 | Complete and live |
 | Guardrails | 15 | Complete and live |
-| Evals | 10 | Five local runs. **The live run is blocked until the quota is back** |
+| Evals | 10 | Complete: 48 of 50 on the live site, 0 rules broken |
 | Engineering | 10 | Live, with Phase 2 and 3 waiting for release |
 | Bonus | up to 30 | Three of four are live. Voice is not proven |
 
@@ -52,8 +52,9 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Natural language on the same tools, several messages (M4) | Verified in production | Live chats, and five eval runs on a local server |
-| One question when a request is vague | Verified locally | Evals: 6 of 6 vague cases |
+| Natural language on the same tools, several messages (M4) | Verified in production | Live eval on 24 Dec: 48 of 50 conversations |
+| One question when a request is vague | Verified in production | Live eval: 6 of 6 vague cases |
+| Backup models | Verified in production | Live eval: 3 of 220 calls were answered by a backup |
 | Summary, then a clear yes | Verified in production | "looks delicious!" orders nothing |
 | Tells the truth when the AI or the connection fails | Partly verified | Live on `fecfb9d`. The failures were tested locally with 64 tests, because they cannot be caused on the live site |
 
@@ -71,8 +72,8 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| A script for at least 25 intents, with success, violations, tool calls, time and cost (M6) | Verified locally | Five runs of 50 cases in `eval-runs/` and `EVAL_REPORT.md`. Best 49, 0 rules broken |
-| A full run on the final code, on the live site | Blocked | Needs the free Gemini quota (after 1:30 PM on 24 Dec) and Priyam's Mac |
+| A script for at least 25 intents, with success, violations, tool calls, time and cost (M6) | Verified in production | Six runs in `eval-runs/`. Newest on the live site, commit `fecfb9d`: 48 of 50, 1 wrong answer, 1 model error, 0 rules broken |
+| The same run after the release of Phase 2 to 4 | Not implemented | The agent and MCP code did not change, only one search word. A few single checks after the release are enough |
 
 ## 7. Engineering (10 points)
 

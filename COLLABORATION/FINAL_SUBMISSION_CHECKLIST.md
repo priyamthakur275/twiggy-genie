@@ -26,13 +26,11 @@ Only Priyam submits.
 - [x] Eight MCP tools used from Claude Desktop, with an order placed, tracked and cancelled: `ORD-D9D54F5D76`
 - [x] No key, password or token in any commit (whole Git history scanned on 24 December)
 - [x] Official cases, judge and contract tests never changed
+- [x] Cases 3 and 33, then all 50 cases on the live site, once: 48 passed, 0 rules broken. README, EVAL_REPORT.md and scorecard show it with its commit, `fecfb9d`
 - [x] README, architecture diagram, security, AI usage, scorecard, script and 37 questions
 
 ## Before submitting, in this order
 
-- [ ] Cases 3 and 33 on the live site. Priyam reads the result
-- [ ] All 50 cases on the live site, once. The report is saved whatever the score
-- [ ] README, EVAL_REPORT.md and scorecard show that result, with its commit (`fecfb9d`)
 - [ ] Priyam approves the release of Phase 2 and 3
 - [ ] CI is green, and Render runs the same commit
 - [ ] After that deployment, in a private window on a laptop and a phone: demo login, search, cart, Genie, one order cancelled again, all eight tools

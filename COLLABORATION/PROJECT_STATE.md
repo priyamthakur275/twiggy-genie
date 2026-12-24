@@ -7,7 +7,7 @@
 | Work | State |
 |---|---|
 | Phase 1, step 1: Genie tells the truth when the AI or the connection fails | Live |
-| Phase 1, step 2: all 50 eval cases on the live site | Not run yet. It needs Priyam's approval and the free Gemini quota |
+| Phase 1, step 2: all 50 eval cases on the live site | Done on 24 December at `fecfb9d`: 48 passed, 1 wrong, 1 model error, 0 rules broken |
 | Phase 2: polish, missing states and browser tests | Tested locally |
 | Phase 3: documents, walkthrough, scorecard | Done locally. See [SCORECARD.md](SCORECARD.md) and [FINAL_SUBMISSION_CHECKLIST.md](FINAL_SUBMISSION_CHECKLIST.md) |
 | Order, tracking and cancelling through Claude Desktop | Done: `ORD-D9D54F5D76`. Three screenshots are missing |
