@@ -496,3 +496,33 @@ def test_every_food_has_a_photo_with_a_credit():
         for path in (Path(f"{file}.webp"), Path(f"{file}-s.webp")):
             assert 1_500 < path.stat().st_size < 120_000, path.name
         assert f"<b>{food}</b>" in credits, food
+
+
+def test_try_the_demo_gives_two_visitors_separate_carts(browser):
+    first_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True)
+    second_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True)
+    try:
+        p1 = first_ctx.new_page()
+        p2 = second_ctx.new_page()
+        p1.set_default_timeout(8000)
+        p2.set_default_timeout(8000)
+
+        for page in (p1, p2):
+            page.goto(BASE)
+            page.get_by_role("button", name="Try the demo").click()
+            page.wait_for_selector("#home-title")
+            assert ", Guest?" not in page.locator("#home-title").inner_text()
+
+        # First guest adds a dish to their cart
+        tile = p1.locator("section[aria-label^='Under'] li").first
+        tile.locator("button[aria-label^='Add ']").click()
+        p1.wait_for_function("document.querySelector('header').innerText.includes('1 item')")
+
+        # Second guest's cart must still be empty
+        p2.evaluate("location.hash = 'cart'")
+        p2.wait_for_selector("#empty-title")
+        assert "empty" in p2.locator("main").inner_text().lower()
+        assert "1 item" not in p2.locator("header").inner_text()
+    finally:
+        first_ctx.close()
+        second_ctx.close()

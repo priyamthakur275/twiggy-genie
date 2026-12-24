@@ -2,13 +2,16 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
   CreateTokenRequestSchema,
+  isGuestEmail,
   LoginRequestSchema,
   SignupRequestSchema,
   UpdateProfileSchema,
 } from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
 import {
+  authenticateBearerToken,
   canManageTokens,
+  createGuestUser,
   issueNamedToken,
   listAssistantTokens,
   loginUser,
@@ -16,7 +19,7 @@ import {
   signupUser,
   updateUserProfile,
 } from "../auth/service.js";
-import { createRequireAuth } from "../middleware/auth.js";
+import { createRequireAuth, extractBearerToken } from "../middleware/auth.js";
 
 export function createAuthRouter(db: DbClient): Router {
   const router = Router();
@@ -32,6 +35,49 @@ export function createAuthRouter(db: DbClient): Router {
       message: "Too many authentication requests. Please retry shortly.",
     },
   });
+
+  const demoRateLimit = rateLimit({
+    windowMs: 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: "RATE_LIMITED",
+      message: "Too many guest sessions started from this address. Please wait a minute and try again.",
+    },
+  });
+
+  router.post(
+    "/auth/demo",
+    async (req, res, next) => {
+      try {
+        const existingToken = extractBearerToken(req.headers.authorization);
+        if (existingToken) {
+          const auth = await authenticateBearerToken(db, existingToken);
+          if (auth && auth.tokenLabel === "session-guest" && isGuestEmail(auth.user.email)) {
+            res.status(200).json({
+              token: existingToken,
+              user: auth.user,
+              profile: auth.profile,
+            });
+            return;
+          }
+        }
+        next();
+      } catch (err) {
+        next(err);
+      }
+    },
+    demoRateLimit,
+    async (_req, res, next) => {
+      try {
+        const result = await createGuestUser(db);
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.post("/auth/signup", authRateLimit, async (req, res, next) => {
     try {

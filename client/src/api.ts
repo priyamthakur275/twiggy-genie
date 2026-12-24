@@ -370,6 +370,11 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
 
+  startDemo: () =>
+    apiFetch<AuthResponse>("/api/auth/demo", {
+      method: "POST",
+    }),
+
   logout: () => apiFetch<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
 
   getMe: () => apiFetch<{ user: PublicUser; profile: PublicProfile }>("/api/auth/me"),

@@ -4,7 +4,6 @@ import { api, ApiError, type AuthResponse } from "../api";
 import { ProfileFields, type FoodProfile } from "./ProfileFields";
 import { field, Notice, primaryButton, VegMark } from "./ui";
 
-const DEMO = { email: "demo@twiggy.app", password: "TwiggyDemo!2026" };
 const NEW_PROFILE: FoodProfile = { city: "Bengaluru", address: "", diet: "veg", allergens: [], budget: "500" };
 
 /** A real request from the contest brief, with real dishes and prices from the dataset. */
@@ -85,7 +84,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
     <button
       type="button"
       disabled={busy !== null}
-      onClick={() => void run("demo", () => api.login(DEMO.email, DEMO.password))}
+      onClick={() => void run("demo", () => api.startDemo())}
       className="min-h-13 w-full rounded-lg bg-turmeric px-5 text-lg font-bold text-ink hover:brightness-95 disabled:opacity-50"
     >
       {busy === "demo" ? "Opening…" : "Try the demo"}
@@ -189,7 +188,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
 
           {!signingUp && (
             <div className="mt-8 border-t border-line pt-6">
-              <p>Just looking? Use the shared demo account, with no sign-up.</p>
+              <p>Just looking? Try it as a guest. No sign-up, and nobody else sees your cart.</p>
               <div className="mt-3">{demoButton}</div>
             </div>
           )}

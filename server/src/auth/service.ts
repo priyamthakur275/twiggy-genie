@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, like, lt, or } from "drizzle-orm";
 import {
   CITY_TEST_LOCATIONS,
+  isReservedEmail,
   isReservedTokenLabel,
   type Allergen,
   type City,
@@ -18,9 +19,11 @@ import {
   apiTokens,
   auditEvents,
   orderConfirmations,
+  orders,
   userProfiles,
   users,
 } from "../db/schema.js";
+import { DEMO_ACCOUNT } from "../db/seed.js";
 import {
   generateBearerToken,
   hashPassword,
@@ -106,6 +109,14 @@ export async function signupUser(
   user: PublicUser;
   profile: PublicProfile;
 }> {
+  if (isReservedEmail(input.email)) {
+    throw new AuthError(
+      "This email domain is reserved. Use your own email address.",
+      400,
+      "RESERVED_EMAIL"
+    );
+  }
+
   const existing = await db
     .select({ id: users.id })
     .from(users)
@@ -242,6 +253,104 @@ export async function loginUser(
   };
 }
 
+interface IsolatedUserOptions {
+  name: string;
+  email: string;
+  isEvalUser: boolean;
+  tokenLabel: string;
+  expiresInMs: number;
+  city: City;
+  address: string;
+  lat: number;
+  lng: number;
+  locationIsEstimated: boolean;
+  diet: Diet;
+  allergens: Allergen[];
+  defaultBudget: number;
+  auditEventType: string;
+  auditDetails?: Record<string, unknown>;
+}
+
+async function createIsolatedUser(
+  db: DbClient,
+  opts: IsolatedUserOptions
+): Promise<{
+  token: string;
+  user: PublicUser;
+  profile: PublicProfile;
+}> {
+  const randomPassword = randomBytes(32).toString("base64url");
+  const passwordHash = hashPassword(randomPassword);
+  const { rawToken, tokenHash, tokenPrefix } = generateBearerToken();
+  const expiresAt = new Date(Date.now() + opts.expiresInMs);
+
+  const created = await db.transaction(async (tx) => {
+    const [createdUser] = await tx
+      .insert(users)
+      .values({
+        name: opts.name,
+        email: opts.email,
+        passwordHash,
+        isEvalUser: opts.isEvalUser,
+      })
+      .returning();
+
+    if (!createdUser) {
+      throw new Error("Failed to create isolated user");
+    }
+
+    const [createdProfile] = await tx
+      .insert(userProfiles)
+      .values({
+        userId: createdUser.id,
+        address: opts.address,
+        city: opts.city,
+        lat: opts.lat,
+        lng: opts.lng,
+        locationIsEstimated: opts.locationIsEstimated,
+        diet: opts.diet,
+        allergens: opts.allergens,
+        defaultBudget: opts.defaultBudget,
+      })
+      .returning();
+
+    if (!createdProfile) {
+      throw new Error("Failed to create isolated user profile");
+    }
+
+    await tx.insert(apiTokens).values({
+      userId: createdUser.id,
+      tokenHash,
+      tokenPrefix,
+      label: opts.tokenLabel,
+      expiresAt,
+    });
+
+    await tx.insert(auditEvents).values({
+      userId: createdUser.id,
+      eventType: opts.auditEventType,
+      severity: "info",
+      source: "rest",
+      details: {
+        city: opts.city,
+        diet: opts.diet,
+        allergens: opts.allergens,
+        budget: opts.defaultBudget,
+        locationIsEstimated: opts.locationIsEstimated,
+        tokenPrefix,
+        ...opts.auditDetails,
+      },
+    });
+
+    return {
+      user: toPublicUser(createdUser),
+      profile: toPublicProfile(createdProfile),
+    };
+  });
+
+  return { token: rawToken, ...created };
+}
+
 /**
  * Required automated evaluation contract:
  * Creates a fresh, isolated user with the submitted profile on every call
@@ -252,67 +361,104 @@ export async function createEvalUserAndToken(
   input: EvalTokenRequest
 ): Promise<{ token: string; userId: string }> {
   const evalId = randomUUID();
-  const email = `eval_${evalId}@eval.twiggy.local`;
-  const randomPassword = randomBytes(32).toString("base64url");
-  const passwordHash = hashPassword(randomPassword);
-  const { rawToken, tokenHash, tokenPrefix } = generateBearerToken();
   const loc = resolveLocation(input.city, input.address, input.lat, input.lng);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-  const created = await db.transaction(async (tx) => {
-    const [createdUser] = await tx
-      .insert(users)
-      .values({
-        name: `Eval User (${input.city}, ${input.diet})`,
-        email,
-        passwordHash,
-        isEvalUser: true,
-      })
-      .returning({ id: users.id });
-
-    if (!createdUser) {
-      throw new Error("Failed to create eval user");
-    }
-
-    await tx.insert(userProfiles).values({
-      userId: createdUser.id,
-      address: loc.address,
-      city: input.city,
-      lat: loc.lat,
-      lng: loc.lng,
-      locationIsEstimated: loc.locationIsEstimated,
-      diet: input.diet as Diet,
-      allergens: input.allergens as Allergen[],
-      defaultBudget: input.budget,
-    });
-
-    await tx.insert(apiTokens).values({
-      userId: createdUser.id,
-      tokenHash,
-      tokenPrefix,
-      label: "eval-token",
-      expiresAt,
-    });
-
-    await tx.insert(auditEvents).values({
-      userId: createdUser.id,
-      eventType: "eval_token_issued",
-      severity: "info",
-      source: "rest",
-      details: {
-        city: input.city,
-        diet: input.diet,
-        allergens: input.allergens,
-        budget: input.budget,
-        locationIsEstimated: loc.locationIsEstimated,
-        tokenPrefix,
-      },
-    });
-
-    return createdUser;
+  const created = await createIsolatedUser(db, {
+    name: `Eval User (${input.city}, ${input.diet})`,
+    email: `eval_${evalId}@eval.twiggy.local`,
+    isEvalUser: true,
+    tokenLabel: "eval-token",
+    expiresInMs: 7 * 24 * 60 * 60 * 1000,
+    city: input.city,
+    address: loc.address,
+    lat: loc.lat,
+    lng: loc.lng,
+    locationIsEstimated: loc.locationIsEstimated,
+    diet: input.diet as Diet,
+    allergens: input.allergens as Allergen[],
+    defaultBudget: input.budget,
+    auditEventType: "eval_token_issued",
   });
 
-  return { token: rawToken, userId: created.id };
+  return { token: created.token, userId: created.user.id };
+}
+
+const GUEST_TTL_MS = 24 * 60 * 60 * 1000;
+const GUEST_CLEANUP_AGE_MS = 2 * 24 * 60 * 60 * 1000;
+const GUEST_CLEANUP_BATCH = 20;
+
+export async function cleanupOldGuests(db: DbClient): Promise<number> {
+  const cutoff = new Date(Date.now() - GUEST_CLEANUP_AGE_MS);
+  try {
+    return await db.transaction(async (tx) => {
+      const stale = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(
+            like(users.email, "%@guest.twiggy.local"),
+            eq(users.isEvalUser, false),
+            lt(users.createdAt, cutoff)
+          )
+        )
+        .orderBy(asc(users.createdAt))
+        .limit(GUEST_CLEANUP_BATCH);
+
+      if (stale.length === 0) return 0;
+      const staleIds = stale.map((g) => g.id);
+
+      // Remove orders first because orders.confirmation_id restricts cascade deletion of order_confirmations.
+      await tx.delete(orders).where(inArray(orders.userId, staleIds));
+
+      const deleted = await tx
+        .delete(users)
+        .where(
+          and(
+            inArray(users.id, staleIds),
+            like(users.email, "%@guest.twiggy.local"),
+            eq(users.isEvalUser, false),
+            lt(users.createdAt, cutoff)
+          )
+        )
+        .returning({ id: users.id });
+
+      return deleted.length;
+    });
+  } catch (err) {
+    console.error(
+      "Guest cleanup failed (non-fatal):",
+      err instanceof Error ? err.message : "Unknown error"
+    );
+    return 0;
+  }
+}
+
+export async function createGuestUser(db: DbClient): Promise<{
+  token: string;
+  user: PublicUser;
+  profile: PublicProfile;
+}> {
+  const guestId = randomUUID();
+  const created = await createIsolatedUser(db, {
+    name: "Guest",
+    email: `guest_${guestId}@guest.twiggy.local`,
+    isEvalUser: false,
+    tokenLabel: "session-guest",
+    expiresInMs: GUEST_TTL_MS,
+    city: DEMO_ACCOUNT.city,
+    address: DEMO_ACCOUNT.address,
+    lat: DEMO_ACCOUNT.lat,
+    lng: DEMO_ACCOUNT.lng,
+    locationIsEstimated: false,
+    diet: DEMO_ACCOUNT.diet,
+    allergens: [...DEMO_ACCOUNT.allergens],
+    defaultBudget: DEMO_ACCOUNT.defaultBudget,
+    auditEventType: "guest_demo_started",
+  });
+
+  // Best-effort cleanup of stale guests; must never block the new guest.
+  await cleanupOldGuests(db);
+
+  return created;
 }
 
 export async function issueNamedToken(

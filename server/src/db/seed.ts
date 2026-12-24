@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   DatasetDishSchema,
   DatasetRestaurantSchema,
@@ -11,7 +11,7 @@ import {
 import { env, getActiveDataDir } from "../config/env.js";
 import { hashPassword } from "../auth/crypto.js";
 import { createDbConnection, type DbClient } from "./index.js";
-import { dishes, restaurants, userProfiles, users } from "./schema.js";
+import { cartItems, carts, chatSessions, dishes, orderConfirmations, restaurants, userProfiles, users } from "./schema.js";
 
 export const DEMO_ACCOUNT = {
   name: "Priyam Demo",
@@ -302,6 +302,31 @@ export async function seedDataset(
         .insert(userProfiles)
         .values({ userId: demoUser.id, ...profile })
         .onConflictDoUpdate({ target: userProfiles.userId, set: profile });
+
+      // Empty the shared demo cart and delete its chats on each deploy, while keeping its orders.
+      const demoCarts = await tx
+        .select({ id: carts.id })
+        .from(carts)
+        .where(eq(carts.userId, demoUser.id));
+      if (demoCarts.length > 0) {
+        const cartIds = demoCarts.map((c) => c.id);
+        await tx.delete(cartItems).where(inArray(cartItems.cartId, cartIds));
+        await tx
+          .update(carts)
+          .set({ restaurantId: null, version: sql`${carts.version} + 1`, updatedAt: sql`now()` })
+          .where(eq(carts.userId, demoUser.id));
+      }
+      await tx
+        .update(orderConfirmations)
+        .set({ invalidatedAt: sql`now()` })
+        .where(
+          and(
+            eq(orderConfirmations.userId, demoUser.id),
+            isNull(orderConfirmations.consumedAt),
+            isNull(orderConfirmations.invalidatedAt)
+          )
+        );
+      await tx.delete(chatSessions).where(eq(chatSessions.userId, demoUser.id));
     }
   });
 

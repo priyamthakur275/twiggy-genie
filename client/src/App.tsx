@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { House, MessageSquare, Package, ReceiptText, Store } from "lucide-react";
-import type { PublicProfile, PublicUser } from "@twiggy/shared";
+import { isGuestEmail, type PublicProfile, type PublicUser } from "@twiggy/shared";
 import {
   api,
   ApiError,
@@ -379,6 +379,7 @@ export function App() {
   const withSlip = hasSlip && (!beside || view === "cart");
   const tab = view === "menu" ? "browse" : view;
   const firstName = user.name.split(" ")[0]!;
+  const isGuest = isGuestEmail(user.email);
   const openProfile = () => setProfileOpen(true);
 
   return (
@@ -419,6 +420,7 @@ export function App() {
             {...dishProps}
             {...saveProps}
             firstName={firstName}
+            isGuest={isGuest}
             profile={profile}
             orders={orders}
             onBrowse={browse}
@@ -454,6 +456,7 @@ export function App() {
                 ask={ask}
                 onAsked={() => setAsk(null)}
                 firstName={firstName}
+                isGuest={isGuest}
                 aiConfigured={aiConfigured}
                 profile={profile}
                 orders={orders}

@@ -27,6 +27,7 @@ interface ChatPanelProps {
   pageAsks: string[];
 
   firstName: string;
+  isGuest?: boolean;
   /** A message sent from the home page. */
   ask: string | null;
   onAsked: () => void;
@@ -165,7 +166,7 @@ function savedLanguage(): VoiceLanguage {
 }
 
 export function ChatPanel(props: ChatPanelProps) {
-  const { beside, pageAsks, firstName, aiConfigured, cart, orders, addingDish, onDishQuantity, onCartOrOrdersChanged } = props;
+  const { beside, pageAsks, firstName, isGuest, aiConfigured, cart, orders, addingDish, onDishQuantity, onCartOrOrdersChanged } = props;
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -442,7 +443,7 @@ export function ChatPanel(props: ChatPanelProps) {
           <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-6">
             <Genie className={beside ? "mb-2 h-24 w-24" : "mb-2 h-20 w-20 sm:mb-3 sm:h-36 sm:w-36"} />
             <h2 className={`sign max-w-[16ch] text-leaf ${beside ? "text-3xl" : "text-[clamp(2.1rem,6vw,3.4rem)]"}`}>
-              {firstName}, what do you feel like eating?
+              {isGuest ? "What do you feel like eating?" : `${firstName}, what do you feel like eating?`}
             </h2>
             <p className="mt-3 max-w-[52ch] text-lg text-soft">
               Say it your way, in English, Hindi or Hinglish. Nothing is ordered until you say yes.

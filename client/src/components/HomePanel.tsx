@@ -16,6 +16,7 @@ export type BrowseStart = Partial<Record<"query" | "cuisine", string>>;
 
 interface HomePanelProps {
   firstName: string;
+  isGuest?: boolean;
   profile: PublicProfile;
   cart: CartData | null;
   orders: OrderData[];
@@ -124,7 +125,7 @@ function UsualCard({ dish, name, line, onOpen, children }: { dish: string; name:
 }
 
 export function HomePanel(props: HomePanelProps) {
-  const { firstName, profile, cart, orders, addingDish, onDishQuantity, favourites, onToggleFavourite, onBrowse, onOpenMenu, onAskGenie } = props;
+  const { firstName, isGuest, profile, cart, orders, addingDish, onDishQuantity, favourites, onToggleFavourite, onBrowse, onOpenMenu, onAskGenie } = props;
   const [all, setAll] = useState<SearchData | null>(null);
   const [cheap, setCheap] = useState<SearchData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -217,7 +218,7 @@ export function HomePanel(props: HomePanelProps) {
               <span className="shrink-0 font-semibold underline underline-offset-4">Change</span>
             </button>
             <h2 id="home-title" className="sign mt-3 [overflow-wrap:anywhere] text-[clamp(2.3rem,5.2vw,4.1rem)] text-turmeric lg:mt-0">
-              {question}, {firstName}?
+              {isGuest ? `${question}?` : `${question}, ${firstName}?`}
             </h2>
             <p className="num mt-3 text-lg text-white/85">
               Every dish here fits you: {DIET_NAMES[profile.diet].toLowerCase()}

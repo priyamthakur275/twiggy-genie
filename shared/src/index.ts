@@ -223,9 +223,29 @@ export const AllergenListInputSchema = z
 
 // --- Auth & Profile Schemas ---
 
+export function isGuestEmail(email: string): boolean {
+  return email.trim().toLowerCase().endsWith("@guest.twiggy.local");
+}
+
+export function isReservedEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  return (
+    normalized.endsWith("@guest.twiggy.local") ||
+    normalized.endsWith("@eval.twiggy.local")
+  );
+}
+
 export const SignupRequestSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
-  email: z.string().trim().email("Valid email is required").max(255).toLowerCase(),
+  email: z
+    .string()
+    .trim()
+    .email("Valid email is required")
+    .max(255)
+    .toLowerCase()
+    .refine((email) => !isReservedEmail(email), {
+      message: "This email domain is reserved. Use your own email address.",
+    }),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
