@@ -92,13 +92,20 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
       {items.map((t) => {
         const step = STEPS[t.name];
         const running = t.data === undefined && !t.is_error;
+        const noOrdersYet =
+          t.is_error &&
+          t.name === "track_order" &&
+          (t.data as Result | null)?.error === "ORDER_NOT_FOUND" &&
+          !((t.args as Result | null)?.order_id);
         const label = running
           ? `${step?.doing ?? t.name}…`
-          : t.is_error
-            ? (t.data as Result | null)?.error === "ORDER_STATUS_UNKNOWN"
-              ? "Order confirmation is pending"
-              : `Stopped: ${(t.data as Result | null)?.message ?? "this step was not allowed"}`
-            : (step?.done((t.data as Result | null) ?? {}) ?? t.name);
+          : noOrdersYet
+            ? "No orders yet"
+            : t.is_error
+              ? (t.data as Result | null)?.error === "ORDER_STATUS_UNKNOWN"
+                ? "Order confirmation is pending"
+                : `Stopped: ${(t.data as Result | null)?.message ?? "this step was not allowed"}`
+              : (step?.done((t.data as Result | null) ?? {}) ?? t.name);
         return (
           <li key={t.id}>
             <details className="group">

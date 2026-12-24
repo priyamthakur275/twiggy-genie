@@ -526,3 +526,53 @@ def test_try_the_demo_gives_two_visitors_separate_carts(browser):
     finally:
         first_ctx.close()
         second_ctx.close()
+
+
+def test_track_order_no_orders_label_and_real_refusal_label(person):
+    p = person(1440)
+    p.genie_replies(
+        ("session", {"session_id": "00000000-0000-0000-0000-000000000002"}),
+        ("tool_call", {"id": "t1", "name": "track_order", "args": {}}),
+        ("tool_result", {"id": "t1", "name": "track_order", "is_error": True, "data": {"error": "ORDER_NOT_FOUND", "message": "You have not placed any orders yet."}}),
+        ("tool_call", {"id": "t2", "name": "add_to_cart", "args": {"dish_id": "D1"}}),
+        ("tool_result", {"id": "t2", "name": "add_to_cart", "is_error": True, "data": {"error": "ALLERGEN_CONFLICT", "message": "Contains peanut."}}),
+        ("text", {"delta": "Done."}),
+        ("done", {"message": "Done.", "tool_calls": 2, "latency_ms": 1, "usage": []}),
+    )
+    p.go("genie")
+    p.page.fill("#chat-input", "where is my order?")
+    p.page.keyboard.press("Enter")
+    p.page.wait_for_selector("text=Done.")
+    step_labels = p.page.locator("article[aria-label='Genie'] details > summary").all_inner_texts()
+    assert any("No orders yet" in s and not s.strip().startswith("Stopped:") for s in step_labels), step_labels
+    assert any(s.strip().startswith("Stopped:") and "Contains peanut." in s for s in step_labels), step_labels
+
+
+@pytest.mark.parametrize("width", [1024, 1040, 1100, 1440])
+def test_header_keeps_cart_and_diet_readable_at_laptop_widths(person, width):
+    p = person(width, "veg", ("peanut",), "Bengaluru")
+    dish = p.api("/restaurants/R085/menu")["dishes"][0]
+    p.api("/cart/items", "POST", dish_id=dish["dish_id"], quantity=2)
+    p.page.reload()
+    p.page.wait_for_selector("header")
+    p.page.wait_for_function("document.querySelector('header').innerText.includes('2 items')")
+    info = p.page.evaluate("""() => {
+      const cartBtn = document.querySelector("header button[aria-label^='Cart,']");
+      const cartSpan = cartBtn?.querySelector('span');
+      const dietSpan = Array.from(document.querySelectorAll('header span')).find(s => s.textContent?.trim() === 'Vegetarian');
+      const range = document.createRange();
+      range.selectNodeContents(cartSpan || cartBtn);
+      const tops = Array.from(range.getClientRects()).map(r => Math.round(r.top));
+      const sameLine = tops.length > 0 && (Math.max(...tops) - Math.min(...tops)) <= 2;
+      return {
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        cartSameLine: sameLine,
+        cartHeight: cartBtn ? cartBtn.getBoundingClientRect().height : 0,
+        cartText: cartBtn?.innerText.trim(),
+        dietFound: Boolean(dietSpan),
+        dietTruncated: dietSpan ? dietSpan.scrollWidth > dietSpan.clientWidth : true,
+      };
+    }""")
+    assert info["overflow"] <= 0, info
+    assert info["cartSameLine"] and info["cartHeight"] <= 48 and "\n" not in (info["cartText"] or ""), info
+    assert info["dietFound"] and not info["dietTruncated"], info

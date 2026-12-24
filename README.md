@@ -297,7 +297,7 @@ npm test
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **27 test files, 291 passed (291)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
+- `npm test`: **28 test files, 293 passed (293)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -314,7 +314,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **47 passed**. See [tests/browser/README.md](tests/browser/README.md).
+A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **52 passed**. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 

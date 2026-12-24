@@ -509,7 +509,8 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       mcpInstructions,
       usuals,
       new Date(),
-      weather
+      weather,
+      opts.message
     );
 
     const aiTools: ToolSet = {};
