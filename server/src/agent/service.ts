@@ -489,14 +489,18 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       return;
     }
 
-    const { tools: mcpTools } = await mcpClient.listTools();
+    const [{ tools: mcpTools }, usuals, weather] = await Promise.all([
+      mcpClient.listTools(),
+      findUsualDishes(opts.db, opts.auth.userId, opts.auth.profile.city),
+      cityWeatherSoon(opts.auth.profile.city),
+    ]);
     const mcpInstructions = mcpClient.getInstructions();
     const systemPrompt = buildGenieSystemPrompt(
       opts.auth.profile,
       mcpInstructions,
-      await findUsualDishes(opts.db, opts.auth.userId, opts.auth.profile.city),
+      usuals,
       new Date(),
-      await cityWeatherSoon(opts.auth.profile.city)
+      weather
     );
 
     const aiTools: ToolSet = {};
