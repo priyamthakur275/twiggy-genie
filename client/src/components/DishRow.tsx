@@ -1,7 +1,7 @@
 import { Clock, Star } from "lucide-react";
 import type { DishData } from "../api";
 import { AddButton } from "./AddButton";
-import { DishPic, PlateScene } from "./DishPic";
+import { DishPic } from "./DishPic";
 import { allergenName, rupees, Spice, VegMark } from "./ui";
 
 interface DishProps {
@@ -11,6 +11,8 @@ interface DishProps {
   busy: boolean;
   /** Where the dish goes: the cart, or a group order. */
   listName?: string;
+  /** Off where the heading above already shows the food. */
+  photo?: boolean;
   onChange: (quantity: number) => void;
 }
 
@@ -36,9 +38,10 @@ function Facts({ dish }: { dish: DishData }) {
 }
 
 /** One line of a menu. */
-export function DishRow({ dish, restaurantName, inCart, busy, listName, onChange }: DishProps) {
+export function DishRow({ dish, restaurantName, inCart, busy, listName, photo, onChange }: DishProps) {
   return (
-    <li className="flex items-start gap-4 py-5">
+    <li className="flex items-center gap-4 py-4">
+      {photo && <DishPic name={dish.name} className="h-20 w-20 shrink-0 self-start rounded-xl sm:h-24 sm:w-24" />}
       <div className="min-w-0 flex-1">
         <VegMark type={dish.veg_type} />
         <p className="mt-1.5 text-lg leading-snug font-bold sm:text-xl">{dish.name}</p>
@@ -49,11 +52,8 @@ export function DishRow({ dish, restaurantName, inCart, busy, listName, onChange
         </div>
         <p className="mt-0.5 text-[0.95rem] text-soft">{allergyLine(dish)}</p>
       </div>
-      <div className="flex w-28 shrink-0 flex-col items-center sm:w-32">
-        <DishPic name={dish.name} className="h-28 w-28 sm:h-32 sm:w-32" />
-        <div className="relative -mt-5 w-26 sm:w-28">
-          <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={onChange} />
-        </div>
+      <div className="w-26 shrink-0 sm:w-28">
+        <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={onChange} />
       </div>
     </li>
   );
@@ -62,8 +62,10 @@ export function DishRow({ dish, restaurantName, inCart, busy, listName, onChange
 /** One dish as a picture card, for rows that slide sideways. */
 export function DishTile({ dish, restaurantName, inCart, busy, onChange }: DishProps) {
   return (
-    <li className="flex w-52 shrink-0 snap-start flex-col sm:w-56">
-      <PlateScene names={[dish.name]} className="h-36 rounded-2xl" />
+    <li className="card flex w-52 shrink-0 snap-start flex-col sm:w-56">
+      <span className="block overflow-hidden rounded-2xl">
+        <DishPic name={dish.name} big className="zoom h-38 w-full" />
+      </span>
       <div className="mt-2.5 flex flex-1 flex-col px-0.5">
         <p className="flex items-start gap-2 leading-snug font-bold">
           <span className="mt-0.5">

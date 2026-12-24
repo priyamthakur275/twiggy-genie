@@ -82,7 +82,7 @@ flowchart TB
 | MCP Server | `server/src/mcp/{router,server,schemas,compact}.ts` | Stateless `StreamableHTTPServerTransport` at `/mcp` (`POST` only; `405` on `GET`/`DELETE`), fresh bearer auth & profile reload per request, 8 exact tools with `SERVER_INSTRUCTIONS` and safety annotations, compact search results (default 5 restaurants × 3 dishes). |
 | Genie Agent | `server/src/agent/{provider,prompt,service,habits,without-ai,order-check}.ts`, `server/src/routes/chat.ts` | Runs the AI loop with the Vercel AI SDK (Google, Anthropic or OpenAI), over loopback `/mcp`. Streams each step, blocks an order in the same turn as its summary, stops after 10 steps, tries the backup models (`AI_PROVIDER`, `AI_MODEL` and `AI_BACKUP_MODEL` choose them, and only Gemini was tested with real conversations), and falls back to a plain search when no model answers. If the answer to `place_order` is lost, `order-check.ts` asks the database what happened. |
 | Extras | `server/src/commerce/{again,groups,words}.ts`, `server/src/weather.ts` | Reorder and favourites, group orders, Hindi and misspelled dish names, and the weather. |
-| Website | `client/src/` | React 19, Vite 6 and Tailwind v4. `App` chooses the page from the address, for example `#menu=R085`, and holds the cart and orders. One component per page: `HomePanel`, `BrowsePanel`, `MenuPanel`, `ChatPanel`, `CartSide` with `CartPanel`, `OrdersPanel`, `GroupPanel`, `ConnectPanel`. A small service worker shows one offline page and keeps nothing else, so nobody sees an old price. The server pushes order changes, so an idle page asks for nothing. |
+| Website | `client/src/` | React 19, Vite 6 and Tailwind v4. `App` chooses the page from the address, for example `#menu=R085`, and holds the cart and orders. One component per page: `HomePanel`, `BrowsePanel`, `MenuPanel`, `ChatPanel`, `CartSide` with `CartPanel`, `OrdersPanel`, `GroupPanel`, `ConnectPanel`. `ChatPanel` stays in the page all the time: it is a full page or a panel beside another page, so a chat goes on when you move. `GenieStrip` puts a question box on menus, the cart and orders, and adds the restaurant's name to the message. A small service worker shows one offline page and keeps nothing else, so nobody sees an old price. The server pushes order changes, so an idle page asks for nothing. |
 
 ---
 
@@ -227,7 +227,7 @@ PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
 | Data Quirk | `spice_level` accepts `0..5` | Dataset README says `1..5`, but actual `dishes.json` contains `0..5`. Schema accepts `0..5` to preserve every record verbatim. |
 | Proxy Trust | Configurable `TRUST_PROXY_HOPS` (default `1`) | Render can place 1–3 proxies in front of the app; configurable so `req.ip` rate limits can be tuned accurately once live. |
 | Maps and payments | Straight-line distance × 1.25, and no payment | A maps API and a payment gateway need keys, money and real merchants. The dataset has no real shops, so both would only look real. |
-| Dish pictures | Drawn in code | The dataset has no photos. A stock photo would claim to show a dish that nobody has photographed. |
+| Dish photos | 46 free photos from Wikimedia Commons, one for each kind of food | The dataset has no photos. Drawings were honest but not appetising. The pages say that the photos are examples, and `/photos.html` names every photographer and licence. Restaurants get no photo of their own, because they do not exist. |
 
 ---
 

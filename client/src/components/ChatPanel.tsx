@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronDown, Mic, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Maximize2, Mic, ReceiptText, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import {
   api,
@@ -18,6 +18,14 @@ import { OrderTrack } from "./OrderTrack";
 import { Notice, orderButton, quietButton, RichText, rupees } from "./ui";
 
 interface ChatPanelProps {
+  /** Beside another page, in a narrow panel that can be closed. */
+  beside: boolean;
+  onClose: () => void;
+  onFullPage: () => void;
+  onOpenCart: () => void;
+  /** What the open page is about. These are offered until the chat has its own next steps. */
+  pageAsks: string[];
+
   firstName: string;
   /** A message sent from the home page. */
   ask: string | null;
@@ -35,7 +43,7 @@ interface ChatPanelProps {
 const CHANGES_CART_OR_ORDERS = new Set(["add_to_cart", "place_order", "cancel_order"]);
 
 /** Suggestions for the time of day, plus the user's usual or last order if they have one. */
-function startersFor(orders: OrderData[], hour: number): string[] {
+export function startersFor(orders: OrderData[], hour: number): string[] {
   const meal =
     hour >= 5 && hour < 11
       ? "A light breakfast under ₹200"
@@ -135,6 +143,17 @@ function foundDishes(trace: ToolTraceItem[]): Array<DishData & { restaurantName:
   return restaurants.slice(0, 4).flatMap((r) => r.dishes.slice(0, 1).map((d) => ({ ...d, restaurantName: r.name })));
 }
 
+/** What people usually say next, from what Genie has just done. */
+function nextSteps(trace: ToolTraceItem[]): string[] {
+  const last = trace.filter((t) => !t.is_error && t.data).at(-1);
+  const data = (last?.data ?? {}) as Result;
+  if (last?.name === "search_restaurants" && data.total > 0) return ["Something cheaper", "Less spicy", "What arrives fastest?"];
+  if (last?.name === "add_to_cart" && data.item_count > 0) return ["Show my order summary", "Make it two", "Add a dessert from the same place"];
+  if (last?.name === "view_cart" && data.item_count > 0) return ["Show my order summary", "Make it cheaper"];
+  if (last?.name === "place_order" && data.placed) return ["Where is my order?"];
+  return [];
+}
+
 const LANGUAGE_KEY = "twiggy-voice-language";
 
 function savedLanguage(): VoiceLanguage {
@@ -146,7 +165,7 @@ function savedLanguage(): VoiceLanguage {
 }
 
 export function ChatPanel(props: ChatPanelProps) {
-  const { firstName, aiConfigured, cart, orders, addingDish, onDishQuantity, onCartOrOrdersChanged } = props;
+  const { beside, pageAsks, firstName, aiConfigured, cart, orders, addingDish, onDishQuantity, onCartOrOrdersChanged } = props;
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -361,13 +380,19 @@ export function ChatPanel(props: ChatPanelProps) {
     );
   }
 
+  const lastReply = messages.at(-1);
+  const next = !sending && !outdated && !error && lastReply?.role === "assistant" ? nextSteps(lastReply.tool_trace ?? []) : [];
+  // While a summary waits for a yes, nothing else should ask for a tap.
+  const waitsForYes = ["preview_order", "place_order"].includes((lastReply?.tool_trace ?? []).at(-1)?.name ?? "") && next.length === 0;
+  const offers = messages.length === 0 || sending || error || waitsForYes ? [] : next.length > 0 ? next : beside ? pageAsks.slice(0, 3) : [];
+
   const iconButton =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-soft hover:bg-steel hover:text-ink";
 
   return (
     <section
       aria-label="Chat with Genie"
-      className="flex h-[calc(100dvh-8.75rem)] min-h-[26rem] flex-col lg:bg-white lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-line"
+      className={`flex flex-col ${beside ? "h-full bg-ivory lg:bg-white" : "h-[calc(100dvh-8.75rem)] min-h-[26rem] lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-line lg:bg-white"}`}
     >
       {/* Always here, so that the page does not jump when the saved chats arrive. */}
       <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 sm:px-5">
@@ -386,7 +411,7 @@ export function ChatPanel(props: ChatPanelProps) {
               </option>
             ))}
           </select>
-          <span className="flex-1" />
+          {!beside && <span className="flex-1" />}
           {sessionId && (
             <button type="button" disabled={sending} onClick={() => deleteDialog.current?.showModal()} aria-label="Delete this chat" className={iconButton}>
               <Trash2 aria-hidden="true" className="h-5 w-5" />
@@ -395,6 +420,16 @@ export function ChatPanel(props: ChatPanelProps) {
           <button type="button" disabled={sending} onClick={startNewChat} aria-label="Start a new chat" className={iconButton}>
             <SquarePen aria-hidden="true" className="h-5 w-5" />
           </button>
+          {beside && (
+            <>
+              <button type="button" onClick={props.onFullPage} aria-label="Open this chat as a full page" className={iconButton}>
+                <Maximize2 aria-hidden="true" className="h-5 w-5" />
+              </button>
+              <button type="button" onClick={props.onClose} aria-label="Close Genie" className={iconButton}>
+                <X aria-hidden="true" className="h-6 w-6" />
+              </button>
+            </>
+          )}
       </div>
 
       <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-5 sm:px-7">
@@ -403,15 +438,15 @@ export function ChatPanel(props: ChatPanelProps) {
         )}
         {messages.length === 0 ? (
           <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-6">
-            <Genie className="mb-2 h-20 w-20 sm:mb-3 sm:h-36 sm:w-36" />
-            <h2 className="sign max-w-[16ch] text-[clamp(2.1rem,6vw,3.4rem)] text-leaf">
+            <Genie className={beside ? "mb-2 h-24 w-24" : "mb-2 h-20 w-20 sm:mb-3 sm:h-36 sm:w-36"} />
+            <h2 className={`sign max-w-[16ch] text-leaf ${beside ? "text-3xl" : "text-[clamp(2.1rem,6vw,3.4rem)]"}`}>
               {firstName}, what do you feel like eating?
             </h2>
             <p className="mt-3 max-w-[52ch] text-lg text-soft">
               Say it your way, in English, Hindi or Hinglish. Nothing is ordered until you say yes.
             </p>
-            <ul className="mt-7 grid gap-3 sm:grid-cols-2">
-              {startersFor(orders, new Date().getHours()).map((text) => (
+            <ul className={`grid gap-3 ${beside ? "mt-5" : "mt-7 sm:grid-cols-2"}`}>
+              {(beside ? pageAsks : startersFor(orders, new Date().getHours())).map((text) => (
                 <li key={text}>
                   <button
                     type="button"
@@ -455,6 +490,26 @@ export function ChatPanel(props: ChatPanelProps) {
           </Notice>
         )}
         {voice.problem && <Notice tone="error">{voice.problem}</Notice>}
+        {offers.length > 0 && (
+          <ul aria-label="Say next" className="no-bar relative -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-5 sm:px-5">
+            {offers.map((text) => (
+              <li key={text} className="shrink-0">
+                <button type="button" onClick={() => void sendMessage(text)} className="min-h-10 rounded-full border border-leaf/40 bg-white px-3.5 font-medium text-leaf hover:border-leaf hover:bg-leaf-pale">
+                  {text}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {beside && cart !== null && cart.item_count > 0 && (
+          <button type="button" onClick={props.onOpenCart} className="num flex min-h-11 w-full items-center gap-2.5 rounded-lg bg-slip px-3.5 text-left font-semibold hover:brightness-95">
+            <ReceiptText aria-hidden="true" className="h-5 w-5 shrink-0" />
+            <span key={cart.version} className="pop min-w-0 flex-1 truncate">
+              {plural(cart.item_count, "item")}, {rupees(cart.total_amount)}
+            </span>
+            <span className="underline underline-offset-4">Review</span>
+          </button>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();

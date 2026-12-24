@@ -1,6 +1,7 @@
 import { MapPin, ReceiptText } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import type { CartData } from "../api";
+import { Genie } from "./Genie";
 import { allergenName, DIET_NAMES, page, rupees } from "./ui";
 
 interface HeaderProps {
@@ -35,7 +36,14 @@ export function Header({ name, profile, cart, links, onGo, onOpenProfile }: Head
               onClick={() => onGo(id)}
               className={`border-b-4 px-3.5 pt-1 text-lg font-medium ${active ? "border-turmeric" : "border-transparent text-white/85 hover:text-white"}`}
             >
-              {label}
+              {id === "genie" ? (
+                <span className="flex items-center gap-1">
+                  <Genie className="-my-1 h-9 w-9" />
+                  {label}
+                </span>
+              ) : (
+                label
+              )}
               {badge > 0 && <span className="num ml-2 rounded-full bg-turmeric px-2 text-sm font-bold text-ink">{badge}</span>}
             </button>
           ))}

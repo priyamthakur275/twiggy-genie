@@ -8,7 +8,11 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 
 **[Open the live site](https://twiggy-genie-l5l6.onrender.com)** and press **Try the demo**. It runs on free hosting, so the first visit can take up to a minute to wake up. The MCP endpoint is `https://twiggy-genie-l5l6.onrender.com/mcp`.
 
-![The home page: a box to ask Genie or search menus, open dishes on a banana leaf, and food categories](docs/images/home.png)
+![The home page: a box to ask Genie or search menus, open dishes on a banana leaf, and food categories](docs/images/home.jpg)
+
+Genie opens beside every page and knows which restaurant you are looking at:
+
+![A restaurant menu with Genie beside it, showing its steps, an order summary and the button to confirm](docs/images/genie-beside-menu.jpg)
 
 | Read this | For |
 |---|---|
@@ -59,9 +63,10 @@ There are no real payments, restaurants, riders or maps. Deliveries are simulate
 | **Bonus** Hindi and Hinglish | Live | Genie replies in the language and script of the message |
 | **Bonus** Time of day and weather | Live | Suggestions that fit the hour in India and the real weather in the city |
 | **Bonus** Voice | Built | Speak in English or Hindi and hear the reply. **Not proven yet** with a real microphone. Needs Chrome |
-| Website extras | Live | Favourites, one-tap reorder, sorting, a link for every menu, and a **Connect** page that sets up other assistants. Dish pictures are drawn, because the dataset has no photos |
+| Website extras | Live | Favourites, one-tap reorder, sorting, a link for every menu, and a **Connect** page that sets up other assistants. The dataset has no photos, so the 46 food photos are free ones from Wikimedia Commons, shown as examples, with [credits](client/public/photos.html) |
+| Genie on every page | Live after the next release | It opens beside menus, the cart and orders, gets the name of the open restaurant, and offers the next step. **Tested locally** |
 
-<img src="docs/images/menu-phone.png" width="300" alt="A restaurant menu on a phone, with dish pictures, menu sections and the cart bar">
+<img src="docs/images/menu-phone.jpg" width="300" alt="A restaurant menu on a phone, with dish pictures, menu sections and the cart bar">
 
 ---
 
@@ -307,7 +312,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **36 passed**. See [tests/browser/README.md](tests/browser/README.md).
+A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **45 passed**. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 

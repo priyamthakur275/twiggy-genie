@@ -5,6 +5,7 @@ import { api, type CartData, type DishData } from "../api";
 import { baseName } from "./DishPic";
 import { DishTile } from "./DishRow";
 import { Genie } from "./Genie";
+import { GenieStrip } from "./GenieStrip";
 import { primaryButton, quietButton, Rail } from "./ui";
 
 interface CartSideProps {
@@ -15,7 +16,9 @@ interface CartSideProps {
   onChangeAddress: () => void;
   onOpenMenu: (restaurantId: string) => void;
   onBrowse: () => void;
-  onAskGenie: () => void;
+  onOpenGenie: () => void;
+  onAskGenie: (message: string) => void;
+  asks: string[];
 }
 
 /** Next to the order slip: where it goes, and what else the same kitchen makes. */
@@ -45,7 +48,7 @@ export function CartSide(props: CartSideProps) {
           <button type="button" onClick={props.onBrowse} className={`${primaryButton} min-h-12 px-6 text-lg`}>
             See restaurants
           </button>
-          <button type="button" onClick={props.onAskGenie} className={`${quietButton} min-h-12 px-6 text-lg`}>
+          <button type="button" onClick={props.onOpenGenie} className={`${quietButton} min-h-12 px-6 text-lg`}>
             Ask Genie
           </button>
         </div>
@@ -77,6 +80,7 @@ export function CartSide(props: CartSideProps) {
           </button>
         </div>
       </section>
+      <GenieStrip title="Want to change something? Just say it." asks={props.asks} placeholder="Make the dosa two, and add a sweet" onAsk={props.onAskGenie} />
       {more.length > 0 && (
         <Rail title={`More from ${restaurant.name}`}>
           {more.map((d) => (

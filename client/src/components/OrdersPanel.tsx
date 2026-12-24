@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { api, ApiError, type OrderData } from "../api";
 import { baseName, DishPic } from "./DishPic";
 import { Genie } from "./Genie";
+import { GenieStrip } from "./GenieStrip";
 import { OrderTrack } from "./OrderTrack";
 import { Notice, primaryButton, quietButton, rupees } from "./ui";
 
@@ -16,7 +17,7 @@ function OrderHead({ order }: { order: OrderData }) {
     <div className="flex items-start gap-4">
       <span className="flex shrink-0 -space-x-9">
         {names.map((name) => (
-          <DishPic key={name} name={name} className="h-16 w-16" />
+          <DishPic key={name} name={name} className="h-16 w-16 rounded-xl ring-2 ring-white" />
         ))}
       </span>
       <div className="min-w-0 flex-1">
@@ -57,6 +58,8 @@ function Bill({ order }: { order: OrderData }) {
 }
 
 interface OrdersPanelProps {
+  onAskGenie: (message: string) => void;
+  asks: string[];
   orders: OrderData[];
   onReorder: (order: OrderData) => void;
   onOrdersChanged: () => void;
@@ -70,6 +73,8 @@ export function OrdersPanel({
   onOrdersChanged,
   onAnnounce,
   onBrowse,
+  onAskGenie,
+  asks,
 }: OrdersPanelProps) {
   const [cancelTarget, setCancelTarget] = useState<OrderData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +129,18 @@ export function OrdersPanel({
         </div>
       )}
 
+      {orders.length > 0 && (
+        <div className="mt-5">
+          <GenieStrip
+            mood={moving.length > 0 ? "happy" : "ready"}
+            title={moving.length > 0 ? "I am watching your order." : "Hungry again?"}
+            asks={asks}
+            placeholder={moving.length > 0 ? "Ask about your order" : "Order the same as last time"}
+            onAsk={onAskGenie}
+          />
+        </div>
+      )}
+
       {moving.length > 0 && (
         <section aria-labelledby="moving-title" className="mt-6">
           <h3 id="moving-title" className="sign text-2xl">
@@ -160,7 +177,7 @@ export function OrdersPanel({
           <h3 id="past-title" className="sign text-2xl">
             Past orders
           </h3>
-          <ul className="mt-3 grid items-start gap-4 lg:grid-cols-2">
+          <ul className="mt-3 grid items-start gap-4 xl:grid-cols-2">
             {past.slice(0, showAll ? undefined : PAST_SHOWN).map((order) => (
               <li key={order.order_id} className="rounded-2xl border border-line bg-white p-4">
                 <OrderHead order={order} />

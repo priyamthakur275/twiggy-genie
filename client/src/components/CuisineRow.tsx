@@ -8,7 +8,7 @@ interface CuisineRowProps {
   onPick: (cuisine: string) => void;
 }
 
-/** The eight cuisines of the dataset, as plates. */
+/** The eight cuisines of the dataset. */
 export function CuisineRow({ counts, selected, onPick }: CuisineRowProps) {
   const small = !counts;
   return (
@@ -21,7 +21,7 @@ export function CuisineRow({ counts, selected, onPick }: CuisineRowProps) {
             onClick={() => onPick(c)}
             className={`card flex flex-col items-center rounded-2xl px-1 pt-2 pb-1.5 text-center ${small ? "w-23 sm:w-28" : "w-27 sm:w-34"} ${selected === c ? "bg-leaf-pale" : ""}`}
           >
-            <DishPic name={CUISINE_DISH[c] ?? ""} className={`plate ${small ? "h-16 w-16 sm:h-18 sm:w-18" : "h-23 w-23 sm:h-30 sm:w-30"}`} />
+            <DishPic name={CUISINE_DISH[c] ?? ""} className={`zoom rounded-full ${small ? "h-17 w-17 sm:h-19 sm:w-19" : "h-24 w-24 sm:h-32 sm:w-32"}`} />
             <span className={`mt-2.5 leading-tight ${selected === c ? "font-bold text-leaf" : "font-semibold"} ${small ? "text-[0.95rem]" : "text-lg"}`}>{c}</span>
             {counts && <span className="num text-[0.95rem] text-soft">{counts[c]} open</span>}
           </button>

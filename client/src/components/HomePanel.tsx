@@ -9,7 +9,7 @@ import { DishTile } from "./DishRow";
 import { LeafTable, type ServedDish } from "./LeafTable";
 import { STATUS_TEXT } from "./OrderTrack";
 import { LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { allergenName, DIET_NAMES, LoadFailed, page, primaryButton, quietButton, Rail, useAgain } from "./ui";
+import { allergenName, DIET_NAMES, LoadFailed, page, PhotoNote, primaryButton, quietButton, Rail, useAgain } from "./ui";
 
 /** Filters that a tap on the home page sets in the restaurant list. */
 export type BrowseStart = Partial<Record<"query" | "cuisine", string>>;
@@ -33,6 +33,12 @@ interface HomePanelProps {
 }
 
 const CHEAP = 150;
+
+const STEPS = [
+  ["You say it your way", "In English, Hindi or Hinglish. Type it or speak it."],
+  ["Genie finds and checks", "Diet, allergies, budget and time are checked by the server, not guessed by the AI."],
+  ["Nothing happens without your yes", "You see the dishes, the total and the address first."],
+];
 
 /** The question and two things to ask Genie, for the time of day in India. */
 function mealNow(date: Date) {
@@ -78,10 +84,12 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
   );
 
   return (
-    <form role="search" onSubmit={submit} className="mt-6 max-w-2xl">
+    <form role="search" onSubmit={submit} className="relative mt-14 max-w-2xl sm:mt-10">
+      {/* Genie looks over the box that talks to it. */}
+      <Genie className="pointer-events-none absolute right-1 bottom-[3.55rem] h-22 w-20 sm:right-6 sm:h-28 sm:w-28" />
       {tab("ask", "Ask Genie", MessageSquare)}
       {tab("search", "Search menus", Search)}
-      <div className={`flex items-center gap-2 rounded-xl bg-white p-2 ${asking ? "rounded-tl-none" : ""}`}>
+      <div className={`relative flex items-center gap-2 rounded-xl bg-white p-2 ${asking ? "rounded-tl-none" : ""}`}>
         <input
           type={asking ? "text" : "search"}
           aria-label={asking ? "Ask Genie for food" : "Search dishes or restaurants"}
@@ -103,7 +111,7 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
 function UsualCard({ dish, name, line, onOpen, children }: { dish: string; name: string; line: string; onOpen: () => void; children: ReactNode }) {
   return (
     <li className="flex w-[19rem] shrink-0 snap-start items-center gap-4 rounded-2xl border border-line bg-white p-4 sm:w-[25.4rem]">
-      <DishPic name={dish} className="h-22 w-22" />
+      <DishPic name={dish} className="h-24 w-24 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
         <button type="button" aria-label={`Open the menu of ${name}`} onClick={onOpen} className="max-w-full truncate text-left text-xl leading-tight font-bold underline-offset-4 hover:underline">
           {name}
@@ -169,10 +177,11 @@ export function HomePanel(props: HomePanelProps) {
     }
   }
 
-  // One dish from each restaurant, so the list is not all from one kitchen.
+  // Each kind of dish once, from the kitchen that makes it best.
   const cheapDishes = (cheap?.restaurants ?? [])
-    .flatMap((r) => r.matching_dishes.slice(0, 1).map((dish) => ({ dish, restaurant: r.name })))
+    .flatMap((r) => r.matching_dishes.map((dish) => ({ dish, restaurant: r.name })))
     .sort((a, b) => b.dish.rating - a.dish.rating || a.dish.price - b.dish.price)
+    .filter(({ dish }, i, list) => list.findIndex((x) => baseName(x.dish.name) === baseName(dish.name)) === i)
     .slice(0, 10);
   const past = orders
     .filter((o) => o.status !== "CANCELLED" && o.restaurant_city === profile.city)
@@ -260,6 +269,25 @@ export function HomePanel(props: HomePanelProps) {
           </section>
         )}
 
+        <section aria-labelledby="how-title" className="rounded-3xl bg-leaf-pale px-5 py-7 sm:px-9 sm:py-8">
+          <h3 id="how-title" className="sign text-2xl sm:text-[1.7rem]">
+            How Genie orders for you
+          </h3>
+          <ol className="mt-5 grid gap-5 sm:grid-cols-3 sm:gap-8">
+            {STEPS.map(([title, text], i) => (
+              <li key={title} className="flex gap-3.5">
+                <span aria-hidden="true" className="num sign flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-leaf text-lg text-turmeric">
+                  {i + 1}
+                </span>
+                <div>
+                  <h4 className="text-xl leading-tight font-bold">{title}</h4>
+                  <p className="mt-1 text-soft">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
         {past.length > 0 && (
           <Rail title="Order again">
             {past.map((o) => (
@@ -327,7 +355,12 @@ export function HomePanel(props: HomePanelProps) {
             Connect an assistant
           </button>
         </section>
-        <p className="text-soft">Twiggy Genie is a contest demo. The restaurants, prices and deliveries are sample data, and nobody is charged.</p>
+        <div>
+          <p className="text-soft">Twiggy Genie is a contest demo. The restaurants, prices and deliveries are sample data, and nobody is charged.</p>
+          <div className="-mt-8">
+            <PhotoNote />
+          </div>
+        </div>
       </div>
     </div>
   );

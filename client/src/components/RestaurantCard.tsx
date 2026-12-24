@@ -1,6 +1,6 @@
 import { Heart } from "lucide-react";
 import type { RestaurantData } from "../api";
-import { baseName, CUISINE_DISH, PlateScene } from "./DishPic";
+import { baseName, CUISINE_DISH, DishPic } from "./DishPic";
 import { Rating, rupees } from "./ui";
 
 export function FavouriteButton({ name, saved, onToggle, className = "" }: { name: string; saved: boolean; onToggle: () => void; className?: string }) {
@@ -28,11 +28,14 @@ interface RestaurantCardProps {
 /** One restaurant. The whole card opens the menu, and the heart sits on top of it. */
 export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, className = "" }: RestaurantCardProps) {
   const names = [...new Set(r.matching_dishes.map((d) => baseName(d.name)))];
+  // Kitchens of one cuisine cook the same dishes, so each card starts from another one.
+  const cover = names[Number(r.restaurant_id.slice(1)) % names.length] ?? CUISINE_DISH[r.cuisine] ?? "";
   return (
     <li className={`card relative ${className}`}>
       <div className={`relative overflow-hidden rounded-2xl ${r.is_open ? "" : "opacity-70 grayscale"}`}>
-        <PlateScene names={names.length > 0 ? names : [CUISINE_DISH[r.cuisine] ?? ""]} className="aspect-[16/10]" />
-        <p className="num absolute bottom-2.5 left-2.5 rounded-lg bg-ink px-2.5 py-1 font-bold text-white">
+        <DishPic name={cover} big className="zoom aspect-[16/10] w-full" />
+        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-ink/85 to-transparent" />
+        <p className="num absolute bottom-2 left-3.5 text-lg font-bold text-white">
           {r.is_open ? `From ${rupees(r.min_dish_price)}` : "Closed now"}
         </p>
       </div>
@@ -57,7 +60,8 @@ export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, cl
 /** Shapes of the cards to come, so the page does not jump when they load. */
 export function LoadingCards({ count }: { count: number }) {
   return (
-    <div role="status" className={cardGrid}>
+    <div role="status" className="@container">
+      <div className={cardGrid}>
       <span className="sr-only">Finding restaurants…</span>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="working">
@@ -66,8 +70,10 @@ export function LoadingCards({ count }: { count: number }) {
           <div className="mt-2 h-4 w-1/2 rounded bg-steel" />
         </div>
       ))}
+      </div>
     </div>
   );
 }
 
-export const cardGrid = "grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+/** Counts columns by the space there is, because Genie can be open beside the page. */
+export const cardGrid = "grid grid-cols-1 gap-x-5 gap-y-8 @xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4";

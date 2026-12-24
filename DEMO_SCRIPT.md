@@ -69,7 +69,7 @@ The lines in quotes are ideas, not a speech. Say them in your own words, and onl
 >
 > Now I say 'looks delicious!'. Nothing is ordered, because praise is not a yes."
 
-**Point out:** the opened step, and that no order appears.
+**Point out:** the opened step, and that no order appears. Then open a restaurant and ask Genie there: the menu stays open, and Genie knows which restaurant you mean.
 
 ### 2:00 to 5:00. Architecture
 

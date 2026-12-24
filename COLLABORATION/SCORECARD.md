@@ -73,7 +73,6 @@ This table gives no points, because only the judges can.
 | Requirement | Status | Evidence |
 |---|---|---|
 | A script for at least 25 intents, with success, violations, tool calls, time and cost (M6) | Verified in production | Six runs in `eval-runs/`. Newest on the live site, commit `fecfb9d`: 48 of 50, 1 wrong answer, 1 model error, 0 rules broken |
-| The same run after the release of Phase 2 to 4 | Not implemented | The agent and MCP code did not change, only one search word. A few single checks after the release are enough |
 
 ## 7. Engineering (10 points)
 

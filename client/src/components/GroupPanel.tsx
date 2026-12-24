@@ -183,7 +183,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
           <input type="search" aria-label="Search this menu" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} mt-3`} />
           <ul className="mt-3 divide-y divide-line border-t border-line">
             {dishes.map((d) => (
-              <DishRow key={d.dish_id} dish={d} inCart={quantityOf(d.dish_id)} busy={busy} listName="the group" onChange={(quantity) => void change(d.dish_id, quantity)} />
+              <DishRow key={d.dish_id} photo dish={d} inCart={quantityOf(d.dish_id)} busy={busy} listName="the group" onChange={(quantity) => void change(d.dish_id, quantity)} />
             ))}
           </ul>
           {dishes.length === 0 && <p className="py-4">No dish here matches.</p>}

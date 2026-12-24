@@ -1,5 +1,7 @@
 """What a user sees and can do, checked in a real Chrome. No AI is called."""
+import json
 import re
+from pathlib import Path
 
 import pytest
 from conftest import BASE, DISHES, RESTAURANTS, WIDTHS, allowed
@@ -404,3 +406,81 @@ def test_the_voice_language_is_kept_after_a_reload(person):
     p.page.get_by_label("Speak in").select_option("en-IN")
     p.page.get_by_role("button", name="Speak your order").click()
     p.page.wait_for_function("() => window.__heardIn === 'en-IN'")
+
+
+# --- Genie beside every page ---
+
+
+def sent_message(p):
+    """Notes what the page sends to Genie, and answers with a short text."""
+    sent = []
+    body = "".join(f"event: {name}\ndata: {json.dumps(data)}\n\n" for name, data in (
+        ("session", {"session_id": "00000000-0000-0000-0000-000000000001"}),
+        ("tool_call", {"id": "1", "name": "add_to_cart", "args": {}}),
+        ("tool_result", {"id": "1", "name": "add_to_cart", "is_error": False, "data": {"item_count": 1, "total_amount": 272}}),
+        ("text", {"delta": "It is in your cart."}), ("done", {"message": "It is in your cart.", "tool_calls": 1, "latency_ms": 1, "usage": []})))
+
+    def answer(route):
+        sent.append(route.request.post_data_json["message"])
+        route.fulfill(status=200, content_type="text/event-stream", body=body)
+
+    p.page.route("**/api/chat", answer)
+    return sent
+
+
+@pytest.mark.parametrize("width", [375, 1440])
+def test_genie_answers_beside_the_menu(person, width):
+    p = person(width)
+    sent = sent_message(p)
+    p.go("menu=R085")
+    name = RESTAURANTS["R085"]["name"]
+    p.page.get_by_label("Cannot decide? I know this menu.").fill("Something filling")
+    p.page.keyboard.press("Enter")
+    p.page.wait_for_selector("text=It is in your cart.")
+    assert sent == [f"Something filling, from {name}"], "Genie is told which restaurant this is about"
+    assert p.page.evaluate("location.hash") == "#menu=R085", "the menu stays open"
+    # The next steps fit what Genie has just done, and one tap sends them.
+    p.page.get_by_role("button", name="Show my order summary").click()
+    p.page.wait_for_function("document.querySelectorAll('article[aria-label=Genie]').length === 2")
+    assert sent[1] == "Show my order summary"
+    p.page.focus("#chat-input")
+    p.page.keyboard.press("Escape")
+    p.page.wait_for_selector("#chat-input", state="hidden")
+    assert p.page.locator("#menu-title").is_visible()
+    # The same chat goes on on its own page.
+    p.go("genie")
+    assert p.page.get_by_text("It is in your cart.").first.is_visible()
+
+
+def test_the_genie_button_opens_and_gives_the_focus_back(person):
+    p = person(1440)
+    p.go("browse")
+    p.page.locator("button:has-text('Ask Genie'):visible").last.click()
+    p.page.wait_for_function("document.activeElement.id === 'chat-input'")
+    p.page.keyboard.press("Escape")
+    p.page.wait_for_function("document.activeElement.innerText.trim() === 'Ask Genie'")
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_nothing_overflows_with_genie_open(person, width):
+    p = person(width)
+    sent_message(p)
+    p.api("/cart/items", "POST", dish_id=p.api("/restaurants/R085/menu")["dishes"][0]["dish_id"], quantity=1)
+    for place in ("browse", "menu=R085", "cart"):
+        p.go(place)
+        if not p.page.locator("#chat-input").is_visible():
+            p.page.locator("ul[aria-label='Things to ask Genie here'] button:visible").first.click()
+        p.page.wait_for_selector("text=It is in your cart.")
+        assert p.page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, place
+        if width < 1024:
+            p.page.get_by_role("button", name="Close Genie").click()
+
+
+def test_every_food_has_a_photo_with_a_credit():
+    root = Path(__file__).resolve().parents[2] / "client"
+    credits = (root / "public/photos.html").read_text("utf-8")
+    for food in {re.sub(r" \(.*", "", d["name"]) for d in DISHES}:
+        file = root / "src/photos" / food.lower().replace(" ", "-")
+        for path in (Path(f"{file}.webp"), Path(f"{file}-s.webp")):
+            assert 1_500 < path.stat().st_size < 120_000, path.name
+        assert f"<b>{food}</b>" in credits, food

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MessageSquare, Search, Users } from "lucide-react";
+import { ArrowLeft, Search, Users } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type CartData, type DishData, type MenuData } from "../api";
-import { baseName, DishPic, PlateScene } from "./DishPic";
+import { baseName, DishPic } from "./DishPic";
 import { DishRow } from "./DishRow";
+import { GenieStrip } from "./GenieStrip";
 import { FavouriteButton } from "./RestaurantCard";
-import { chip, field, LoadFailed, Notice, quietButton, Rating, useAgain } from "./ui";
+import { chip, field, LoadFailed, Notice, PhotoNote, quietButton, Rating, useAgain } from "./ui";
 
 const DISH_FILTERS: Array<[label: string, fits: (d: DishData) => boolean]> = [
   ["Rated 4+", (d) => d.rating >= 4],
@@ -23,6 +24,9 @@ export interface MenuStart {
 }
 
 interface MenuPanelProps {
+  /** Tells the page around it which restaurant this is, so that Genie can offer the right questions. */
+  onNamed: (name: string) => void;
+  asks: string[];
   restaurantId: string;
   start: MenuStart | null;
   profile: PublicProfile;
@@ -37,7 +41,7 @@ interface MenuPanelProps {
 }
 
 export function MenuPanel(props: MenuPanelProps) {
-  const { restaurantId, start, profile, cart, addingDish, onDishQuantity, favourites, onToggleFavourite, onStartGroup, onAskGenie, onBack } = props;
+  const { restaurantId, start, profile, cart, addingDish, onDishQuantity, favourites, onToggleFavourite, onStartGroup, onAskGenie, onBack, onNamed, asks } = props;
   const [menu, setMenu] = useState<MenuData | null>(null);
   const [query, setQuery] = useState(start?.query ?? "");
   const [filters, setFilters] = useState<string[]>(start?.diet === "veg" ? ["Veg"] : start?.diet === "jain" ? ["Jain"] : []);
@@ -57,6 +61,7 @@ export function MenuPanel(props: MenuPanelProps) {
       (next) => {
         if (!current) return;
         setMenu(next);
+        onNamed(next.restaurant.name);
       },
       (err) => current && setError(err instanceof ApiError ? err.message : "Could not reach the server. Try again.")
     );
@@ -132,14 +137,19 @@ export function MenuPanel(props: MenuPanelProps) {
   return (
     <section aria-labelledby="menu-title">
       {back}
-      <div className="mt-1 grid overflow-hidden rounded-2xl bg-leaf text-white sm:grid-cols-[1fr_17rem]">
-        <PlateScene names={pictures} className={`h-36 sm:order-last sm:h-full sm:min-h-56 ${restaurant.is_open ? "" : "grayscale"}`} />
-        <div className="p-5 sm:p-7">
-          <h2 id="menu-title" className="sign text-3xl text-turmeric sm:text-[2.6rem]">
+      <div className="relative mt-1 overflow-hidden rounded-2xl bg-ink text-white">
+        <div aria-hidden="true" className={`absolute inset-0 flex ${restaurant.is_open ? "" : "grayscale"}`}>
+          {pictures.map((name) => (
+            <DishPic key={name} name={name} big now className="h-full min-w-0 flex-1" />
+          ))}
+        </div>
+        <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-ink from-10% via-ink/70 via-50% to-transparent to-85%" />
+        <div className="relative px-5 pt-32 pb-5 sm:px-7 sm:pt-44 sm:pb-7">
+          <h2 id="menu-title" className="sign text-3xl text-turmeric sm:text-[2.8rem]">
             {restaurant.name}
           </h2>
-          <p className="mt-2 text-lg">{restaurant.cuisine}</p>
-          <p className="num mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-white/90">
+          <p className="num mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <strong>{restaurant.cuisine}</strong>
             <Rating value={restaurant.rating} />
             <span>{restaurant.distance_km} km away</span>
             <span>
@@ -148,21 +158,27 @@ export function MenuPanel(props: MenuPanelProps) {
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             {restaurant.is_open && (
-              <>
-                <button type="button" onClick={() => onAskGenie(`What should I eat at ${restaurant.name}?`)} className={quietButton}>
-                  <MessageSquare aria-hidden="true" className="h-4 w-4" />
-                  Ask Genie to pick
-                </button>
-                <button type="button" onClick={() => onStartGroup(restaurant.restaurant_id)} className={quietButton}>
-                  <Users aria-hidden="true" className="h-4 w-4" />
-                  Order with friends
-                </button>
-              </>
+              <button type="button" onClick={() => onStartGroup(restaurant.restaurant_id)} className={quietButton}>
+                <Users aria-hidden="true" className="h-4 w-4" />
+                Order with friends
+              </button>
             )}
             <FavouriteButton name={restaurant.name} saved={favourites.includes(restaurant.restaurant_id)} onToggle={() => onToggleFavourite(restaurant.restaurant_id)} />
           </div>
         </div>
       </div>
+
+      {restaurant.is_open && (
+        <div className="mt-5">
+          <GenieStrip
+            title="Cannot decide? I know this menu."
+            asks={asks}
+            placeholder="Filling, not spicy, under ₹250"
+            about={(text) => `${text}, from ${restaurant.name}`}
+            onAsk={onAskGenie}
+          />
+        </div>
+      )}
 
       <div className="mt-5 space-y-2">
         {!restaurant.is_open && <Notice tone="info">This restaurant is closed right now and cannot take orders.</Notice>}
@@ -195,7 +211,7 @@ export function MenuPanel(props: MenuPanelProps) {
                     onClick={() => body.current?.querySelector(`[aria-label="${name}"]`)?.scrollIntoView({ behavior: "smooth" })}
                     className={`flex min-h-15 items-center gap-2 border-b-4 px-2.5 font-semibold ${here ? "border-leaf text-leaf" : "border-transparent text-soft hover:text-ink"}`}
                   >
-                    <DishPic name={name} className="h-9 w-9" />
+                    <DishPic name={name} className="h-9 w-9 rounded-full" />
                     {name}
                   </button>
                 </li>
@@ -223,11 +239,14 @@ export function MenuPanel(props: MenuPanelProps) {
         {names.map((name) => {
           const group = dishes.filter((d) => baseName(d.name) === name).sort((a, b) => a.price - b.price);
           return (
-            <section key={name} aria-label={name} className="scroll-mt-34 pt-7">
+            <section key={name} aria-label={name} className="scroll-mt-34 pt-8 sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-7">
+              {/* Every size of a dish looks the same, so one good photo stands for the group. */}
+              <DishPic name={name} big className="mb-3 h-44 w-full rounded-2xl sm:sticky sm:top-34 sm:mb-0 sm:h-52" />
+              <div className="min-w-0">
               <h3 className="sign text-2xl">
                 {name} <span className="num font-sans text-base font-normal text-soft">{group.length}</span>
               </h3>
-              <ul className="mt-1 divide-y divide-line xl:grid xl:grid-cols-2 xl:gap-x-10">
+              <ul className="mt-1 divide-y divide-line">
                 {group.map((d) => (
                   <DishRow
                     key={d.dish_id}
@@ -238,10 +257,12 @@ export function MenuPanel(props: MenuPanelProps) {
                   />
                 ))}
               </ul>
+              </div>
             </section>
           );
         })}
       </div>
+      <PhotoNote />
     </section>
   );
 }

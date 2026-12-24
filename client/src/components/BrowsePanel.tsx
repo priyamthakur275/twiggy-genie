@@ -3,6 +3,7 @@ import { Heart, Search } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type RestaurantData, type SearchData } from "../api";
 import { CuisineRow } from "./CuisineRow";
+import { GenieStrip } from "./GenieStrip";
 import type { BrowseStart } from "./HomePanel";
 import type { MenuStart } from "./MenuPanel";
 import { cardGrid, LoadingCards, RestaurantCard } from "./RestaurantCard";
@@ -32,9 +33,11 @@ interface BrowsePanelProps {
   favourites: string[];
   onToggleFavourite: (restaurantId: string) => void;
   onOpenMenu: (restaurantId: string, start: MenuStart) => void;
+  onAskGenie: (message: string) => void;
+  asks: string[];
 }
 
-export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onOpenMenu }: BrowsePanelProps) {
+export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onOpenMenu, onAskGenie, asks }: BrowsePanelProps) {
   const [filters, setFilters] = useState({ ...NO_FILTERS, ...start });
   const [sort, setSort] = useState("rating");
   const [openOnly, setOpenOnly] = useState(false);
@@ -104,6 +107,10 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
       </div>
 
       <div className="mt-5">
+        <GenieStrip title="Too many choices? Tell me what you feel like." asks={asks} placeholder="Something crispy that arrives fast" onAsk={onAskGenie} />
+      </div>
+
+      <div className="mt-5">
         <CuisineRow selected={filters.cuisine} onPick={(c) => toggle("cuisine", c)} />
       </div>
 
@@ -152,6 +159,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
                     : "No restaurant fits all of these filters.")}
               </p>
             )}
+            <div className="@container">
             <ul className={cardGrid}>
               {shown.map((r) => (
                 <RestaurantCard
@@ -163,6 +171,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
                 />
               ))}
             </ul>
+            </div>
           </>
         )}
       </div>

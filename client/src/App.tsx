@@ -16,7 +16,7 @@ import { AuthScreen } from "./components/AuthScreen";
 import { BrowsePanel } from "./components/BrowsePanel";
 import { CartPanel } from "./components/CartPanel";
 import { CartSide } from "./components/CartSide";
-import { ChatPanel } from "./components/ChatPanel";
+import { ChatPanel, startersFor } from "./components/ChatPanel";
 import { ConnectPanel } from "./components/ConnectPanel";
 import { GroupPanel } from "./components/GroupPanel";
 import { Genie } from "./components/Genie";
@@ -36,6 +36,8 @@ const VIEWS = [
   ["orders", "Orders", Package],
 ] as const;
 type View = (typeof VIEWS)[number][0] | "menu" | "group" | "connect";
+/** On a phone Genie sits in the middle, under the thumb. */
+const PHONE_ORDER = [VIEWS[0], VIEWS[2], VIEWS[1], VIEWS[3], VIEWS[4]];
 
 /** The page in the address bar. A group link looks like /#group=CODE and a menu like /#menu=ID. */
 function readAddress(): { view: View; id: string } {
@@ -66,6 +68,11 @@ export function App() {
   const [menuStart, setMenuStart] = useState<MenuStart | null>(null);
   const [loginNote, setLoginNote] = useState("");
   const [ask, setAsk] = useState<string | null>(null);
+  /** Genie beside the page that is open. */
+  const [genieOpen, setGenieOpen] = useState(false);
+  const [menuName, setMenuName] = useState("");
+  /** The top of the home page already has a box for Genie, so the button waits until that is gone. */
+  const [farDown, setFarDown] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [addingDish, setAddingDish] = useState<string | null>(null);
@@ -79,6 +86,7 @@ export function App() {
   const placeOnScreen = useRef(place);
   const mainPart = useRef<HTMLElement>(null);
   const switchDialog = useRef<HTMLDialogElement>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -133,7 +141,10 @@ export function App() {
       setPlace(next);
       if (next.view === "group") setGroupCode(next.id);
     };
-    const onScroll = () => scrolls.current.set(placeOnScreen.current, window.scrollY);
+    const onScroll = () => {
+      scrolls.current.set(placeOnScreen.current, window.scrollY);
+      setFarDown(window.scrollY > 480);
+    };
     window.history.scrollRestoration = "manual";
     window.addEventListener("hashchange", onHash);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -210,6 +221,11 @@ export function App() {
     placeOnScreen.current = place;
     window.scrollTo({ top });
   }, [place]);
+
+  // The full chat page and the panel are the same chat, so only one of them shows.
+  useEffect(() => {
+    if (view === "genie" || view === "home") setGenieOpen(false);
+  }, [view]);
 
   function browse(start: BrowseStart | null) {
     setBrowseStart(start);
@@ -332,18 +348,41 @@ export function App() {
   const badge = (id: View) => (id === "cart" ? count : id === "orders" ? orders.filter(isMoving).length : 0);
   const dishProps = { cart, addingDish, onDishQuantity: (id: string, quantity: number) => void setDishQuantity(id, quantity) };
   const saveProps = { favourites, onToggleFavourite: (id: string) => void toggleFavourite(id) };
+  const beside = genieOpen && view !== "genie" && view !== "home";
   const askGenie = (message: string) => {
     setAsk(message);
-    go("genie");
+    // The answer opens next to what the question was about.
+    if (view === "home") go("genie");
+    else setGenieOpen(true);
   };
-  const cartBar = count > 0 && !["cart", "genie", "group"].includes(view);
-  const withSlip = WITH_SLIP.includes(view) && !(view === "cart" && count === 0);
+  const openGenie = () => {
+    if (view === "home") return go("genie");
+    setGenieOpen(true);
+    setTimeout(() => document.getElementById("chat-input")?.focus());
+  };
+  const closeGenie = () => {
+    setGenieOpen(false);
+    setTimeout(() => launcher.current?.focus());
+  };
+  const isMovingNow = orders.some(isMoving);
+  const pageAsks =
+    view === "menu" && menuName
+      ? [`What is best at ${menuName}?`, `Something light from ${menuName}`, `The cheapest meal at ${menuName}`]
+      : view === "cart" && cart?.restaurant
+        ? ["Show my order summary", "Make it cheaper", `Add a dessert from ${cart.restaurant.name}`]
+        : view === "orders" && isMovingNow
+          ? ["Where is my order?", "When will it arrive?", "Order my usual"]
+          : startersFor(orders, new Date().getHours()).slice(0, 3);
+  const cartBar = count > 0 && !beside && !["cart", "genie", "group"].includes(view);
+  const hasSlip = WITH_SLIP.includes(view) && !(view === "cart" && count === 0);
+  // The panel has its own cart line, so the slip steps aside, except on the cart page itself.
+  const withSlip = hasSlip && (!beside || view === "cart");
   const tab = view === "menu" ? "browse" : view;
   const firstName = user.name.split(" ")[0]!;
   const openProfile = () => setProfileOpen(true);
 
   return (
-    <div className={`flex min-h-dvh flex-col ${cartBar ? "pb-[calc(8.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(4.25rem+env(safe-area-inset-bottom))]"} lg:pb-0`}>
+    <div className={`flex min-h-dvh flex-col ${cartBar ? "pb-[calc(10rem+env(safe-area-inset-bottom))]" : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]"} lg:pb-0`}>
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -374,7 +413,7 @@ export function App() {
         </p>
       )}
 
-      <main ref={mainPart} tabIndex={-1} className="flex-1 !shadow-none !outline-none">
+      <main ref={mainPart} tabIndex={-1} className={`flex-1 !shadow-none !outline-none ${beside ? "lg:pr-[27rem]" : ""}`}>
         {view === "home" && (
           <HomePanel
             {...dishProps}
@@ -392,13 +431,26 @@ export function App() {
           />
         )}
         <div
-          className={`${view === "home" ? "hidden" : "grid"} grid-cols-[minmax(0,1fr)] items-start gap-6 ${view === "genie" ? "mx-auto max-w-[86rem] lg:px-8 lg:py-5" : `${page} py-5 lg:py-7`} ${withSlip ? "lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:gap-8" : ""}`}
+          className={`${view === "home" ? "hidden" : "grid"} grid-cols-[minmax(0,1fr)] items-start gap-6 ${view === "genie" ? "mx-auto max-w-[86rem] lg:px-8 lg:py-5" : `${page} py-5 lg:py-7`} ${!withSlip ? "" : beside ? "2xl:grid-cols-[minmax(0,1fr)_23.5rem] 2xl:gap-8" : "lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:gap-8"}`}
         >
           <div className="min-w-0">
             {/* These two stay in the page: a reply keeps coming, and Back finds the same list. */}
-            <div className={view === "genie" ? "block" : "hidden"}>
+            <div
+              role={beside ? "complementary" : undefined}
+              aria-label={beside ? "Genie" : undefined}
+              onKeyDown={(e) => beside && e.key === "Escape" && closeGenie()}
+              className={view === "genie" ? "block" : beside ? "beside fixed inset-x-0 top-16 bottom-0 z-30 border-line bg-ivory lg:left-auto lg:z-10 lg:w-[27rem] lg:border-l lg:bg-white" : "hidden"}
+            >
               <ChatPanel
                 {...dishProps}
+                beside={beside}
+                onClose={closeGenie}
+                onFullPage={() => go("genie")}
+                onOpenCart={() => {
+                  if (window.innerWidth < 1024) setGenieOpen(false);
+                  go("cart");
+                }}
+                pageAsks={pageAsks}
                 ask={ask}
                 onAsked={() => setAsk(null)}
                 firstName={firstName}
@@ -415,7 +467,7 @@ export function App() {
                     Back to your group order
                   </a>
                 )}
-                <BrowsePanel key={JSON.stringify(browseStart)} start={browseStart} {...saveProps} profile={profile} onOpenMenu={openMenu} />
+                <BrowsePanel key={JSON.stringify(browseStart)} start={browseStart} {...saveProps} profile={profile} onOpenMenu={openMenu} onAskGenie={askGenie} asks={pageAsks} />
               </div>
             )}
             {view === "menu" && (
@@ -427,6 +479,8 @@ export function App() {
                 {...saveProps}
                 profile={profile}
                 onAskGenie={askGenie}
+                onNamed={setMenuName}
+                asks={pageAsks}
                 onStartGroup={(id) => void startGroup(id)}
                 onBack={() => (menuStart ? window.history.back() : browse(null))}
               />
@@ -438,7 +492,9 @@ export function App() {
                 onChangeAddress={openProfile}
                 onOpenMenu={openMenu}
                 onBrowse={() => browse(null)}
-                onAskGenie={() => go("genie")}
+                onOpenGenie={openGenie}
+                onAskGenie={askGenie}
+                asks={pageAsks}
               />
             )}
             {view === "group" && groupCode && (
@@ -454,7 +510,7 @@ export function App() {
                 }}
               />
             )}
-            {view === "orders" && <OrdersPanel orders={orders} onReorder={askReorder} onOrdersChanged={refresh} onAnnounce={setAnnouncement} onBrowse={() => browse(null)} />}
+            {view === "orders" && <OrdersPanel orders={orders} onReorder={askReorder} onOrdersChanged={refresh} onAnnounce={setAnnouncement} onBrowse={() => browse(null)} onAskGenie={askGenie} asks={pageAsks} />}
             {view === "connect" && <ConnectPanel />}
           </div>
           <aside
@@ -479,8 +535,20 @@ export function App() {
         </div>
       </main>
 
+      {view !== "genie" && !beside && (view !== "home" || farDown) && (
+        <button
+          ref={launcher}
+          type="button"
+          onClick={openGenie}
+          className="group fixed right-6 bottom-6 z-20 hidden items-center gap-1 rounded-full bg-leaf py-1.5 pr-5 pl-2 text-lg font-bold text-white shadow-[0_6px_20px_rgb(7_54_36/0.35)] ring-2 ring-turmeric hover:bg-leaf-dark lg:flex"
+        >
+          <Genie className="h-13 w-13" />
+          Ask Genie
+        </button>
+      )}
+
       {orderNews && view !== "orders" && !addProblem && (
-        <div role="status" className="fixed inset-x-4 bottom-36 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
+        <div role="status" className="fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
           <p className="min-w-0 flex-1">
             <strong className="block truncate">{orderNews.restaurant_name}</strong>
             {STATUS_TEXT[orderNews.status]}
@@ -499,7 +567,7 @@ export function App() {
       )}
 
       {addProblem && (
-        <div role="alert" className="fixed inset-x-4 bottom-36 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
+        <div role="alert" className="fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
           <p className="flex-1">{addProblem}</p>
           <button type="button" onClick={() => setAddProblem(null)} className="min-h-10 font-semibold text-turmeric">
             Close
@@ -511,7 +579,7 @@ export function App() {
         <button
           type="button"
           onClick={() => go("cart")}
-          className="rise num fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-14 max-w-xl items-center justify-between gap-3 rounded-xl bg-turmeric px-4 text-left font-bold ring-1 ring-ink/15 lg:hidden"
+          className="rise num fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-14 max-w-xl items-center justify-between gap-3 rounded-xl bg-turmeric px-4 text-left font-bold ring-1 ring-ink/15 lg:hidden"
         >
           <span className="min-w-0 truncate">
             {count} {count === 1 ? "item" : "items"}, {rupees(cart!.total_amount)}
@@ -522,7 +590,7 @@ export function App() {
       )}
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {VIEWS.map(([id, label, Icon]) => (
+        {PHONE_ORDER.map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
@@ -530,7 +598,13 @@ export function App() {
             onClick={() => (id === "browse" ? browse(null) : go(id))}
             className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm font-medium ${tab === id ? "text-leaf shadow-[inset_0_4px_0_var(--color-leaf)]" : "text-soft"}`}
           >
-            <Icon aria-hidden="true" className="h-5 w-5" />
+            {id === "genie" ? (
+              <span className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-leaf ring-4 ring-white">
+                <Genie className="h-11 w-11" />
+              </span>
+            ) : (
+              <Icon aria-hidden="true" className="h-5 w-5" />
+            )}
             {label}
             {badge(id) > 0 && (
               <span className="num absolute top-1.5 left-1/2 ml-2 min-w-5 rounded-full bg-turmeric px-1 text-center text-xs leading-5 font-bold text-ink">

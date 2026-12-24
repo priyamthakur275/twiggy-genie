@@ -79,13 +79,13 @@ textarea {
   scrollbar-width: none;
 }
 
-/* The plate turns a little under the pointer, like a plate being reached for. */
+/* The food comes a little closer under the pointer. */
 @media (hover: hover) {
-  .plate {
-    transition: rotate 0.35s ease-out;
+  .zoom {
+    transition: scale 0.45s ease-out;
   }
-  .card:hover .plate {
-    rotate: 14deg;
+  .card:hover .zoom {
+    scale: 1.06;
   }
 }
 
@@ -105,6 +105,27 @@ textarea {
 }
 .rise {
   animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+/* Genie arrives from the edge it belongs to: below on a phone, the side on a computer. */
+@keyframes arrive {
+  from {
+    translate: 0 4rem;
+    opacity: 0;
+  }
+}
+@keyframes arrive-side {
+  from {
+    translate: 4rem 0;
+    opacity: 0;
+  }
+}
+.beside {
+  animation: arrive 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@media (width >= 64rem) {
+  .beside {
+    animation-name: arrive-side;
+  }
 }
 @keyframes written {
   from {

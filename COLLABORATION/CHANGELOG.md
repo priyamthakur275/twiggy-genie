@@ -37,3 +37,4 @@
 - 24 Dec 2026, Claude: `AI_USAGE.md`, `docs/MCP_DEMO_EVIDENCE.md`, spoken script, 36 questions, voice test sheet, final checklist, and a voice message that names Brave.
 - 24 Dec 2026, Claude: `tests/data/check_menus.py` (1,560 menus), restart test, REST API list, risk table and question 37.
 - 24 Dec 2026, Claude: full eval on the live site (`fecfb9d`): 48 of 50, 0 rules broken. Afterwards, search ignores "plain".
+- 24 Dec 2026, Claude: Genie opens beside every page with suggestions for that page. Real food photos with credits. Menus show one photo for each kind of dish.

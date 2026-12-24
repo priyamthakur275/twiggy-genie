@@ -204,3 +204,15 @@ export function RichText({ text }: { text: string }) {
     </div>
   );
 }
+
+/** Says what the photos are, wherever a page is full of them. */
+export function PhotoNote() {
+  return (
+    <p className="mt-10 text-soft">
+      Photos are examples of each dish, not of the plate you would get.{" "}
+      <a href="/photos.html" className="underline underline-offset-4">
+        Who took them
+      </a>
+    </p>
+  );
+}
