@@ -3,6 +3,7 @@ import { rateLimit } from "express-rate-limit";
 import { EvalTokenRequestSchema } from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
 import { createEvalUserAndToken } from "../auth/service.js";
+import { visitorKey } from "../middleware/visitor.js";
 
 /**
  * Required non-negotiable competition contract:
@@ -16,6 +17,7 @@ export function createEvalRouter(
   const router = Router();
 
   const evalLimiter = rateLimit({
+    keyGenerator: visitorKey,
     windowMs: 60 * 1000,
     max: rateLimitMax,
     standardHeaders: true,

@@ -297,7 +297,7 @@ npm test
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **26 test files, 285 passed (285)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
+- `npm test`: **27 test files, 291 passed (291)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -374,7 +374,7 @@ Environment variables to enter directly in Render (never commit secrets):
 - `CORS_ORIGINS` — live Render URL (no trailing slash)
 - `MCP_ALLOWED_ORIGINS` — live Render URL (plus `,http://localhost:6274` if using MCP Inspector)
 - `GOOGLE_GENERATIVE_AI_API_KEY` — Google AI Studio API key
-- `TRUST_PROXY_HOPS` — defaults to `1`; verify `req.ip` on Render and adjust (`1`–`3`) if needed so rate limits do not collapse all visitors into one IP.
+- `TRUST_PROXY_HOPS` — defaults to `1`. When it is above `0`, limits count by Cloudflare's `CF-Connecting-IP` header, and by `req.ip` when that header is missing. Set `0` when no proxy stands in front of the app.
 
 ---
 

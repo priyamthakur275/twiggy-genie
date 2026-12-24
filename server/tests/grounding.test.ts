@@ -84,6 +84,23 @@ it("accepts dishes from usuals, prices from budget/₹2,000/user messages, and a
   expect(ok.prices).toEqual([]);
 });
 
+it("raises no false alarm for limits said in words, the searched dish, several portions, or the gap to the budget", () => {
+  const input = {
+    toolResults: [{ restaurants: [{ dishes: [{ name: "Masala Dosa", price: 272 }] }], total_amount: 544 }],
+    profile,
+    usualDishes: [],
+  };
+  const check = (reply: string, userMessages: string[], toolArgs: unknown[] = []) => findUnsupportedClaims({ ...input, reply, userMessages, toolArgs });
+  const nothing = { dishes: [], prices: [] };
+  expect(check("Here is something spicy under ₹300.", ["something spicy under three hundred rupees"], [{ max_price: 300, spice_min: 3 }])).toEqual(nothing);
+  expect(check("There is no Pani Puri that fits.", ["गोलगप्पे चाहिए"], [{ query: "pani puri" }])).toEqual(nothing);
+  expect(check("Three of them cost ₹816.", ["how much for three?"])).toEqual(nothing);
+  expect(check("That is ₹44 over your budget.", ["is it too much?"])).toEqual(nothing);
+  // Still caught.
+  expect(check("It costs ₹280.", ["how much?"]).prices).toEqual(["₹280"]);
+  expect(check("Try Crab Masala.", ["anything else?"]).dishes).toEqual(["Crab Masala"]);
+});
+
 it("formats the notice in English, Hinglish and Hindi", () => {
   expect(formatGroundingNotice(["Butter Chicken"], ["₹349"], "show me dosa")).toBe(
     "Please check the menu: I could not confirm Butter Chicken, ₹349."

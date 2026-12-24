@@ -72,6 +72,7 @@ function normalizeForDishMatch(text: string): string {
 
 const AMOUNT_RE = /(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d{1,2})?/g;
 const RUPEE_AMOUNT_RE = /₹\s*((?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d{1,2})?)/g;
+
 function collectSupportedStringsAndNumbers(
   value: unknown,
   texts: string[],
@@ -101,9 +102,19 @@ function collectSupportedStringsAndNumbers(
   }
 }
 
+/** Every amount in rupees in a tool result. Ratings and minutes are not prices. */
+function pricesIn(value: unknown): number[] {
+  if (value === null || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([key, v]) =>
+    typeof v === "number" ? (/(price|total|total_amount)$/.test(key) ? [v] : []) : pricesIn(v)
+  );
+}
+
 export interface GroundingInput {
   reply: string;
   toolResults: unknown[];
+  /** What the AI asked the tools for. "Under three hundred" becomes max_price 300 only here. */
+  toolArgs?: unknown[];
   userMessages: string[];
   profile: Pick<PublicProfile, "default_budget">;
   usualDishes: Array<Pick<UsualDish, "dishName">>;
@@ -128,6 +139,16 @@ export function findUnsupportedClaims(input: GroundingInput): UnsupportedClaims 
 
   for (const result of input.toolResults) {
     collectSupportedStringsAndNumbers(result, texts, numbers);
+  }
+  // Several portions of a dish, or the gap between a total and a limit, are right without being in a result.
+  const prices = input.toolResults.flatMap(pricesIn);
+  const limits = [2000, input.profile.default_budget];
+  for (const price of prices) {
+    for (let portions = 2; portions <= 10; portions++) numbers.add(price * portions);
+    for (const limit of limits) numbers.add(Math.abs(price - limit));
+  }
+  for (const args of input.toolArgs ?? []) {
+    collectSupportedStringsAndNumbers(args, texts, numbers);
   }
   for (const msg of input.userMessages) {
     collectSupportedStringsAndNumbers(msg, texts, numbers);

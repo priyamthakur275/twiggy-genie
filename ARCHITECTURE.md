@@ -225,7 +225,7 @@ PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
 | AI model | `gemini-3.5-flash-lite`, then the list in `AI_BACKUP_MODEL` | It is free, but Google limits each model per day and is sometimes busy. Several models give several limits. The cost is that a backup model may answer in a slightly different style. |
 | Open Hours | `is_open` hard-enforced; wall-clock check opt-in (`ENFORCE_OPEN_HOURS_CLOCK=false`) | Avoids false rejections if automated grading runs outside `10:00–23:00` IST while still surfacing `within_open_hours_ist` metadata. |
 | Data Quirk | `spice_level` accepts `0..5` | Dataset README says `1..5`, but actual `dishes.json` contains `0..5`. Schema accepts `0..5` to preserve every record verbatim. |
-| Proxy Trust | Configurable `TRUST_PROXY_HOPS` (default `1`) | Render can place 1–3 proxies in front of the app; configurable so `req.ip` rate limits can be tuned accurately once live. |
+| Visitor address | `CF-Connecting-IP`, else `req.ip` with `TRUST_PROXY_HOPS` | On Render the last proxy is shared by visitors. Cloudflare writes this header itself and refuses a request that brings its own. |
 | Maps and payments | Straight-line distance × 1.25, and no payment | A maps API and a payment gateway need keys, money and real merchants. The dataset has no real shops, so both would only look real. |
 | Dish photos | 46 free photos from Wikimedia Commons, one for each kind of food | The dataset has no photos. Drawings were honest but not appetising. The pages say that the photos are examples, and `/photos.html` names every photographer and licence. Restaurants get no photo of their own, because they do not exist. |
 

@@ -9,7 +9,7 @@ import { getActiveDataDir, loadEnv } from "../src/config/env.js";
 import { createDbConnection, type DbConnection } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedDataset } from "../src/db/seed.js";
-import { matchQuickRequest } from "../src/agent/quick.js";
+import { formatQuickReply, matchQuickRequest } from "../src/agent/quick.js";
 
 const noKeyEnv = {
   ...loadEnv(),
@@ -280,5 +280,33 @@ it("summary without AI followed by yes places exactly one order, and over ₹2,0
   } finally {
     aiServer.closeAllConnections();
     aiServer.close();
+  }
+});
+
+const TRACK = ["en", "hinglish", "hi"].map((language) => ({ tool: "track_order" as const, language: language as "en" }));
+
+it("says when the order was placed, and never promises the first estimate again", () => {
+  const order = {
+    order_id: "ORD-1", restaurant_name: "Sweet Corner 85", total_amount: 272, eta_minutes: 19, delivery_address: "MG Road",
+    placed_at: "2026-12-24T12:10:00.000Z",
+  };
+  for (const match of TRACK) {
+    for (const status of ["PLACED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]) {
+      const reply = formatQuickReply(match, false, { ...order, status });
+      expect(reply, reply).toMatch(/5:40/);
+      expect(reply).not.toMatch(/arriving in about 19|minute mein|मिनट में/);
+    }
+  }
+});
+
+it("asks for a second yes in one sentence when the total is over the budget and over ₹2,000", () => {
+  for (const language of ["en", "hinglish", "hi"] as const) {
+    const reply = formatQuickReply({ tool: "preview_order", language }, false, {
+      items: [{ name: "Masala Dosa", quantity: 10, line_total: 3430 }], restaurant: { name: "Chaat Hub 1" }, total_amount: 3430, eta_minutes: 20,
+      delivery_address: "MG Road", over_budget: true, budget_limit: 500, requires_high_value_approval: true, high_value_threshold: 2000, warnings: [],
+    });
+    expect(reply).toContain("₹500");
+    expect(reply).toContain("₹2,000");
+    expect(reply.match(/second time|ek baar aur|एक बार और/g)).toHaveLength(1);
   }
 });

@@ -376,6 +376,27 @@ it("says pending when place_order is lost on the way, and a late order is found 
   expect(await p.orders()).toHaveLength(1);
 });
 
+it("does not show an older order as the lost one when the user asks where the order is", async () => {
+  const { url, network } = await startWithBadNetwork();
+  const p = await person(url);
+  steps = [use("add_to_cart", { dish_id: "D0001" }), say("Added.")];
+  await p.chat("One masala dosa");
+  const older = await p.orderFromCart();
+  await p.atSummary();
+  network.loses = "request";
+  steps = [place];
+  await expectPending(p, await p.chat("Yes, place the order."));
+
+  // Quick replies use no AI. This one must not sound as if the older order were the answer.
+  const where = await p.chat("where is my order?");
+  await expectPending(p, where);
+  expect(where.say).not.toContain(older);
+
+  await network.deliver();
+  const newer = (await p.orders()).map((o) => o.order_id).find((id) => id !== older);
+  expect((await p.chat("where is my order?")).say).toContain(newer);
+});
+
 it("still says pending when a second place_order in the same step is refused", async () => {
   const { url, network } = await startWithBadNetwork();
   const p = await (await person(url)).atSummary();

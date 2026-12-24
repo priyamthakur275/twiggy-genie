@@ -8,6 +8,7 @@ import type { DbClient } from "../db/index.js";
 import { auditEvents, chatSessions, users } from "../db/schema.js";
 import type { AppEnv } from "../config/env.js";
 import { createRequireAuth, extractBearerToken } from "../middleware/auth.js";
+import { visitorKey } from "../middleware/visitor.js";
 import { matchQuickRequest } from "../agent/quick.js";
 import {
   deleteChatSessionForUser,
@@ -88,6 +89,7 @@ export function createChatRouter(
 
   // Second limit by network address so making new accounts cannot use up the day's AI quota.
   const ipAiLimiter = rateLimit({
+    keyGenerator: visitorKey,
     windowMs: 10 * 60 * 1000,
     max: 40,
     standardHeaders: true,

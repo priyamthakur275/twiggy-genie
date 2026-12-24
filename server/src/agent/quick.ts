@@ -193,23 +193,20 @@ function userFacingWarnings(
   const overBudget = Boolean(data.over_budget);
   const needsHighValue = Boolean(data.requires_high_value_approval);
 
-  if (overBudget && budget > 0) {
+  const limits = [overBudget && budget > 0 ? budget : null, needsHighValue ? highValue : null];
+  if (limits.some((limit) => limit !== null)) {
+    const names: Record<QuickLanguage, [string, string]> = {
+      en: ["your saved budget of ", ""], hinglish: ["aapke saved budget ", ""], hi: ["आपके सेव किए बजट ", ""],
+    };
+    const over = limits
+      .flatMap((limit, i) => (limit === null ? [] : [`${names[language][i]}₹${limit.toLocaleString("en-IN")}`]))
+      .join({ en: " and over ", hinglish: " aur ", hi: " और " }[language]);
     out.push(
       language === "hi"
-        ? `यह कुल ₹${total} आपके सेव किए बजट ₹${budget} से ज़्यादा है। पक्का करने के लिए एक बार और हाँ बोलना होगा।`
+        ? `यह कुल ₹${total} ${over} से ज़्यादा है। पक्का करने के लिए एक बार और हाँ बोलना होगा।`
         : language === "hinglish"
-          ? `Ye total ₹${total} aapke saved budget ₹${budget} se zyada hai. Confirm karne ke liye ek baar aur haan bolna hoga.`
-          : `This total of ₹${total} is over your saved budget of ₹${budget}, so you will need to confirm a second time.`
-    );
-  }
-  if (needsHighValue) {
-    const thresholdText = highValue === 2000 ? "₹2,000" : `₹${highValue}`;
-    out.push(
-      language === "hi"
-        ? `यह कुल ₹${total} ${thresholdText} से ज़्यादा है। पक्का करने के लिए एक बार और हाँ बोलना होगा।`
-        : language === "hinglish"
-          ? `Ye total ₹${total} ${thresholdText} se zyada hai. Confirm karne ke liye ek baar aur haan bolna hoga.`
-          : `This total of ₹${total} is over ${thresholdText}, so you will need to confirm a second time.`
+          ? `Ye total ₹${total} ${over} se zyada hai. Confirm karne ke liye ek baar aur haan bolna hoga.`
+          : `This total of ₹${total} is over ${over}, so you will need to confirm a second time.`
     );
   }
 
@@ -264,27 +261,22 @@ export function formatQuickReply(
     const eta = Number(data.eta_minutes ?? 0);
     const address = String(data.delivery_address ?? "");
 
-    if (statusKey === "CANCELLED") {
-      if (lang === "hi") return `आपका ऑर्डर ${orderId} (${restaurant}) रद्द हो गया है।`;
-      if (lang === "hinglish") return `Aapka order ${orderId} (${restaurant}) cancel ho gaya hai.`;
-      return `Your order ${orderId} from ${restaurant} was cancelled.`;
-    }
-    if (statusKey === "DELIVERED") {
-      if (lang === "hi") {
-        return `आपका ऑर्डर ${orderId} (${restaurant}, ₹${total}) ${address} पर डिलीवर हो गया है।`;
-      }
-      if (lang === "hinglish") {
-        return `Aapka order ${orderId} (${restaurant}, ₹${total}) ${address} par deliver ho gaya hai.`;
-      }
-      return `Your order ${orderId} from ${restaurant} (₹${total}) has been delivered to ${address}.`;
+    // The estimate was made when the order was placed. Saying it again later would promise a wrong time.
+    const placed = new Date(String(data.placed_at ?? "")).toLocaleString(lang === "hi" ? "hi-IN" : "en-IN", {
+      timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+    });
+    if (statusKey === "CANCELLED" || statusKey === "DELIVERED") {
+      if (lang === "hi") return `आपका ऑर्डर ${orderId} (${restaurant}, ₹${total}) ${status}। यह ऑर्डर ${placed} को हुआ था।`;
+      if (lang === "hinglish") return `Aapka order ${orderId} (${restaurant}, ₹${total}) ${status}. Ye order ${placed} ko hua tha.`;
+      return `Your order ${orderId} from ${restaurant} (₹${total}) was ${status}. You placed it on ${placed}.`;
     }
     if (lang === "hi") {
-      return `आपका ऑर्डर ${orderId} (${restaurant}, ₹${total}) अभी ${status}। लगभग ${eta} मिनट में ${address} पर पहुँचेगा।`;
+      return `आपका ऑर्डर ${orderId} (${restaurant}, ₹${total}) अभी ${status}। यह ${placed} को हुआ था, और ${address} तक का अनुमान लगभग ${eta} मिनट का था।`;
     }
     if (lang === "hinglish") {
-      return `Aapka order ${orderId} (${restaurant}, ₹${total}) abhi ${status}. Lagbhag ${eta} minute mein ${address} par pahunchega.`;
+      return `Aapka order ${orderId} (${restaurant}, ₹${total}) abhi ${status}. Ye ${placed} ko hua tha, aur ${address} tak ka estimate lagbhag ${eta} minute tha.`;
     }
-    return `Your order ${orderId} from ${restaurant} (₹${total}) is ${status}, arriving in about ${eta} minutes at ${address}.`;
+    return `Your order ${orderId} from ${restaurant} (₹${total}) is ${status}. You placed it on ${placed}, and the estimate to ${address} was about ${eta} minutes.`;
   }
 
   if (match.tool === "view_cart") {

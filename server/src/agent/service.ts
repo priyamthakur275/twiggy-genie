@@ -467,6 +467,14 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
     await mcpClient.connect(transport);
 
     if (quick) {
+      // An order that was lost on the way is what the user asks about, not the one before it.
+      const lost = quick.tool === "track_order" ? await earlierLostOrder() : null;
+      if (lost) {
+        opts.emit({ event: "text", data: { delta: lost } });
+        await saveReply(lost);
+        emitDone(lost);
+        return;
+      }
       const callId = `quick_${Date.now()}`;
       opts.emit({ event: "tool_call", data: { id: callId, name: quick.tool, args: {} } });
       const { isError, data } = await callTool(callId, quick.tool, {});
@@ -627,16 +635,14 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
         : "");
 
     // Catch unsupported catalogue dishes or ₹ amounts without hiding the reply or touching the cart.
-    const priorToolResults = historyRows
-      .filter((row) => row.role === "assistant")
-      .flatMap((row) => ((row.toolTrace ?? []) as unknown as ToolTraceEntry[]).map((t) => t.data));
-    const currentToolResults = toolTrace.map((t) => t.data);
+    const allCalls = [...historyRows.flatMap((row) => (row.toolTrace ?? []) as unknown as ToolTraceEntry[]), ...toolTrace];
     const userMessages = historyRows
       .filter((row) => row.role === "user")
       .map((row) => row.content);
     const unsupported = findUnsupportedClaims({
       reply: baseText,
-      toolResults: [...priorToolResults, ...currentToolResults],
+      toolResults: allCalls.map((t) => t.data),
+      toolArgs: allCalls.map((t) => t.args),
       userMessages,
       profile: opts.auth.profile,
       usualDishes: usuals,

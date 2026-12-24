@@ -41,3 +41,5 @@
 - 24 Dec 2026, Claude: checked the live release `d0e63cb` and updated the documents. Genie no longer suggests a question that was already asked.
 - 24 Dec 2026, Antigravity: safer assistant tokens, a private guest for every demo, and changing the password (`833e224`, `09854a5`, `f63665f`).
 - 24 Dec 2026, Claude: reviewed that batch and fixed two problems. A guest's assistant keeps working until its token ends, and an assistant cannot change the food profile.
+- 24 Dec 2026, Antigravity: replies without AI for the cart, the order and the summary, limits on AI messages, a quicker start, and a check for wrong dishes and prices (`e163d1d`, `3cfe589`, `9ae782a`, `dd02071`).
+- 24 Dec 2026, Claude: reviewed that batch. Fixed the arrival time and lost orders in replies without AI, false alarms in the price check, and limits that counted by the proxy's address.

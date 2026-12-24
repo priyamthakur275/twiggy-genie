@@ -24,12 +24,14 @@ import {
   updateUserProfile,
 } from "../auth/service.js";
 import { createRequireAuth, extractBearerToken } from "../middleware/auth.js";
+import { visitorKey } from "../middleware/visitor.js";
 
 export function createAuthRouter(db: DbClient): Router {
   const router = Router();
   const requireAuth = createRequireAuth(db);
 
   const authRateLimit = rateLimit({
+    keyGenerator: visitorKey,
     windowMs: 60 * 1000,
     max: 60,
     standardHeaders: true,
@@ -41,6 +43,7 @@ export function createAuthRouter(db: DbClient): Router {
   });
 
   const demoRateLimit = rateLimit({
+    keyGenerator: visitorKey,
     windowMs: 60 * 1000,
     max: 20,
     standardHeaders: true,
