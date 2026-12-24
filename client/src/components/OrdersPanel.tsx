@@ -17,7 +17,7 @@ function OrderHead({ order }: { order: OrderData }) {
     <div className="flex items-start gap-4">
       <span className="flex shrink-0 -space-x-9">
         {names.map((name) => (
-          <DishPic key={name} name={name} className="h-16 w-16 rounded-xl ring-2 ring-white" />
+          <DishPic key={name} name={name} restaurant={order.restaurant_name} className="h-16 w-16 rounded-xl ring-2 ring-white" />
         ))}
       </span>
       <div className="min-w-0 flex-1">

@@ -31,12 +31,12 @@ Only Priyam submits.
 
 ## Before submitting, in this order
 
-- [x] Priyam released Phase 2, 3 and 4 as `d0e63cb`
-- [x] CI is green, and Render runs the same commit
-- [x] After that deployment: demo login, search, tokens, all eight tools, Genie with the real AI beside a menu
+- [x] Priyam released `d0e63cb`, `63343d3` and `eae5473`. Each was checked on the live site
+- [ ] The last release is green, live and checked
 - [ ] Priyam opens the site once on his own phone
 - [ ] Three screenshots of the Claude Desktop order. No token visible
 - [ ] Voice test in Chrome, [VOICE_TEST.md](VOICE_TEST.md). If it fails, the README says so
+- [ ] `tests/human-check/SHEET.md` filled in by Priyam, or left out of every answer
 - [ ] Two practice interviews
 - [ ] No code change after this point
 

@@ -66,11 +66,11 @@ export function Header({ name, profile, cart, links, onGo, onOpenProfile }: Head
         <button
           type="button"
           onClick={onOpenProfile}
-          className="ml-auto flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg py-1 pr-1 pl-2 text-right leading-tight hover:bg-leaf-dark lg:ml-1"
+          className="ml-auto flex min-h-11 min-w-0 items-center gap-2.5 lg:shrink-0 rounded-lg py-1 pr-1 pl-2 text-right leading-tight hover:bg-leaf-dark lg:ml-1"
         >
           <span className="sr-only">Change your food profile: </span>
           <span className="min-w-0 max-w-40">
-            <span className="block whitespace-nowrap font-semibold">{DIET_NAMES[profile.diet]}</span>
+            <span className="block truncate font-semibold">{DIET_NAMES[profile.diet]}</span>
             {" "}
             {profile.allergens.length > 0 && <span className="block truncate text-sm text-white/85">No {profile.allergens.map(allergenName).join(", ")}</span>}
           </span>

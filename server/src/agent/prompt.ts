@@ -2,27 +2,14 @@ import type { PublicProfile } from "@twiggy/shared";
 import type { CityWeather } from "../weather.js";
 import { describeIndianTime, type UsualDish } from "./habits.js";
 
-export type ReplyLanguage = "en" | "hinglish" | "hi";
-
-const HINGLISH_HINT_RE =
-  /\b(kya|hai|mera|mere|meri|dikhao|dikha|chahiye|batao|karo|kahan|kaha|kahaan|andar|meetha|teekha|tikha|sasta|nahi|haan|accha|theek|order kar|kar do)\b/i;
-
-export function detectReplyLanguage(message: string): ReplyLanguage {
-  if (/[\u0900-\u097F]/.test(message)) return "hi";
-  if (HINGLISH_HINT_RE.test(message)) return "hinglish";
-  return "en";
-}
-
-/** Explicit language instruction placed at the very end of the system prompt (Gemini allows system messages only at the start). */
+/**
+ * Stands at the very end of the system prompt, closest to the chat. Gemini allows system messages only at the start.
+ * Hindi letters are certain. Hinglish and English use the same letters, so the AI tells them apart, not a word list.
+ */
 export function buildLatestLanguageInstruction(message: string): string {
-  const language = detectReplyLanguage(message);
-  if (language === "hi") {
-    return "Latest message language (overrides earlier turns): Reply in Hindi (Devanagari script) only. Do not switch to Romanized Hinglish or English, while keeping dish and restaurant names exact.";
-  }
-  if (language === "hinglish") {
-    return "Latest message language (overrides earlier turns): Reply in Hinglish (Hindi written in English letters) to match the user's latest message, while keeping dish and restaurant names exact.";
-  }
-  return "Latest message language (overrides earlier turns): The user's latest message is in English. Reply ONLY in English, even if earlier messages in this chat were in Hindi or Hinglish.";
+  const rule = "Language of this reply. Only the user's latest message decides it, and dish and restaurant names stay exact. ";
+  if (/[\u0900-\u097F]/.test(message)) return `${rule}It is in Hindi. Reply in Hindi, in Devanagari letters.`;
+  return `${rule}It is in English letters. If its words are English, reply in English, even if earlier messages were in Hindi. If its words are Hindi, such as "mujhe dosa do", reply in Hinglish. If it is too short to tell, such as "yes", "ok" or a number, keep the language of the user's message before it.`;
 }
 
 /**

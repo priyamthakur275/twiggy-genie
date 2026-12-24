@@ -43,3 +43,5 @@
 - 24 Dec 2026, Claude: reviewed that batch and fixed two problems. A guest's assistant keeps working until its token ends, and an assistant cannot change the food profile.
 - 24 Dec 2026, Antigravity: replies without AI for the cart, the order and the summary, limits on AI messages, a quicker start, and a check for wrong dishes and prices (`e163d1d`, `3cfe589`, `9ae782a`, `dd02071`).
 - 24 Dec 2026, Claude: reviewed that batch. Fixed the arrival time and lost orders in replies without AI, false alarms in the price check, and limits that counted by the proxy's address.
+- 24 Dec 2026, Antigravity: shorter menus, a header that fits, tests in three browser engines, accessibility checks, a local load test, a sheet for a check by a person, six second photos, and these documents moved to `docs/` (`782a061` to `815352e`).
+- 24 Dec 2026, Claude: reviewed that batch. Hinglish such as "mujhe dosa do" is no longer forced into English, a dish that is removed from the cart keeps its row and the focus, one restaurant shows the same photo on every page, and the sheet shows what was really ordered.

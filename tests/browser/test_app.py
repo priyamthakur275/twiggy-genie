@@ -657,3 +657,39 @@ def test_shorter_menus_expand_keep_cart_and_focus(person):
     all_shown_text = p.page.locator("section[aria-labelledby=menu-title]").inner_text()
     for d in all_server_dishes:
         assert d["name"] in all_shown_text, d["name"]
+
+
+def test_removing_a_dish_below_the_first_three_keeps_its_row_and_the_focus(person):
+    p = person(1440, "veg", (), "Bengaluru")
+    fourth = sorted((d for d in p.api("/restaurants/R085/menu")["dishes"] if d["name"].startswith("Masala Dosa")), key=lambda d: d["price"])[3]
+    p.api("/cart/items", "POST", dish_id=fourth["dish_id"], quantity=1)
+    p.page.reload()
+    p.go("menu=R085")
+    group = p.page.locator("section[aria-label='Masala Dosa']")
+    assert group.locator("li").count() == 4
+    group.locator("li").nth(3).locator("button").first.focus()
+    p.page.keyboard.press("Enter")
+    p.page.wait_for_function("document.querySelector('header').innerText.includes('Cart')")
+    p.page.wait_for_timeout(300)
+    assert group.locator("li").count() == 4
+    assert p.page.evaluate("document.activeElement !== document.body")
+
+
+def test_one_restaurant_shows_the_same_photo_on_every_page(person):
+    p = person(1440, "veg", (), "Bengaluru")
+    file = lambda box: re.sub(r"-[\w-]{8}\.webp$", "", box.locator("img").first.get_attribute("src").rsplit("/", 1)[1])
+    tile = p.page.locator("li:has(button[aria-label^='Add Gulab Jamun']):has-text('Dosa Junction 7')").first
+    tile.wait_for()
+    on_home = file(tile)
+    p.go("menu=R007")
+    assert file(p.page.locator("section[aria-label='Gulab Jamun']")) == on_home
+    assert file(p.page.locator("ul:has(> li > button:has-text('Gulab Jamun')) li:has-text('Gulab Jamun')").first).removesuffix("-s") == on_home
+
+
+def test_a_long_profile_does_not_widen_a_small_phone(person):
+    p = person(360, "eggetarian", ("tree_nut", "shellfish", "soy"), "Bengaluru")
+    for width in (320, 360):
+        p.page.set_viewport_size({"width": width, "height": 640})
+        for place in ("home", "menu=R085", "genie"):
+            p.go(place)
+            assert p.page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, (width, place)

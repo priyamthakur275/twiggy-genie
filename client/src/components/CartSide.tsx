@@ -84,7 +84,7 @@ export function CartSide(props: CartSideProps) {
       {more.length > 0 && (
         <Rail title={`More from ${restaurant.name}`}>
           {more.map((d) => (
-            <DishTile key={d.dish_id} dish={d} inCart={inCart(d.dish_id)} busy={addingDish === d.dish_id} onChange={(quantity) => onDishQuantity(d.dish_id, quantity)} />
+            <DishTile key={d.dish_id} dish={d} restaurant={restaurant.name} inCart={inCart(d.dish_id)} busy={addingDish === d.dish_id} onChange={(quantity) => onDishQuantity(d.dish_id, quantity)} />
           ))}
         </Rail>
       )}

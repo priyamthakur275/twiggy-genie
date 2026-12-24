@@ -45,7 +45,7 @@ export function LeafTable({ served, onOpen }: { served: ServedDish[]; onOpen: (r
               <button type="button" onClick={() => onOpen(s.restaurantId)} className="card block w-full rounded-full">
                 <span className="block rounded-full bg-[#e8eeeb] p-[5%] shadow-[0_10px_18px_rgb(7_54_36/0.45),inset_0_2px_3px_#fff,inset_0_-3px_5px_#93a69c]">
                   <span className="block overflow-hidden rounded-full">
-                    <DishPic name={s.dish.name} big now className="zoom aspect-square w-full" />
+                    <DishPic name={s.dish.name} restaurant={s.restaurantName} big now className="zoom aspect-square w-full" />
                   </span>
                 </span>
                 <span className="num absolute bottom-[2%] left-1/2 -translate-x-1/2 rounded-lg bg-white px-2.5 py-1 text-center text-sm leading-tight whitespace-nowrap text-ink xl:text-base">

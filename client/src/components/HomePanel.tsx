@@ -112,7 +112,7 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
 function UsualCard({ dish, name, line, onOpen, children }: { dish: string; name: string; line: string; onOpen: () => void; children: ReactNode }) {
   return (
     <li className="flex w-[19rem] shrink-0 snap-start items-center gap-4 rounded-2xl border border-line bg-white p-4 sm:w-[25.4rem]">
-      <DishPic name={dish} className="h-24 w-24 shrink-0 rounded-xl" />
+      <DishPic name={dish} restaurant={name} className="h-24 w-24 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
         <button type="button" aria-label={`Open the menu of ${name}`} onClick={onOpen} className="max-w-full truncate text-left text-xl leading-tight font-bold underline-offset-4 hover:underline">
           {name}

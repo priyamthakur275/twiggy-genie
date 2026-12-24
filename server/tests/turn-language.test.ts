@@ -12,7 +12,6 @@ import { seedDataset } from "../src/db/seed.js";
 import {
   buildGenieSystemPrompt,
   buildLatestLanguageInstruction,
-  detectReplyLanguage,
 } from "../src/agent/prompt.js";
 
 const profile = {
@@ -47,20 +46,20 @@ function okStream(text = "Done."): { stream: ReadableStream<LanguageModelV4Strea
   };
 }
 
-it("detects reply language from the latest message and emits an explicit override instruction", () => {
-  expect(detectReplyLanguage("Show my cart and make it one")).toBe("en");
-  expect(detectReplyLanguage("मेरा कार्ट दिखाओ")).toBe("hi");
-  expect(detectReplyLanguage("mera cart dikhao")).toBe("hinglish");
-
-  const enRule = buildLatestLanguageInstruction("Show my cart and make it one");
-  expect(enRule.toLowerCase()).toContain("english");
-  expect(enRule.toLowerCase()).toContain("hindi");
-
-  const prompt = buildGenieSystemPrompt(profile, undefined, [], new Date(), null, "Show my cart and make it one");
-  expect(prompt.endsWith(enRule)).toBe(true);
+it("never orders English for a message that may be Hinglish, and ends the prompt with the language rule", () => {
+  expect(buildLatestLanguageInstruction("मेरा कार्ट दिखाओ")).toContain("Devanagari");
+  // A word list cannot tell Hinglish from English, so the AI decides, and is told how.
+  for (const message of ["mujhe dosa do", "ek masala dosa add kar", "isko hata do", "Show my cart and make it one", "yes", "2"]) {
+    const rule = buildLatestLanguageInstruction(message);
+    expect(rule).not.toMatch(/latest message is in English|ONLY in English/);
+    expect(rule).toContain("If its words are English, reply in English, even if earlier messages were in Hindi");
+    expect(rule).toContain("If its words are Hindi");
+    expect(rule).toContain("too short to tell");
+    expect(buildGenieSystemPrompt(profile, "MCP rules", [], new Date(), null, message).endsWith(rule)).toBe(true);
+  }
 });
 
-it("sends the English reply instruction to the model after a Hindi exchange", async () => {
+it("sends the language rule to the model after a Hindi exchange", async () => {
   const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
   await runMigrations(testEnv.TEST_DATABASE_URL);
   const conn: DbConnection = createDbConnection(testEnv.TEST_DATABASE_URL);

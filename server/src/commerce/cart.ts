@@ -273,7 +273,7 @@ export async function buildCartViewTx(
         allergenFailures.length === 0
           ? profile.allergens.length === 0
             ? "No allergen restrictions set in profile"
-            : `No listed ${profile.allergens.join(", ")} in cart items`
+            : `No listed ${profile.allergens.join(", ").replaceAll("_", " ")} in cart items`
           : allergenFailures.join(" "),
     },
     {

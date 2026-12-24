@@ -148,7 +148,7 @@ The tools and the safety rules would stay the same.
 
 ### 20. How did you use AI to build this?
 
-I worked with two AI tools. Antigravity wrote the first version and did the first deployments. Claude reviewed it, found bugs, wrote the outside tests and later many features. On 24 December I listed the weaknesses. Antigravity fixes them in batches, and Claude tries to break each batch before I release it. It found two more problems in the first batch and three in the second. I chose what to build, tested it myself and approved every release.
+I worked with two AI tools. Antigravity wrote the first version and did the first deployments. Claude reviewed it, found bugs, wrote the outside tests and later many features. On 24 December I listed the weaknesses. Antigravity fixes them in batches, and Claude tries to break each batch before I release it. It found two more problems in the first batch, three in the second and four in the third. One example: a quick fix for Hindi made Genie answer "mujhe dosa do" in English. I chose what to build, tested it myself and approved every release.
 
 What I learned: do not trust one AI's "it works". The second AI kept finding real bugs in work that had passed its own tests.
 

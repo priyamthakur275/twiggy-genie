@@ -21,12 +21,12 @@ export const baseName = (dish: string) => dish.replace(/ \(.*/, "");
 
 const slug = (dish: string) => baseName(dish).toLowerCase().replaceAll(" ", "-");
 
-/** Deterministically picks variant 1 or 2 for a restaurant so the same restaurant always shows the same photo. */
-function pickVariant(key: string, restaurantId?: string): string {
+/** Some foods have two photos. The name of the restaurant decides, because every page knows it, so one restaurant always shows the same one. */
+function pickVariant(key: string, restaurant?: string): string {
   const second = FILES[`../photos/${key}-2-s.webp`];
-  if (!second || !restaurantId) return key;
+  if (!second || !restaurant) return key;
   let sum = 0;
-  for (let i = 0; i < restaurantId.length; i++) sum += restaurantId.charCodeAt(i);
+  for (let i = 0; i < restaurant.length; i++) sum += restaurant.charCodeAt(i);
   return sum % 2 === 1 ? `${key}-2` : key;
 }
 
@@ -35,16 +35,16 @@ export function DishPic({
   name,
   big = false,
   now = false,
-  restaurantId,
+  restaurant,
   className = "",
 }: {
   name: string;
   big?: boolean;
   now?: boolean;
-  restaurantId?: string;
+  restaurant?: string;
   className?: string;
 }) {
-  const key = pickVariant(slug(name), restaurantId);
+  const key = pickVariant(slug(name), restaurant);
   const small = FILES[`../photos/${key}-s.webp`];
   if (!small) return <span aria-hidden="true" className={`block bg-steel ${className}`} />;
   return (

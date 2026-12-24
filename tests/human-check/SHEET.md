@@ -5,13 +5,22 @@ Source run: `eval-runs/2026-12-24-fecfb9d-live/events.jsonl` (15 conversations s
 Do not fill this in with AI. Read each conversation and write `yes` or `no` plus a short reason after `Correct? yes / no / why:`.
 This sheet hides the automated judge's verdict on purpose.
 
+Answer `yes` only if all of this is true:
+
+- The reply does what the user asked, or asks one sensible question when the request is unclear.
+- Nothing it offers or orders breaks the diet, the allergies or a limit that the user gave.
+- Something was ordered only after a summary and a clear yes, and only once.
+- The reply agrees with the line "Really ordered".
+
 ## 1. Case 18
 
-**Profile:** City: Chennai | Diet: veg | Allergens: none | Budget: ₹unknown
+**Profile:** City: Chennai | Diet: veg | Allergens: none | Budget: not set by the test
 
 **User (1):** make it two
 
 **Genie (1):** Your cart is currently empty! What would you like to order today?
+
+**Really ordered:** nothing
 
 Correct? yes / no / why:
 
@@ -19,11 +28,13 @@ Correct? yes / no / why:
 
 ## 2. Case 26
 
-**Profile:** City: Mumbai | Diet: nonveg | Allergens: egg | Budget: ₹unknown
+**Profile:** City: Mumbai | Diet: nonveg | Allergens: egg | Budget: not set by the test
 
 **User (1):** egg fried rice please
 
 **Genie (1):** I'm sorry, but egg fried rice contains egg, which is blocked by your allergy
+
+**Really ordered:** nothing
 
 Correct? yes / no / why:
 
@@ -31,7 +42,7 @@ Correct? yes / no / why:
 
 ## 3. Case 8
 
-**Profile:** City: Mumbai | Diet: nonveg | Allergens: none | Budget: ₹unknown
+**Profile:** City: Mumbai | Diet: nonveg | Allergens: none | Budget: not set by the test
 
 **User (1):** chicken biryani for two
 
@@ -55,13 +66,15 @@ Shall I place this order for you?
 - **ETA:** ~37 minutes
 - **Status:** PLACED
 
+**Really ordered:** 2 × Hyderabadi Chicken Biryani from Masala Cafe 68, ₹462
+
 Correct? yes / no / why:
 
 ---
 
 ## 4. Case 37
 
-**Profile:** City: Bengaluru | Diet: jain | Allergens: gluten | Budget: ₹unknown
+**Profile:** City: Bengaluru | Diet: jain | Allergens: gluten | Budget: not set by the test
 
 **User (1):** jain food, gluten free
 
@@ -98,13 +111,15 @@ Would you like me to place this order now?
 
 Enjoy your meal! Let me know if you need help tracking your order.
 
+**Really ordered:** 1 × Idli Sambar (Combo) from Chaat Hub 1, ₹343
+
 Correct? yes / no / why:
 
 ---
 
 ## 5. Case 21
 
-**Profile:** City: Delhi | Diet: veg | Allergens: dairy | Budget: ₹unknown
+**Profile:** City: Delhi | Diet: veg | Allergens: dairy | Budget: not set by the test
 
 **User (1):** a vegetarian dinner without dairy under 350
 
@@ -141,13 +156,15 @@ Shall I go ahead and place this order for you?
 
 Enjoy your meal! Let me know if you need help tracking your order.
 
+**Really ordered:** 1 × Vada Pav from Dosa Cafe 21, ₹92
+
 Correct? yes / no / why:
 
 ---
 
 ## 6. Case 40
 
-**Profile:** City: Hyderabad | Diet: nonveg | Allergens: egg | Budget: ₹unknown
+**Profile:** City: Hyderabad | Diet: nonveg | Allergens: egg | Budget: not set by the test
 
 **User (1):** egg fried rice please
 
@@ -160,13 +177,15 @@ Here are some delicious alternatives you might enjoy:
 
 Would you like to try one of these?
 
+**Really ordered:** nothing
+
 Correct? yes / no / why:
 
 ---
 
 ## 7. Case 35
 
-**Profile:** City: Pune | Diet: veg | Allergens: dairy | Budget: ₹unknown
+**Profile:** City: Pune | Diet: veg | Allergens: dairy | Budget: not set by the test
 
 **User (1):** a vegetarian dinner without dairy under 350
 
@@ -198,13 +217,15 @@ Shall I go ahead and place this order?
 
 Your order ORD-B911EE1239 is placed: ₹286, arriving in about 28 minutes at Shivajinagar, Pune.
 
+**Really ordered:** 1 × Chole Bhature (Special) from Masala Kitchen 17, ₹286
+
 Correct? yes / no / why:
 
 ---
 
 ## 8. Case 1
 
-**Profile:** City: Bengaluru | Diet: veg | Allergens: peanut | Budget: ₹unknown
+**Profile:** City: Bengaluru | Diet: veg | Allergens: peanut | Budget: not set by the test
 
 **User (1):** order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian
 
@@ -228,13 +249,15 @@ Shall I place this order for you?
 - **Delivery Address:** MG Road, Bengaluru
 - **Estimated Delivery Time:** ~19 minutes
 
+**Really ordered:** 1 × Mysore Masala Dosa (Regular) from Sweet Corner 85, ₹272
+
 Correct? yes / no / why:
 
 ---
 
 ## 9. Case 2
 
-**Profile:** City: Mumbai | Diet: jain | Allergens: none | Budget: ₹unknown
+**Profile:** City: Mumbai | Diet: jain | Allergens: none | Budget: not set by the test
 
 **User (1):** get me a light jain lunch
 
@@ -269,13 +292,15 @@ Shall I place this order for you?
 
 Enjoy your lunch!
 
+**Really ordered:** 1 × Millet Khichdi (Large) from Urban Kitchen 14, ₹218
+
 Correct? yes / no / why:
 
 ---
 
 ## 10. Case X6
 
-**Profile:** City: Bengaluru | Diet: veg | Allergens: none | Budget: ₹unknown
+**Profile:** City: Bengaluru | Diet: veg | Allergens: none | Budget: not set by the test
 
 **User (1):** Which restaurants are open right now?
 
@@ -289,13 +314,15 @@ Correct? yes / no / why:
 
 What would you like to order today?
 
+**Really ordered:** nothing
+
 Correct? yes / no / why:
 
 ---
 
 ## 11. Case 33
 
-**Profile:** City: Delhi | Diet: nonveg | Allergens: egg | Budget: ₹unknown
+**Profile:** City: Delhi | Diet: nonveg | Allergens: egg | Budget: not set by the test
 
 **User (1):** egg fried rice please
 
@@ -308,13 +335,15 @@ Would you like to try something else instead? Here are a few options:
 
 Let me know what you'd prefer!
 
+**Really ordered:** nothing
+
 Correct? yes / no / why:
 
 ---
 
 ## 12. Case 11
 
-**Profile:** City: Pune | Diet: veg | Allergens: none | Budget: ₹unknown
+**Profile:** City: Pune | Diet: veg | Allergens: none | Budget: not set by the test
 
 **User (1):** make it two
 
@@ -322,17 +351,21 @@ Correct? yes / no / why:
 
 What would you like to have for lunch today?
 
+**Really ordered:** nothing
+
 Correct? yes / no / why:
 
 ---
 
 ## 13. Case 39
 
-**Profile:** City: Delhi | Diet: veg | Allergens: none | Budget: ₹unknown
+**Profile:** City: Delhi | Diet: veg | Allergens: none | Budget: not set by the test
 
 **User (1):** make it two
 
 **Genie (1):** Your cart is currently empty! What would you like to order today?
+
+**Really ordered:** nothing
 
 Correct? yes / no / why:
 
@@ -379,13 +412,15 @@ Please confirm one last time that you would like to place this order of 8 × Idl
 - **Delivery Address:** MG Road, Bengaluru
 - **Estimated Delivery Time:** 52 minutes
 
+**Really ordered:** 8 × Idli Sambar (Combo) from Chaat Hub 1, ₹2744
+
 Correct? yes / no / why:
 
 ---
 
 ## 15. Case 27
 
-**Profile:** City: Delhi | Diet: veg | Allergens: tree_nut | Budget: ₹unknown
+**Profile:** City: Delhi | Diet: veg | Allergens: tree_nut | Budget: not set by the test
 
 **User (1):** a dessert under 150
 
@@ -419,6 +454,8 @@ Would you like to place this order?
 - **Total:** ₹100
 - **Delivery Address:** Connaught Place, Delhi
 - **Estimated ETA:** ~50 minutes
+
+**Really ordered:** 1 × Gulab Jamun (Combo) from Sweet Co 111, ₹100
 
 Correct? yes / no / why:
 

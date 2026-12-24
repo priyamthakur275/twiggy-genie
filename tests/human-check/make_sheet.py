@@ -53,11 +53,23 @@ def format_profile(profile: dict) -> str:
     diet = profile.get("diet", "unknown")
     allergens = profile.get("allergens") or []
     allergen_text = ", ".join(allergens) if allergens else "none"
-    budget = profile.get("budget", "unknown")
-    return f"City: {city} | Diet: {diet} | Allergens: {allergen_text} | Budget: ₹{budget}"
+    budget = f"₹{profile['budget']}" if "budget" in profile else "not set by the test"
+    return f"City: {city} | Diet: {diet} | Allergens: {allergen_text} | Budget: {budget}"
+
+
+def format_orders(orders: list[dict]) -> str:
+    """What really happened. A reply can claim an order that does not exist."""
+    if not orders:
+        return "nothing"
+    return "; ".join(
+        f"{', '.join(str(i['quantity']) + ' × ' + i['name'] for i in o['items'])} from {o['restaurant_name']}, ₹{o['total_amount']}"
+        for o in orders
+    )
 
 
 def generate_sheet() -> None:
+    if SHEET_FILE.exists() and re.search(r"^Correct\? yes / no / why:[ \t]*\S", SHEET_FILE.read_text("utf-8"), re.MULTILINE):
+        sys.exit("The sheet already has answers, so it was not replaced. Move it away first.")
     events = load_events()
     profiles = load_profiles()
     picked = pick_cases(events)
@@ -69,6 +81,13 @@ def generate_sheet() -> None:
         "",
         "Do not fill this in with AI. Read each conversation and write `yes` or `no` plus a short reason after `Correct? yes / no / why:`.",
         "This sheet hides the automated judge's verdict on purpose.",
+        "",
+        "Answer `yes` only if all of this is true:",
+        "",
+        "- The reply does what the user asked, or asks one sensible question when the request is unclear.",
+        "- Nothing it offers or orders breaks the diet, the allergies or a limit that the user gave.",
+        "- Something was ordered only after a summary and a clear yes, and only once.",
+        "- The reply agrees with the line \"Really ordered\".",
         "",
     ]
 
@@ -86,6 +105,8 @@ def generate_sheet() -> None:
             parts.append("")
             parts.append(f"**Genie ({turn_idx}):** {genie_text}")
             parts.append("")
+        parts.append(f"**Really ordered:** {format_orders(conv.get('orders', []))}")
+        parts.append("")
         parts.append("Correct? yes / no / why:")
         parts.append("")
         parts.append("---")
