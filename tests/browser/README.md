@@ -1,16 +1,23 @@
 # Browser tests
 
-They open the real website in Google Chrome as new throwaway users, and check what is on the screen against the original dataset. No AI is called and no key is needed.
+They open the real website in Chrome, Firefox, or Safari's engine (WebKit) in an automated test as new throwaway users, and check what is on the screen against the original dataset. No AI is called and no key is needed.
 
 1. Build and start the app with `EVAL_TOKEN_RATE_LIMIT_MAX=1000 npm run start`.
-2. In another terminal, with Google Chrome installed:
+2. In another terminal:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r tests/browser/requirements.txt
+playwright install webkit firefox
 TWIGGY_BASE_URL=http://localhost:3001 python -m pytest tests/browser -q
+BROWSER=firefox TWIGGY_BASE_URL=http://localhost:3001 python -m pytest tests/browser -q
+BROWSER=webkit TWIGGY_BASE_URL=http://localhost:3001 python -m pytest tests/browser -q
 ```
+
+Safari's engine (WebKit) in an automated test is not the same as a real iPhone. Three tests are skipped on WebKit only: offline `page.goto` (Playwright WebKit throws an internal error and test contexts block service workers so mocked `/api` routes stay reliable), and two Tab-only tests (macOS WebKit skips buttons on plain Tab unless OS full keyboard access is turned on).
+
+`test_a11y.py` runs `axe-core` on home, menu, cart, orders, Connect, Genie, and Genie beside a menu at 375 px and 1440 px and fails on any serious or critical violation.
 
 They place simulated orders, so run them on a local copy and not on the live site.
 

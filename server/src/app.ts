@@ -39,11 +39,21 @@ export function createApp(
 
   const allowedOrigins = parseOriginList(appEnv.CORS_ORIGINS);
 
-  app.use(
-    helmet({
-      contentSecurityPolicy: appEnv.NODE_ENV === "production" ? undefined : false,
-    })
-  );
+  app.use(helmet({ contentSecurityPolicy: false }));
+  if (appEnv.NODE_ENV === "production") {
+    const strictCsp = helmet.contentSecurityPolicy();
+    // WebKit upgrades http://localhost assets to https:// when upgrade-insecure-requests is sent.
+    const localHttpCsp = helmet.contentSecurityPolicy({
+      useDefaults: true,
+      directives: { "upgrade-insecure-requests": null },
+    });
+    app.use((req, res, next) => {
+      const host = req.hostname;
+      const isLoopbackHttp =
+        !req.secure && (host === "localhost" || host === "127.0.0.1" || host === "::1");
+      return (isLoopbackHttp ? localHttpCsp : strictCsp)(req, res, next);
+    });
+  }
 
   const allowedMcpOrigins = parseOriginList(appEnv.MCP_ALLOWED_ORIGINS);
   app.use(

@@ -314,7 +314,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **53 passed**. See [tests/browser/README.md](tests/browser/README.md).
+Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, and `axe-core` accessibility (no serious or critical violations on home, menu, cart, orders, Connect, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results: **55 passed** in Chrome, **55 passed** in Firefox, **52 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 
@@ -396,7 +396,7 @@ Priyam built this alone with two AI tools: Antigravity for the first version and
 - The free server can sleep, so the first visit can take up to a minute.
 - There is no "Forgot password" flow or email verification, because both need an email service.
 - Voice is not proven yet with a real microphone. It needs Chrome, and speech recognition does not work in Brave.
-- Not tested: Cursor, Firefox, real phones and a screen reader.
+- Not tested: Cursor, real phones (Safari's engine WebKit was tested in an automated test only, which is not a real iPhone) and a screen reader.
 - The rate limit for each visitor was not tested from two networks at the same time.
 - Allergens come from the contest dataset. They are not medical advice.
 - The 48 of 50 in the live evaluation belongs to `fecfb9d`. It was not repeated on later versions.

@@ -51,7 +51,7 @@ export function Header({ name, profile, cart, links, onGo, onOpenProfile }: Head
         <button
           type="button"
           onClick={() => onGo("cart")}
-          aria-label={count > 0 ? `Cart, ${count} items, ${rupees(cart!.total_amount)}` : "Cart, empty"}
+          aria-label={count > 0 ? `Cart, ${count} ${count === 1 ? "item" : "items"}, ${rupees(cart!.total_amount)}` : "Cart, empty"}
           className={`num ml-1 hidden min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-bold lg:inline-flex xl:ml-2 xl:px-4 xl:text-base ${count > 0 ? "bg-turmeric text-ink hover:brightness-95" : "text-white/85 hover:bg-leaf-dark"}`}
         >
           <ReceiptText aria-hidden="true" className="h-5 w-5 shrink-0" />
@@ -63,9 +63,15 @@ export function Header({ name, profile, cart, links, onGo, onOpenProfile }: Head
             "Cart"
           )}
         </button>
-        <button type="button" onClick={onOpenProfile} aria-label="Change your food profile" className="ml-auto flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg py-1 pr-1 pl-2 text-right leading-tight hover:bg-leaf-dark lg:ml-1">
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          className="ml-auto flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg py-1 pr-1 pl-2 text-right leading-tight hover:bg-leaf-dark lg:ml-1"
+        >
+          <span className="sr-only">Change your food profile: </span>
           <span className="min-w-0 max-w-40">
             <span className="block whitespace-nowrap font-semibold">{DIET_NAMES[profile.diet]}</span>
+            {" "}
             {profile.allergens.length > 0 && <span className="block truncate text-sm text-white/85">No {profile.allergens.map(allergenName).join(", ")}</span>}
           </span>
           <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-leaf-pale text-lg font-bold text-leaf uppercase">
