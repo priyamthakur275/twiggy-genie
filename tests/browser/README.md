@@ -21,4 +21,5 @@ They place simulated orders, so run them on a local copy and not on the live sit
 | One order | Add on Home, total, order, banner, Track, Order again, cancel, and a reorder after a diet change |
 | Sizes | 360, 375, 768, 1024 and 1440 px: no sideways scrolling, no jumps, top bar stays, one main menu |
 | Keyboard | A whole order, the cart buttons, the dialogs and Genie with Tab, Shift+Tab, Enter and Escape |
+| Voice | Clear messages for a blocked or missing microphone, and the language is kept after a reload. The speech service is a stand-in, so this does not prove a real microphone |
 | Trouble | Failed pages can be tried again, offline is said, a silent server is not a logout |

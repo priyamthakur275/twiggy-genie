@@ -371,3 +371,36 @@ def test_genie_shows_real_steps_and_a_readable_error(person):
     p.page.wait_for_selector("text=The AI model is temporarily busy")
     assert re.search(r"Checked your cart, 0 items\s+(under )?\d+\.\d s", p.text())
     assert p.page.get_by_role("button", name="Try again").count() == 1
+
+
+# A stand-in for the browser's speech service. It proves the messages and the settings, not a real microphone.
+FAKE_SPEECH = """window.webkitSpeechRecognition = window.SpeechRecognition = class {
+  start() { window.__heardIn = this.lang; setTimeout(() => { this.onerror({ error: window.__speechError }); this.onend(); }, 50); }
+  stop() {} abort() {} };"""
+
+
+@pytest.mark.parametrize("error,says", [("not-allowed", "The microphone is blocked"), ("audio-capture", "No microphone was found"), ("no-speech", "Nothing was heard")])
+def test_voice_problems_are_explained(person, error, says):
+    p = person(375)
+    p.page.add_init_script(FAKE_SPEECH + f"window.__speechError = '{error}';")
+    p.page.reload()
+    p.go("genie")
+    p.page.get_by_role("button", name="Speak your order").click()
+    p.page.wait_for_selector(f"text={says}")
+    assert p.page.get_by_role("button", name="Speak your order").is_visible(), "the user can try again"
+
+
+def test_the_voice_language_is_kept_after_a_reload(person):
+    p = person(375)
+    p.page.add_init_script(FAKE_SPEECH + "window.__speechError = 'no-speech';")
+    p.page.reload()
+    p.go("genie")
+    p.page.get_by_label("Speak in").select_option("hi-IN")
+    p.page.reload()
+    p.page.wait_for_selector("header")
+    assert p.page.get_by_label("Speak in").input_value() == "hi-IN"
+    p.page.get_by_role("button", name="Speak your order").click()
+    p.page.wait_for_function("() => window.__heardIn === 'hi-IN'")
+    p.page.get_by_label("Speak in").select_option("en-IN")
+    p.page.get_by_role("button", name="Speak your order").click()
+    p.page.wait_for_function("() => window.__heardIn === 'en-IN'")

@@ -94,7 +94,7 @@ To be exact: with an outside assistant, my server cannot see who typed the yes. 
 
 Genie tries the backup models one by one. If all are busy, it runs a plain search and says so. The button under a summary can still place that order, through the same tool. The restaurant pages and the cart need no AI at all.
 
-If the AI fails *after* placing an order, the server tells the user about the order itself. Otherwise the user might order twice.
+If the AI fails *after* placing an order, the server looks in the database and tells the user about the order itself. Otherwise the user might order twice. Question 27 is the harder version of this.
 
 *Proof: `server/src/agent/provider.ts` and `without-ai.ts`.*
 
@@ -148,9 +148,57 @@ The tools and the safety rules would stay the same.
 
 ### 20. How did you use AI to build this?
 
-I worked with two AI tools. Antigravity wrote the first version and did the deployments. Claude reviewed it, found bugs, wrote the outside tests and later many features. I chose what to build, tested it myself and approved every release.
+I worked with two AI tools. Antigravity wrote the first version and did the first deployments. Claude reviewed it, found bugs, wrote the outside tests and later many features. Since 24 December, only Claude works on the code. I chose what to build, tested it myself and approved every release.
 
 What I learned: do not trust one AI's "it works". The second AI kept finding real bugs in work that had passed its own tests.
+
+## More technical questions
+
+### 21. Is it not slow that Genie calls its own server over HTTP?
+
+It costs a few milliseconds, because the call stays inside the same machine. The AI model needs seconds. In return, Genie cannot skip a check, and every Genie conversation also tests the MCP server.
+
+### 22. How does search work?
+
+It reads the open restaurants of the user's city and their dishes, removes everything that does not fit the diet and allergies, applies the filters, and ranks the rest. Words are matched with dish names first. Hindi words and small spelling mistakes are understood too. With 3,000 dishes this is fast in code. With millions I would move it into the database or a search engine.
+
+*Proof: `searchRestaurants` in `server/src/commerce/restaurants.ts`, and `words.ts`.*
+
+### 23. What does the confirmation ID protect, exactly?
+
+The server saves a fingerprint (SHA-256) of the dishes, amounts, prices, total, restaurant, address, diet and allergies. When the order is placed, it makes the fingerprint again and compares. So a price, a dish or an address cannot change between the summary and the order.
+
+*Proof: `computeCartSnapshotHash` in `server/src/commerce/rules.ts`.*
+
+### 24. What is MCP, and why Streamable HTTP?
+
+MCP is a standard way for an AI assistant to find and call tools. Without it, I would write one integration for every assistant. Streamable HTTP is the transport for servers on the internet: each call is a normal POST, so it works with normal hosting. The other common transport, stdio, is for programs on the same computer.
+
+### 25. How do you know that your tool schemas are right?
+
+Every tool has a typed input and output, and the server checks both. An outside suite, written with the official Python client, reads the schemas and calls every tool with good and bad input. It also runs against 17 broken servers and has to catch each one.
+
+*Proof: `tests/contract/`.*
+
+### 26. What does the AI know about the user?
+
+City, diet, allergies, budget, address, the time in India, the weather, the dishes they order most, and the last messages of the chat. It never sees a password, a token or another user. Restaurant descriptions are never sent, because eight of them contain attacks.
+
+*Proof: `buildGenieSystemPrompt` in `server/src/agent/prompt.ts`.*
+
+### 27. What if the connection breaks exactly while an order is being placed?
+
+Then nobody knows whether there is an order. Trying again could be wrong, and "it failed" could be a lie.
+
+So the server asks the database. It finds the order and says so, or it proves that the summary can never be used any more, and says that nothing was ordered. If neither is certain yet, it says that the confirmation is pending and sends the user to the Orders page. It never sends the order again by itself.
+
+While testing this, I found that one lost database connection could stop the whole server, for every user. That is fixed, and a test cuts the connection on purpose.
+
+*Proof: `server/src/agent/order-check.ts`, `server/src/db/index.ts` and `server/tests/ai-failures.test.ts`.*
+
+### 28. Which part would you not trust yet?
+
+Voice with a real microphone, Cursor, and heavy use. The words of the AI can also still be wrong. What it says is checked only by evals, and what it *does* is checked by code.
 
 ## Three bugs worth telling
 

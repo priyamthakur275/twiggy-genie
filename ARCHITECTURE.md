@@ -80,9 +80,9 @@ flowchart TB
 | Database Layer | `server/src/db/{schema,index,migrate,seed}.ts` | Drizzle ORM schema (17 tables), Neon-ready pooled `pg` client with `pool.on("error")`, advisory-locked migrations over `DIRECT_DATABASE_URL`, idempotent seeder (120 restaurants, 3,000 dishes, `demo@twiggy.app`). |
 | Commerce Domain | `server/src/commerce/{errors,rules,restaurants,cart,preview,orders,audit}.ts` | Dish/cuisine-first search with plural/word-order matching, Haversine ETA, cart CRUD with atomic `setCartItemQuantity`, Trust Layer receipts, DB-backed confirmations, `FOR UPDATE` transactional placement, persistent lifecycle simulator, cancellation, out-of-transaction refusal auditing (`withRefusalAudit`). |
 | MCP Server | `server/src/mcp/{router,server,schemas,compact}.ts` | Stateless `StreamableHTTPServerTransport` at `/mcp` (`POST` only; `405` on `GET`/`DELETE`), fresh bearer auth & profile reload per request, 8 exact tools with `SERVER_INSTRUCTIONS` and safety annotations, compact search results (default 5 restaurants × 3 dishes). |
-| Genie Agent | `server/src/agent/{provider,prompt,service,habits,without-ai}.ts`, `server/src/routes/chat.ts` | Runs the AI loop with the Vercel AI SDK (Google, Anthropic or OpenAI), over loopback `/mcp`. Streams each step, blocks an order in the same turn as its summary, stops after 10 steps, tries the backup models, and falls back to a plain search when no model answers. |
+| Genie Agent | `server/src/agent/{provider,prompt,service,habits,without-ai,order-check}.ts`, `server/src/routes/chat.ts` | Runs the AI loop with the Vercel AI SDK (Google, Anthropic or OpenAI), over loopback `/mcp`. Streams each step, blocks an order in the same turn as its summary, stops after 10 steps, tries the backup models, and falls back to a plain search when no model answers. If the answer to `place_order` is lost, `order-check.ts` asks the database what happened. |
 | Extras | `server/src/commerce/{again,groups,words}.ts`, `server/src/weather.ts` | Reorder and favourites, group orders, Hindi and misspelled dish names, and the weather. |
-| Website | `client/src/` | React 19, Vite 6 and Tailwind v4. `App` chooses the page from the address, for example `#menu=R085`, and holds the cart and orders. One component per page: `HomePanel`, `BrowsePanel`, `MenuPanel`, `ChatPanel`, `CartSide` with `CartPanel`, `OrdersPanel`, `GroupPanel`, `ConnectPanel`. The server pushes order changes, so an idle page asks for nothing. |
+| Website | `client/src/` | React 19, Vite 6 and Tailwind v4. `App` chooses the page from the address, for example `#menu=R085`, and holds the cart and orders. One component per page: `HomePanel`, `BrowsePanel`, `MenuPanel`, `ChatPanel`, `CartSide` with `CartPanel`, `OrdersPanel`, `GroupPanel`, `ConnectPanel`. A small service worker shows one offline page and keeps nothing else, so nobody sees an old price. The server pushes order changes, so an idle page asks for nothing. |
 
 ---
 
@@ -181,6 +181,10 @@ sequenceDiagram
    - **Real two-step confirmation:** If `stage === 'primary' && requires_second_confirmation` (over saved budget or >₹2,000), it places **nothing** (`placed: false`), consumes the primary ID, and returns a new single-use `secondary` `confirmation_id`. Only a later call with that second ID places the order.
    - Unique FK constraint on `orders.confirmation_id` plus `FOR UPDATE` locking guarantees duplicate requests and races produce at most one order.
    - Refusals are written to `audit_events` *outside* the rolled-back transaction via `withRefusalAudit`.
+6. **When the answer is lost** (a dropped connection, a timeout, a server fault), Genie never calls `place_order` again by itself. `checkOrder` waits for the cart lock, for 5 seconds at most, and then reads the database:
+   - an order with this ID exists: the user hears about it;
+   - the ID can never be used any more and has no order: "nothing was ordered" is proved;
+   - anything else: the user hears that the confirmation is pending, and where to look. An outside assistant gets `ORDER_STATUS_UNKNOWN`.
 
 ---
 
@@ -214,7 +218,7 @@ PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
 
 | Decision | Choice | Why / Trade-off |
 |---|---|---|
-| Hosting | Single Render Free Web Service | Simplest ops (API + `/mcp` + built SPA on one origin). Sleeps after 15 idle min; mitigated by an external 10-min ping on **`/`** (static HTML, zero DB queries). |
+| Hosting | Single Render Free Web Service | Simplest ops (API + `/mcp` + built SPA on one origin). Sleeps after 15 idle min; mitigated by an external 5-min ping on **`/`** (static HTML, zero DB queries). |
 | Database | Neon Free PostgreSQL | Render's free Postgres expires after 30 days (before 31 Jan 2027). Neon Free stays up, with 100 compute hrs/month — which is why **`/api/health` is never polled** and the UI has **zero idle polling**. |
 | Migrations | Run in Render `buildCommand` over `DIRECT_DATABASE_URL` | Render Free has no pre-deploy step; `migrate.ts` holds `pg_advisory_lock`, which requires an unpooled direct connection so it cannot get stuck in PgBouncer. |
 | MCP Mode | Stateless Streamable HTTP (`sessionIdGenerator: undefined`) | No in-memory session state to leak between users or break when Render restarts. Slightly more overhead per POST, well worth the safety and simplicity. |

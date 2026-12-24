@@ -14,12 +14,24 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diagram, data model and trade-offs |
 | [SECURITY.md](SECURITY.md) | Guardrails, and the bugs found and fixed |
-| [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | A 5-minute tour |
-| [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md) | Answers to design questions |
+| [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | A 20-minute walkthrough, a 5-minute tour and a plan for failures |
+| [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md) | 28 design questions with answers |
+
+## The problem
+
+Food apps now take orders from AI assistants. An assistant can invent a dish, take "looks great" as a yes, forget an allergy, or follow an instruction hidden in a menu. Twiggy, a food app in six Indian cities, needs orders that are right every time, from any assistant.
 
 ## The main idea
 
 **The AI understands the words. The code decides what is allowed.** Diet, allergies, budget, opening and the final yes are checked in the backend, so no assistant and no hidden instruction in a menu can get around them. Our own chat, Genie, uses the same 8 MCP tools as every other assistant.
+
+| Part | What it does | Built with |
+|---|---|---|
+| **Commerce API** | Restaurants, menus, carts, orders and every safety rule | TypeScript, Express 5, Drizzle, PostgreSQL 16 |
+| **MCP server** (`/mcp`) | Offers those rules as 8 tools to any assistant | Official MCP SDK, Streamable HTTP, a token per user |
+| **Genie** | Our web chat. It is a client of our own MCP server | Vercel AI SDK, Gemini, React 19 |
+
+There are no real payments, restaurants, riders or maps. Restaurants and prices are the contest dataset, and deliveries are simulated.
 
 ---
 
@@ -36,6 +48,7 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 | **M5** Guardrails | Live | Allergies, diet, a second yes above the budget or ₹2,000, and restaurant descriptions that never reach the AI |
 | **M6** Evals | Run locally | 50 cases with real AI. [Results below](#eval-results) |
 | Genie without AI | Live | If every AI model is busy or out of free quota, Genie runs a plain search and says so. The button under an order summary can also place the order through the same MCP tool, with no AI. The button is **tested locally only** |
+| When an order is uncertain | Live | If the connection breaks while an order is placed, Genie asks the database. It says "pending" when nobody can know yet, and never orders again by itself. **The failures themselves were tested locally** |
 | **G1** Visible tool calls | Live | Every step Genie takes can be opened and read |
 | **G2** "My usual" | Live | Uses past orders. Checked by hand on the live site. It is not one of the 50 eval cases |
 | **G3** Live tracking | Live | The server pushes each stage to the orders page, the chat and a pop-up |
@@ -340,7 +353,7 @@ See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 
 
 Priyam built this project alone, with two AI tools. He set the direction, made the decisions and approved every release.
 
-- **Antigravity** built the first version: the database, login, commerce code, MCP server, Genie and the first website. It also applied, tested and deployed every later change.
-- **Claude** reviewed that code and found bugs, which are listed in [SECURITY.md](SECURITY.md). It wrote the external MCP test suite, the eval cases and the judge. Later it wrote group orders, the home page, reorder, favourites, tracking pop-ups, weather, the backup models, Hindi search, the plain search without AI, the dish pictures and the current website design.
+- **Antigravity** built the first version: the database, login, commerce code, MCP server, Genie and the first website. It also deployed the changes until 23 December, and takes no part since then.
+- **Claude** reviewed that code and found bugs, which are listed in [SECURITY.md](SECURITY.md). It wrote the external MCP test suite, the eval cases and the judge. Later it wrote group orders, the home page, reorder, favourites, tracking pop-ups, weather, the backup models, Hindi search, the plain search without AI, the dish pictures, the current website design, the handling of lost orders and the browser tests. Since 24 December it is the only tool that works on the code.
 
 Every change had to pass the type check, build, tests, external MCP suite and eval self-test before release. Still open: voice with a real microphone, and a simultaneous 429 saturation check for `TRUST_PROXY_HOPS` across two networks (mobile-data login succeeded).
