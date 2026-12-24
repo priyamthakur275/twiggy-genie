@@ -21,7 +21,7 @@ Genie opens beside every page and knows which restaurant you are looking at:
 | [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | A 20-minute walkthrough, a 5-minute tour and a plan for failures |
 | [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md) | 37 design questions with answers |
 | [MCP_DEMO_EVIDENCE.md](docs/MCP_DEMO_EVIDENCE.md) | A real order through Claude Desktop, tool by tool |
-| [SCORECARD.md](COLLABORATION/SCORECARD.md) | Every contest requirement with its proof |
+| [SCORECARD.md](docs/SCORECARD.md) | Every contest requirement with its proof |
 | [AI_USAGE.md](AI_USAGE.md) | How AI tools were used |
 
 ## The problem

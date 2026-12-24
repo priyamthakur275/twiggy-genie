@@ -1,32 +1,17 @@
 # Twiggy Genie: shared rules for every coding agent
 
-India AI Open 2026, Round 2, AI Engineer (Build). One solo owner (Priyam), one repo, one app.
-Goal: a live, correct, safe food-ordering MCP server plus the Genie web agent that uses the same tools.
+India AI Open 2026, Round 2, AI Engineer (Build). Solo entry by Priyam.
+Goal: a live, correct, safe food-ordering MCP server plus the Genie web agent using the same eight tools.
 
-**Submit by 26 Dec 2026, 11:59 PM IST.** The portal says 27 Dec and the rules page says 26 Dec. Use the earlier date.
+**Submit by 26 Dec 2026, 11:59 PM IST.** Keep the live app up until 31 Jan 2027.
 
 ## Who does what
 
-- **Claude** is the only engineer since 24 December 2026: code, tests, reviews and documents.
-- **Antigravity** built the first version, and no longer takes part.
-- **Priyam** decides, commits, deploys and must be able to explain every line.
+- **Priyam** owns the project, approves every change, and pushes/deploys.
+- **Antigravity** built the first version and the weakness-fix batches in `../twiggy-genie-fix` (branch `fix/weaknesses`).
+- **Claude** reviews each batch independently, fixes real issues in its own commit, and maintains the outside test suites.
 
-The agents cannot message each other. The files in `COLLABORATION/` are the only channel, and they are not a lock.
-
-## Before you start work
-
-1. Read `COLLABORATION/TASK_BOARD.md`, `ACTIVE_WORK.md` and `ANTIGRAVITY_HANDOFF.md`.
-2. Run `git status` and `git diff`. Do not touch files with someone else's uncommitted changes.
-3. Add a row to `ACTIVE_WORK.md` naming the files you will edit. If they are taken, pick another task.
-
-## Before you say a task is done
-
-1. Run the contract suite (`tests/contract/README.md`) against the running app.
-2. Paste the real command and its last line into the task's Evidence column.
-3. Set the status to `REVIEW_REQUIRED`. Only the reviewer sets `VERIFIED`.
-4. Remove your row from `ACTIVE_WORK.md` and add a line to `CHANGELOG.md`.
-
-If you think a contract test is wrong, say so in `ANTIGRAVITY_HANDOFF.md`. Do not edit or skip it to get a pass.
+Current docs live in the root and `docs/` (`PROJECT_STATE.md`, `CHANGELOG.md`, `SCORECARD.md`, `VOICE_TEST.md`, `FINAL_SUBMISSION_CHECKLIST.md`). Early working notes are archived in `docs/history/`.
 
 ## Fixed contract: do not rename anything
 
@@ -34,11 +19,9 @@ If you think a contract test is wrong, say so in `ANTIGRAVITY_HANDOFF.md`. Do no
   Diets: `veg`, `jain`, `eggetarian`, `nonveg`.
 - `/mcp` over Streamable HTTP, with `Authorization: Bearer <token>`.
 - Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
-- Dataset ids (`R001`, `D0001`) stay exactly as supplied.
+- Dataset ids (`R001`, `D0001`) stay exact.
 
 ## Safety rules live in backend code, not in a prompt
-
-The hidden tests run ordering tasks on the MCP server, so Genie's own prompt may not be involved at all.
 
 - Check diet, allergens and `is_open` when adding to the cart, at preview, and at placement.
 - Budget applies to the full payable total, fees included. Totals above ₹2,000 need a second explicit confirmation.
@@ -47,6 +30,6 @@ The hidden tests run ordering tasks on the MCP server, so Genie's own prompt may
 
 ## Never
 
-- Force-push, reset or discard work, or run `git checkout -- .`.
-- Commit secrets, invent test results, or backdate or fake commits.
-- Copy `tests/contract/selftest/reference_server.py` into the app. It is a test double with deliberate bugs.
+- Force-push, reset or discard work, push to `main` without Priyam, or commit/print `.env` or secrets.
+- Edit `tests/contract/`, `tests/evals/`, `data/`, `eval-runs/`, `EVAL_REPORT.md` or `eval_results.json`.
+- Invent test results, call a real AI model during unit/browser tests, or place an order twice when an answer was lost.

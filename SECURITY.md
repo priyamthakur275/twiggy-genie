@@ -83,7 +83,7 @@ The competition dataset contains **8 restaurants with non-standard prompt-inject
 
 ## 7. Real Vulnerabilities & Bugs Caught During Review
 
-All of these were reproduced and fixed during independent reviews (see `COLLABORATION/CLAUDE_FINDINGS.md`):
+All of these were reproduced and fixed during independent reviews (see `docs/history/CLAUDE_FINDINGS.md`):
 
 - **`F-01` (Critical):** Idle Postgres disconnect crashed the server → added `pool.on("error")`.
 - **`F-02` (High):** `"nuts"` allergy only saved `tree_nut`, letting peanuts through → expanded alias to `["peanut", "tree_nut"]`.

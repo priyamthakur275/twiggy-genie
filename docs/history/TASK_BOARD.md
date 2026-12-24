@@ -6,7 +6,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | ID | Task | Agent | Status | Files | Needs | Done when | Evidence |
 |---|---|---|---|---|---|---|---|
 | T-01 | Phase 0 and 1: schema, seed, auth, eval token | Antigravity | VERIFIED | `server/`, `shared/` | none | Tests pass on a clean database | Verified locally & in production (`120` restaurants, `3,000` dishes). Claude, `8da7ff0`: 16 passed. |
-| T-02 | Save the "Read full brief" text as `docs/BRIEF.md` | Priyam | DONE | `docs/BRIEF.md` | none | Mandatory items, tool arguments and bonus list are in the repo | Saved locally and excluded from git via `.git/info/exclude`; conflict matrix recorded in `COLLABORATION/PHASE_0_AUDIT.md`. |
+| T-02 | Save the "Read full brief" text as `docs/BRIEF.md` | Priyam | DONE | `docs/BRIEF.md` | none | Mandatory items, tool arguments and bonus list are in the repo | Saved locally and excluded from git via `.git/info/exclude`; conflict matrix recorded in `docs/history/PHASE_0_AUDIT.md`. |
 | T-03 | Ask the organisers whether the deadline is 26 or 27 Dec | Priyam | READY | none | none | Written answer | Still unresolved (`C-03`): brief says 27 Dec, rules page said 26 Dec. Plan for 26 Dec. |
 | T-04 | Apply the Phase 1 fixes (H-01) | Antigravity | VERIFIED | see patch | none | 26 server tests pass | Claude, `a39027d`: passes on a clean database |
 | T-05 | Phase 2: commerce layer (H-02) | Antigravity | VERIFIED | `server/src/commerce/` | T-04 | REST tests cover every rule in H-02 | Claude, `a39027d`: 107 passed, core flow held under attack. |
@@ -41,7 +41,7 @@ Statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW_REQUIRED`, `VERI
 | T-34 | Phase 11: documents that match the code (`phase11-docs.patch`) | Antigravity / Claude | REVIEW_REQUIRED | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEMO_SCRIPT.md`, `WALKTHROUGH_QA.md` | T-33 | Patch applied, reconciled with Phase 10 facts, CI green, diagrams & links checked | Applied `phase11-docs.patch` as `4d08565`; reconciled `README.md` (5-min UptimeRobot + shared workspace free-hours warning) and `SECURITY.md` as `a5f4dac`. Pre-push checks: `typecheck`/`build` pass, `186/186` Vitest, local contract `65 passed in 4.93s`, `selftest_evals.py` honest `50/50` (8 bad agents caught), secret scan clean. CI run `51421431844` **success** (`2m22s`). On `github.com`: all 3 `ARCHITECTURE.md` Mermaid iframes loaded (`HTTP 200`, `is-render-ready`, `errorVisible: 0`), `README.md` CI badge (`CI \| passing`), 3 images (`HTTP 200`), and 19 markdown links verified. |
 | T-28 | Two practice interviews | Priyam | READY | none | none | The three brief questions answered without notes | none yet |
 
-**Critical bugs:** none known. The full checklist with evidence is in [SCORECARD.md](SCORECARD.md).
+**Critical bugs:** none known. The full checklist with evidence is in [SCORECARD.md](../SCORECARD.md).
 
 ## Manual actions for Priyam
 
