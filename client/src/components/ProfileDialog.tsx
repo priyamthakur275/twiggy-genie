@@ -196,7 +196,9 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
           </>
         ) : (
           <p className="text-[0.95rem] text-soft">
-            Password changes are turned off for demo, guest and test accounts.
+            {isGuestEmail(user.email)
+              ? "This is a guest account. It ends after 24 hours, or when you log out. Its orders and chats do not move to a new account."
+              : "Password changes are turned off for demo and test accounts."}
           </p>
         )}
       </div>

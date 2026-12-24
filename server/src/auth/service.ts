@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, isNull, like, lt, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, like, lt, ne, notExists, or } from "drizzle-orm";
 import {
   CITY_TEST_LOCATIONS,
   isGuestEmail,
@@ -54,13 +54,13 @@ export interface AuthContext {
 
 /** Logins of the website itself. They end with Log out, so they are not in the list of assistant tokens. */
 const WEBSITE_LOGIN_LABELS = new Set(["session-signup", "session-login", "session-guest"]);
-/** Server-issued login tokens that may manage assistant tokens (includes eval-token for automated test users). */
-const TOKEN_MANAGER_LABELS = new Set([...WEBSITE_LOGIN_LABELS, "eval-token"]);
+/** Server-issued login tokens that may change the profile and manage assistant tokens (eval-token is the only login that a test user has). */
+const ACCOUNT_MANAGER_LABELS = new Set([...WEBSITE_LOGIN_LABELS, "eval-token"]);
 
 export const MAX_ASSISTANT_TOKENS = 10;
 
-export function canManageTokens(tokenLabel: string): boolean {
-  return TOKEN_MANAGER_LABELS.has(tokenLabel);
+export function canManageAccount(tokenLabel: string): boolean {
+  return ACCOUNT_MANAGER_LABELS.has(tokenLabel);
 }
 
 export function isWebsiteLoginLabel(tokenLabel: string): boolean {
@@ -400,6 +400,10 @@ const GUEST_TTL_MS = 24 * 60 * 60 * 1000;
 const GUEST_CLEANUP_AGE_MS = 2 * 24 * 60 * 60 * 1000;
 const GUEST_CLEANUP_BATCH = 20;
 
+/**
+ * Removes a few guests whose demo is over. A guest whose assistant still has a working token stays,
+ * or Claude Desktop would stop working before the date that the Connect page has promised.
+ */
 export async function cleanupOldGuests(db: DbClient): Promise<number> {
   const cutoff = new Date(Date.now() - GUEST_CLEANUP_AGE_MS);
   try {
@@ -411,7 +415,13 @@ export async function cleanupOldGuests(db: DbClient): Promise<number> {
           and(
             like(users.email, "%@guest.twiggy.local"),
             eq(users.isEvalUser, false),
-            lt(users.createdAt, cutoff)
+            lt(users.createdAt, cutoff),
+            notExists(
+              tx
+                .select({ id: apiTokens.id })
+                .from(apiTokens)
+                .where(and(eq(apiTokens.userId, users.id), isNull(apiTokens.revokedAt), or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, new Date()))))
+            )
           )
         )
         .orderBy(asc(users.createdAt))
@@ -516,7 +526,7 @@ export async function issueNamedToken(
           or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, new Date()))
         )
       );
-    const activeCount = activeRows.filter((t) => !TOKEN_MANAGER_LABELS.has(t.label)).length;
+    const activeCount = activeRows.filter((t) => !ACCOUNT_MANAGER_LABELS.has(t.label)).length;
     if (activeCount >= MAX_ASSISTANT_TOKENS) {
       throw new AuthError(
         `You can have at most ${MAX_ASSISTANT_TOKENS} working assistant tokens. Cancel one on the Connect page first.`,
@@ -558,7 +568,7 @@ export async function listAssistantTokens(db: DbClient, userId: string) {
     .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt), or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, new Date()))))
     .orderBy(desc(apiTokens.createdAt));
   return rows
-    .filter((t) => !TOKEN_MANAGER_LABELS.has(t.label))
+    .filter((t) => !ACCOUNT_MANAGER_LABELS.has(t.label))
     .map((t) => ({
       id: t.id,
       label: t.label,

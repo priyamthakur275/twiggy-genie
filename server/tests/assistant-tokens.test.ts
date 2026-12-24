@@ -175,3 +175,18 @@ it("logout still ends only its own login token and leaves other logins and assis
   await request(app).get("/api/cart").set("Authorization", `Bearer ${signup.body.token}`).expect(200);
   await request(app).get("/api/cart").set("Authorization", `Bearer ${assistant.body.token}`).expect(200);
 });
+
+it("does not let an assistant's token change the diet or the allergies", async () => {
+  const call = await person();
+  const { token } = (await call("post", "/auth/tokens")).body;
+  const change = (as: string) =>
+    request(app).patch("/api/profile").set("Authorization", `Bearer ${as}`).send({ allergens: [], diet: "nonveg" });
+  const refused = await change(token);
+  expect(refused.status).toBe(403);
+  expect(refused.body.error).toBe("LOGIN_REQUIRED");
+  expect((await call("get", "/auth/me")).body.profile.diet).toBe("veg");
+
+  // The contest's own test users have no other login.
+  const { body } = await request(app).post("/api/eval/token").send({ diet: "veg", allergens: ["peanut"], city: "Pune", budget: 400 });
+  await change(body.token).expect(200);
+});

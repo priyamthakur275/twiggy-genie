@@ -39,3 +39,5 @@
 - 24 Dec 2026, Claude: full eval on the live site (`fecfb9d`): 48 of 50, 0 rules broken. Afterwards, search ignores "plain".
 - 24 Dec 2026, Claude: Genie opens beside every page with suggestions for that page. Real food photos with credits. Menus show one photo for each kind of dish.
 - 24 Dec 2026, Claude: checked the live release `d0e63cb` and updated the documents. Genie no longer suggests a question that was already asked.
+- 24 Dec 2026, Antigravity: safer assistant tokens, a private guest for every demo, and changing the password (`833e224`, `09854a5`, `f63665f`).
+- 24 Dec 2026, Claude: reviewed that batch and fixed two problems. A guest's assistant keeps working until its token ends, and an assistant cannot change the food profile.

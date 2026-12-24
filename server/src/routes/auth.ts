@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
   ChangePasswordRequestSchema,
@@ -11,7 +11,7 @@ import {
 import type { DbClient } from "../db/index.js";
 import {
   authenticateBearerToken,
-  canManageTokens,
+  canManageAccount,
   changeUserPassword,
   createGuestUser,
   isPasswordChangeAllowedForUser,
@@ -174,7 +174,14 @@ export function createAuthRouter(db: DbClient): Router {
     });
   });
 
-  router.patch("/profile", requireAuth, async (req, res, next) => {
+  /** An assistant may order food, but it may not manage the account. */
+  const requireLogin = (message: string): RequestHandler => (req, res, next) => {
+    if (canManageAccount(req.auth!.tokenLabel)) return next();
+    res.status(403).json({ error: "LOGIN_REQUIRED", message });
+  };
+  const requireTokenManager = requireLogin("Log in on the website to create, list or cancel assistant tokens.");
+
+  router.patch("/profile", requireAuth, requireLogin("Log in on the website to change your food profile."), async (req, res, next) => {
     try {
       const parsed = UpdateProfileSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -191,21 +198,6 @@ export function createAuthRouter(db: DbClient): Router {
       next(err);
     }
   });
-
-  function requireTokenManager(
-    req: import("express").Request,
-    res: import("express").Response,
-    next: import("express").NextFunction
-  ) {
-    if (!canManageTokens(req.auth!.tokenLabel)) {
-      res.status(403).json({
-        error: "LOGIN_REQUIRED",
-        message: "Log in on the website to create, list or cancel assistant tokens.",
-      });
-      return;
-    }
-    next();
-  }
 
   router.post("/auth/tokens", requireAuth, requireTokenManager, async (req, res, next) => {
     try {

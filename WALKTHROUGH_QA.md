@@ -148,7 +148,7 @@ The tools and the safety rules would stay the same.
 
 ### 20. How did you use AI to build this?
 
-I worked with two AI tools. Antigravity wrote the first version and did the first deployments. Claude reviewed it, found bugs, wrote the outside tests and later many features. From 24 December, Antigravity is implementing the weakness fixes on a separate branch, and Claude reviews each batch afterwards. I chose what to build, tested it myself and approved every release.
+I worked with two AI tools. Antigravity wrote the first version and did the first deployments. Claude reviewed it, found bugs, wrote the outside tests and later many features. On 24 December I listed the weaknesses. Antigravity fixes them in batches, and Claude tries to break each batch before I release it. In the first one it found two more problems. I chose what to build, tested it myself and approved every release.
 
 What I learned: do not trust one AI's "it works". The second AI kept finding real bugs in work that had passed its own tests.
 
@@ -232,7 +232,7 @@ The status is worked out from the time since the order was placed, one minute fo
 
 ### 34. Somebody steals a token. What can they do?
 
-They can use the account like its owner: read the profile, change the cart and place orders that fit the rules. They cannot see the password, reach another user, or create, list or cancel tokens (assistant tokens get `403 LOGIN_REQUIRED` on `/api/auth/tokens`).
+They can read the profile, change the cart and place orders that fit the rules. They cannot see the password, reach another user, switch off the allergies, or create, list or cancel tokens. Those need a login on the website.
 
 A token from the Connect page lasts 1, 7 (default) or 30 days. The Connect page lists every working assistant token (up to 10 per user) and can cancel each one at once. The next step would be tokens with fewer rights, for example "search only".
 

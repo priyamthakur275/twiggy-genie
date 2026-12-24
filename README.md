@@ -76,7 +76,7 @@ There are no real payments, restaurants, riders or maps. Deliveries are simulate
 |---|---|---|
 | `demo@twiggy.app` | `TwiggyDemo!2026` | Bengaluru, vegetarian, no peanut, ₹500 budget |
 
-Pressing **Try the demo** creates a private 24-hour guest account (`guest_<uuid>@guest.twiggy.local`) with the same starting profile, so visitors never see each other's cart, chats or orders. Guests older than 2 days are cleaned up automatically (up to 20 per new guest). The `demo@twiggy.app` login above stays active for judges; its cart and chats are reset on each deploy while its orders are kept.
+Pressing **Try the demo** creates a private 24-hour guest account (`guest_<uuid>@guest.twiggy.local`) with the same starting profile, so visitors never see each other's cart, chats or orders. Guests older than 2 days are removed automatically, except when their assistant still has a working token. The `demo@twiggy.app` login above stays active for judges; its cart and chats are reset on each deploy while its orders are kept.
 
 Automated tests should use [`POST /api/eval/token`](#getting-a-bearer-token), which creates a new user every time.
 
@@ -241,7 +241,7 @@ The website uses these. All paths start with `/api`. All need a bearer token, ex
 |---|---|
 | Health | `GET /health` |
 | Account | `POST /auth/signup`, `POST /auth/login`, `POST /auth/demo`, `POST /auth/password`, `POST /auth/logout`, `GET /auth/me`, `PATCH /profile` |
-| Tokens | `POST /eval/token`, `POST /auth/tokens`, `GET /auth/tokens`, `DELETE /auth/tokens/:id` (website logins and `eval-token` only; reserved labels refused; max 10 active assistant tokens) |
+| Tokens | `POST /eval/token`, `POST /auth/tokens`, `GET /auth/tokens`, `DELETE /auth/tokens/:id` (website logins and test users only; reserved labels refused; max 10 active assistant tokens) |
 | Restaurants | `GET /restaurants` (filters as in `search_restaurants`), `GET /restaurants/:id/menu` |
 | Cart | `GET /cart`, `DELETE /cart`, `POST /cart/items`, `PATCH /cart/items/:dishId`, `DELETE /cart/items/:dishId` |
 | Orders | `POST /orders/preview`, `POST /orders`, `GET /orders`, `GET /orders/:id`, `GET /orders/:id/stream`, `POST /orders/:id/cancel`, `POST /orders/:id/reorder` |
@@ -297,7 +297,7 @@ npm test
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **20 test files, 253 passed (253)** (includes group-order, Genie, and provider tests).
+- `npm test`: **22 test files, 273 passed (273)** (includes group-order, Genie, and provider tests).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -314,7 +314,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **46 passed**. See [tests/browser/README.md](tests/browser/README.md).
+A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **47 passed**. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 
@@ -398,4 +398,4 @@ Priyam built this alone with two AI tools: Antigravity for the first version, an
 - Not tested: Cursor, Firefox, real phones and a screen reader.
 - The rate limit for each visitor was not tested from two networks at the same time.
 - Allergens come from the contest dataset. They are not medical advice.
-- The latest live evaluation remains **48 of 50 on `fecfb9d`**; it has not been repeated on the `fix/weaknesses` branch.
+- The 48 of 50 in the live evaluation belongs to `fecfb9d`. It was not repeated on later versions.

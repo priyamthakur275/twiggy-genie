@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { getActiveDataDir, loadEnv } from "../src/config/env.js";
 import { createDbConnection, type DbConnection } from "../src/db/index.js";
+import { cleanupOldGuests } from "../src/auth/service.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { DEMO_ACCOUNT, seedDataset } from "../src/db/seed.js";
 
@@ -184,6 +185,9 @@ it("removes old guests (even with orders) while sparing new guests, normal users
     [[oldGuest.user.id, normal.body.user.id, evalMe.body.user.id], DEMO_ACCOUNT.email]
   );
 
+  // After three days, a guest's 24-hour login has ended.
+  await conn.pool.query("UPDATE api_tokens SET expires_at = NOW() - INTERVAL '2 days' WHERE user_id = $1", [oldGuest.user.id]);
+
   // Trigger cleanup by creating a new guest.
   await createGuest();
 
@@ -271,4 +275,23 @@ it("limits new guests to 20 per minute from one address with a clear message", a
   const blocked = await request(limitedApp).post("/api/auth/demo");
   expect(blocked.status).toBe(429);
   expect(blocked.body.message.toLowerCase()).toContain("guest");
+});
+
+it("keeps an old guest whose assistant still has a working token, and removes the guest afterwards", async () => {
+  const guest = await createGuest();
+  const { body: assistant } = await request(app)
+    .post("/api/auth/tokens")
+    .set("Authorization", `Bearer ${guest.token}`)
+    .send({ label: "Claude Desktop", expires_in_days: 7 })
+    .expect(201);
+  await conn.pool.query("UPDATE users SET created_at = NOW() - INTERVAL '3 days' WHERE id = $1", [guest.user.id]);
+  await conn.pool.query("UPDATE api_tokens SET expires_at = NOW() - INTERVAL '2 days' WHERE user_id = $1 AND label = 'session-guest'", [guest.user.id]);
+
+  await cleanupOldGuests(conn.db);
+  await request(app).get("/api/cart").set("Authorization", `Bearer ${assistant.token}`).expect(200);
+
+  await conn.pool.query("UPDATE api_tokens SET revoked_at = NOW() WHERE user_id = $1", [guest.user.id]);
+  await cleanupOldGuests(conn.db);
+  const { rows } = await conn.pool.query("SELECT id FROM users WHERE id = $1", [guest.user.id]);
+  expect(rows).toHaveLength(0);
 });

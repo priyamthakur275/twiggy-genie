@@ -379,7 +379,8 @@ export function App() {
   const withSlip = hasSlip && (!beside || view === "cart");
   const tab = view === "menu" ? "browse" : view;
   const firstName = user.name.split(" ")[0]!;
-  const isGuest = isGuestEmail(user.email);
+  // A guest who has typed a name is greeted by it.
+  const isGuest = isGuestEmail(user.email) && user.name === "Guest";
   const openProfile = () => setProfileOpen(true);
 
   return (
