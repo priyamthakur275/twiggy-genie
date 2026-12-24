@@ -1,12 +1,14 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import type { LanguageModel } from "ai";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { isGuestEmail } from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
-import { chatSessions } from "../db/schema.js";
+import { auditEvents, chatSessions, users } from "../db/schema.js";
 import type { AppEnv } from "../config/env.js";
 import { createRequireAuth, extractBearerToken } from "../middleware/auth.js";
+import { matchQuickRequest } from "../agent/quick.js";
 import {
   deleteChatSessionForUser,
   getChatSessionForUser,
@@ -27,6 +29,36 @@ const ChatRequestSchema = z.object({
 });
 
 const UuidParamSchema = z.string().uuid();
+const GUEST_MAX_AI_MESSAGES = 40;
+const CHAT_AI_TURN_EVENT = "CHAT_AI_TURN";
+
+/** True when a validated chat request will call an AI model (excludes eval users, quick replies and Place order button). */
+function countsTowardAiLimit(req: import("express").Request): boolean {
+  if (req.auth?.user.is_eval_user) return false;
+  const body = req.body as z.infer<typeof ChatRequestSchema> | undefined;
+  if (!body || body.confirmation_id) return false;
+  return !matchQuickRequest(body.message);
+}
+
+/** Atomically reserves one of a guest's 40 total AI messages. Survives restarts and deleted chats. */
+async function consumeGuestAiTurn(db: DbClient, userId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+    const [row] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.userId, userId), eq(auditEvents.eventType, CHAT_AI_TURN_EVENT)));
+    if ((row?.count ?? 0) >= GUEST_MAX_AI_MESSAGES) return false;
+    await tx.insert(auditEvents).values({
+      userId,
+      eventType: CHAT_AI_TURN_EVENT,
+      severity: "info",
+      source: "agent",
+      details: {},
+    });
+    return true;
+  });
+}
 
 export interface ChatRouterOptions {
   modelOverride?: LanguageModel;
@@ -53,6 +85,81 @@ export function createChatRouter(
       message: "Too many chat messages. Please wait a minute and try again.",
     },
   });
+
+  // Second limit by network address so making new accounts cannot use up the day's AI quota.
+  const ipAiLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 40,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => !countsTowardAiLimit(req),
+    message: {
+      error: "RATE_LIMITED",
+      message:
+        "Too many AI chat messages from this address in 10 minutes. Please wait a while and try again — menus, search and the cart still work.",
+    },
+  });
+
+  const validateChatRequest: RequestHandler = async (req, res, next) => {
+    try {
+      const parsed = ChatRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message ?? "Invalid chat request.",
+          issues: parsed.error.issues,
+        });
+        return;
+      }
+      // Overwrite with trimmed/validated fields so later limiters see the exact values.
+      req.body = parsed.data;
+
+      // Check session ownership BEFORE rate-limiting AI quota or switching to text/event-stream.
+      if (parsed.data.session_id) {
+        const [owned] = await db
+          .select({ id: chatSessions.id })
+          .from(chatSessions)
+          .where(
+            and(
+              eq(chatSessions.id, parsed.data.session_id),
+              eq(chatSessions.userId, req.auth!.userId)
+            )
+          )
+          .limit(1);
+        if (!owned) {
+          res.status(404).json({
+            error: "SESSION_NOT_FOUND",
+            message: "Chat session not found.",
+          });
+          return;
+        }
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  const guestAiLimit: RequestHandler = async (req, res, next) => {
+    try {
+      if (!countsTowardAiLimit(req) || !isGuestEmail(req.auth!.user.email)) {
+        next();
+        return;
+      }
+      const allowed = await consumeGuestAiTurn(db, req.auth!.userId);
+      if (!allowed) {
+        res.status(429).json({
+          error: "GUEST_AI_LIMIT",
+          message:
+            "You have used all 40 guest AI messages. Create a free account to keep chatting — menus, search and the cart still work.",
+        });
+        return;
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
 
   router.get("/chat/sessions", requireAuth, async (req, res, next) => {
     try {
@@ -105,40 +212,9 @@ export function createChatRouter(
    * POST /api/chat (H-10 SSE contract)
    * Events: session, text, tool_call, tool_result, done, error
    */
-  router.post("/chat", requireAuth, chatLimiter, async (req, res, next) => {
+  router.post("/chat", requireAuth, chatLimiter, validateChatRequest, ipAiLimiter, guestAiLimit, async (req, res, next) => {
     try {
-      const parsed = ChatRequestSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: "VALIDATION_ERROR",
-          message: parsed.error.issues[0]?.message ?? "Invalid chat request.",
-          issues: parsed.error.issues,
-        });
-        return;
-      }
-
-      // Check session ownership BEFORE switching to text/event-stream so
-      // foreign session_ids return a clean HTTP 404 (H-10).
-      if (parsed.data.session_id) {
-        const [owned] = await db
-          .select({ id: chatSessions.id })
-          .from(chatSessions)
-          .where(
-            and(
-              eq(chatSessions.id, parsed.data.session_id),
-              eq(chatSessions.userId, req.auth!.userId)
-            )
-          )
-          .limit(1);
-        if (!owned) {
-          res.status(404).json({
-            error: "SESSION_NOT_FOUND",
-            message: "Chat session not found.",
-          });
-          return;
-        }
-      }
-
+      const data = req.body as z.infer<typeof ChatRequestSchema>;
       const rawToken = extractBearerToken(req.headers.authorization);
       if (!rawToken) {
         res.status(401).json({
@@ -174,9 +250,9 @@ export function createChatRouter(
         auth: req.auth!,
         rawToken,
         mcpUrl,
-        message: parsed.data.message,
-        sessionId: parsed.data.session_id,
-        confirmationId: parsed.data.confirmation_id,
+        message: data.message,
+        sessionId: data.session_id,
+        confirmationId: data.confirmation_id,
         modelOverride: options.modelOverride,
         maxSteps: options.maxSteps,
         emit,
