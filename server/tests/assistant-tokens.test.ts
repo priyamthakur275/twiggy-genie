@@ -59,3 +59,119 @@ it("never lists or cancels another person's token", async () => {
   await one("get", "/cart", token).expect(200);
   await request(app).get("/api/auth/tokens").expect(401);
 });
+
+it("refuses reserved token labels regardless of case or surrounding spaces", async () => {
+  const call = await person();
+  const reserved = [
+    "session-login",
+    "session-signup",
+    "session-guest",
+    "session-custom",
+    "SESSION-LOGIN",
+    "  Session-Login ",
+    "eval-token",
+    "  Eval-Token  ",
+  ];
+  for (const label of reserved) {
+    const res = await request(app)
+      .post("/api/auth/tokens")
+      .set("Authorization", `Bearer ${await (async () => {
+        const { body } = await request(app)
+          .post("/api/auth/signup")
+          .send({ name: "Asha", email: `reserved-${Date.now()}-${++people}@example.com`, password: "Testing!2026x", city: "Bengaluru", diet: "veg", allergens: [], default_budget: 500 });
+        return body.token;
+      })()}`)
+      .send({ label });
+    expect(res.status, `label=${JSON.stringify(label)}`).toBe(400);
+  }
+  expect((await call("get", "/auth/tokens")).body.tokens).toEqual([]);
+});
+
+it("blocks assistant tokens from creating, listing or cancelling tokens with 403 LOGIN_REQUIRED", async () => {
+  const call = await person();
+  const { token: assistantToken } = (await call("post", "/auth/tokens")).body;
+  const { id } = (await call("get", "/auth/tokens")).body.tokens[0];
+
+  const createRes = await call("post", "/auth/tokens", assistantToken);
+  expect(createRes.status).toBe(403);
+  expect(createRes.body.error).toBe("LOGIN_REQUIRED");
+  expect(createRes.body.message.toLowerCase()).toContain("website");
+
+  const listRes = await call("get", "/auth/tokens", assistantToken);
+  expect(listRes.status).toBe(403);
+  expect(listRes.body.error).toBe("LOGIN_REQUIRED");
+  expect(listRes.body.message.toLowerCase()).toContain("website");
+
+  const deleteRes = await call("delete", `/auth/tokens/${id}`, assistantToken);
+  expect(deleteRes.status).toBe(403);
+  expect(deleteRes.body.error).toBe("LOGIN_REQUIRED");
+  expect(deleteRes.body.message.toLowerCase()).toContain("website");
+
+  // Still works on normal API routes
+  await call("get", "/cart", assistantToken).expect(200);
+});
+
+it("still allows an eval token to create, list and cancel assistant tokens", async () => {
+  const { body: evalAuth } = await request(app)
+    .post("/api/eval/token")
+    .send({ diet: "veg", allergens: [], city: "Bengaluru", budget: 500 })
+    .expect(200);
+  const evalToken: string = evalAuth.token;
+
+  expect((await request(app).get("/api/auth/tokens").set("Authorization", `Bearer ${evalToken}`)).body.tokens).toEqual([]);
+  const created = await request(app)
+    .post("/api/auth/tokens")
+    .set("Authorization", `Bearer ${evalToken}`)
+    .send({ label: "MCP client", expires_in_days: 7 })
+    .expect(201);
+  expect(created.body.token).toMatch(/^twg_/);
+
+  const list = await request(app).get("/api/auth/tokens").set("Authorization", `Bearer ${evalToken}`).expect(200);
+  expect(list.body.tokens).toHaveLength(1);
+  const id = list.body.tokens[0].id;
+
+  await request(app).delete(`/api/auth/tokens/${id}`).set("Authorization", `Bearer ${evalToken}`).expect(200);
+  await request(app).get("/api/cart").set("Authorization", `Bearer ${created.body.token}`).expect(401);
+});
+
+it("allows at most 10 working assistant tokens per user and returns 409 on the 11th", async () => {
+  const call = await person();
+  const created: Array<{ id: string; token: string }> = [];
+  for (let i = 1; i <= 10; i++) {
+    const res = await call("post", "/auth/tokens").expect(201);
+    created.push(res.body);
+  }
+  const eleventh = await call("post", "/auth/tokens");
+  expect(eleventh.status).toBe(409);
+  expect(eleventh.body.message).toMatch(/10/);
+
+  const list = await call("get", "/auth/tokens").expect(200);
+  expect(list.body.tokens).toHaveLength(10);
+
+  // Cancelling one frees a slot
+  await call("delete", `/auth/tokens/${list.body.tokens[0].id}`).expect(200);
+  await call("post", "/auth/tokens").expect(201);
+});
+
+it("logout still ends only its own login token and leaves other logins and assistant tokens working", async () => {
+  const email = `logout-scope-${Date.now()}-${++people}@example.com`;
+  const signup = await request(app)
+    .post("/api/auth/signup")
+    .send({ name: "Asha", email, password: "Testing!2026x", city: "Bengaluru", diet: "veg", allergens: [], default_budget: 500 })
+    .expect(201);
+  const login = await request(app)
+    .post("/api/auth/login")
+    .send({ email, password: "Testing!2026x" })
+    .expect(200);
+  const assistant = await request(app)
+    .post("/api/auth/tokens")
+    .set("Authorization", `Bearer ${login.body.token}`)
+    .send({ label: "Desktop" })
+    .expect(201);
+
+  await request(app).post("/api/auth/logout").set("Authorization", `Bearer ${login.body.token}`).expect(200);
+
+  await request(app).get("/api/cart").set("Authorization", `Bearer ${login.body.token}`).expect(401);
+  await request(app).get("/api/cart").set("Authorization", `Bearer ${signup.body.token}`).expect(200);
+  await request(app).get("/api/cart").set("Authorization", `Bearer ${assistant.body.token}`).expect(200);
+});

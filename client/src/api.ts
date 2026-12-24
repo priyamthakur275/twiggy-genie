@@ -387,10 +387,10 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  createMcpToken: (label = "External MCP client") =>
+  createMcpToken: (label = "External MCP client", expiresInDays = 7) =>
     apiFetch<{ token: string; token_prefix: string; expires_at: string }>(
       "/api/auth/tokens",
-      { method: "POST", body: JSON.stringify({ label }) }
+      { method: "POST", body: JSON.stringify({ label, expires_in_days: expiresInDays }) }
     ),
 
   listMcpTokens: () => apiFetch<{ tokens: McpToken[] }>("/api/auth/tokens"),

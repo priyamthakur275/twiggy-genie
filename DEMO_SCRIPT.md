@@ -36,7 +36,7 @@ The lines in quotes are ideas, not a speech. Say them in your own words, and onl
 
 1. Open the live site once, so that the free server wakes up. It can take up to a minute.
 2. Log in with **Try the demo** and empty the cart.
-3. Open Claude Desktop with Twiggy connected. A token from the **Connect** page lasts 30 days. A token from `/api/eval/token` lasts only 7.
+3. Open Claude Desktop with Twiggy connected. A token from the **Connect** page lasts 1, 7 (default) or 30 days. A token from `/api/eval/token` lasts only 7.
 4. Open the repository in your editor, with the files from the table below in tabs.
 5. Send one message to Genie. If the AI is busy, use the fallback at the end.
 

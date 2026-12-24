@@ -148,7 +148,7 @@ The tools and the safety rules would stay the same.
 
 ### 20. How did you use AI to build this?
 
-I worked with two AI tools. Antigravity wrote the first version and did the first deployments. Claude reviewed it, found bugs, wrote the outside tests and later many features. Since 24 December, only Claude works on the code. I chose what to build, tested it myself and approved every release.
+I worked with two AI tools. Antigravity wrote the first version and did the first deployments. Claude reviewed it, found bugs, wrote the outside tests and later many features. From 24 December, Antigravity is implementing the weakness fixes on a separate branch, and Claude reviews each batch afterwards. I chose what to build, tested it myself and approved every release.
 
 What I learned: do not trust one AI's "it works". The second AI kept finding real bugs in work that had passed its own tests.
 
@@ -232,9 +232,17 @@ The status is worked out from the time since the order was placed, one minute fo
 
 ### 34. Somebody steals a token. What can they do?
 
-They can use the account like its owner: read the profile, change the cart and place orders that fit the rules. They could also create another token for the same account. They cannot see the password or reach another user.
+They can use the account like its owner: read the profile, change the cart and place orders that fit the rules. They cannot see the password, reach another user, or create, list or cancel tokens (assistant tokens get `403 LOGIN_REQUIRED` on `/api/auth/tokens`).
 
-A token ends after 30 days at most. The Connect page lists tokens for assistants and can cancel each one. The next step would be tokens with fewer rights, for example "search only".
+A token from the Connect page lasts 1, 7 (default) or 30 days. The Connect page lists every working assistant token (up to 10 per user) and can cancel each one at once. The next step would be tokens with fewer rights, for example "search only".
+
+### 34a. What was the hidden-token bug, and how did you fix it?
+
+`POST /api/auth/tokens` accepted any label, and `listAssistantTokens` hid tokens labelled `session-login` or `session-signup`. A caller who chose `session-login` got a working token that never appeared on the Connect page. Worse, an assistant token could call `/api/auth/tokens` to create another hidden one.
+
+Now the server rejects reserved labels (`session-*` and `eval-token`, ignoring case and spaces) with `400`, blocks assistant tokens from all three `/api/auth/tokens` routes with `403 LOGIN_REQUIRED` (while keeping `eval-token` allowed for automated tests), and caps each user at 10 working assistant tokens (`409`).
+
+*Proof: `server/src/auth/service.ts`, `server/src/routes/auth.ts`, `server/tests/assistant-tokens.test.ts`.*
 
 ### 35. Can an order be cancelled and prepared at the same time?
 

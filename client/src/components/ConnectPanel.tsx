@@ -16,6 +16,7 @@ const TOOLS: Array<[name: string, does: string]> = [
 ];
 
 const CLIENTS = ["Claude Desktop", "Cursor", "Another assistant"] as const;
+const EXPIRY_OPTIONS = [1, 7, 30] as const;
 
 function setupFor(client: (typeof CLIENTS)[number], url: string, token: string) {
   const header = `Bearer ${token}`;
@@ -44,6 +45,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "n
 
 export function ConnectPanel() {
   const [client, setClient] = useState<(typeof CLIENTS)[number]>("Claude Desktop");
+  const [days, setDays] = useState<(typeof EXPIRY_OPTIONS)[number]>(7);
   const [token, setToken] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -69,7 +71,7 @@ export function ConnectPanel() {
   async function createToken() {
     setError(null);
     try {
-      setToken((await api.createMcpToken("Web app MCP token")).token);
+      setToken((await api.createMcpToken("Web app MCP token", days)).token);
       setCopied(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The token was not created. Try again.");
@@ -108,9 +110,27 @@ export function ConnectPanel() {
                 Your token is in the setup below. It is shown only now, so copy it before you leave this page.
               </p>
             ) : (
-              <button type="button" onClick={() => void createToken()} className={`${primaryButton} mt-3`}>
-                Create a token
-              </button>
+              <div className="mt-3 space-y-3">
+                <div>
+                  <p className="mb-1.5 text-[0.95rem] font-semibold">How long should it work?</p>
+                  <div role="group" aria-label="How long should it work?" className="flex flex-wrap gap-2">
+                    {EXPIRY_OPTIONS.map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={days === option}
+                        onClick={() => setDays(option)}
+                        className={chip(days === option)}
+                      >
+                        {option === 1 ? "1 day" : `${option} days`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button type="button" onClick={() => void createToken()} className={primaryButton}>
+                  Create a token
+                </button>
+              </div>
             )}
           </div>
         </li>

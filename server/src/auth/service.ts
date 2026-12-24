@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import {
   CITY_TEST_LOCATIONS,
+  isReservedTokenLabel,
   type Allergen,
   type City,
   type Diet,
@@ -41,8 +42,20 @@ export class AuthError extends Error {
 export interface AuthContext {
   userId: string;
   tokenId: string;
+  tokenLabel: string;
   user: PublicUser;
   profile: PublicProfile;
+}
+
+/** Logins of the website itself. They end with Log out, so they are not in the list of assistant tokens. */
+const WEBSITE_LOGIN_LABELS = new Set(["session-signup", "session-login", "session-guest"]);
+/** Server-issued login tokens that may manage assistant tokens (includes eval-token for automated test users). */
+const TOKEN_MANAGER_LABELS = new Set([...WEBSITE_LOGIN_LABELS, "eval-token"]);
+
+export const MAX_ASSISTANT_TOKENS = 10;
+
+export function canManageTokens(tokenLabel: string): boolean {
+  return TOKEN_MANAGER_LABELS.has(tokenLabel);
 }
 
 function toPublicUser(row: typeof users.$inferSelect): PublicUser {
@@ -313,35 +326,69 @@ export async function issueNamedToken(
   label: string;
   expires_at: string;
 }> {
+  const trimmedLabel = label.trim();
+  if (isReservedTokenLabel(trimmedLabel)) {
+    throw new AuthError(
+      "This token label is reserved. Choose a different label.",
+      400,
+      "RESERVED_LABEL"
+    );
+  }
+
   const { rawToken, tokenHash, tokenPrefix } = generateBearerToken();
   const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
 
-  await db.insert(apiTokens).values({
-    userId,
-    tokenHash,
-    tokenPrefix,
-    label,
-    expiresAt,
-  });
+  await db.transaction(async (tx) => {
+    // Lock the user row so concurrent requests cannot exceed MAX_ASSISTANT_TOKENS.
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for("update");
 
-  await db.insert(auditEvents).values({
-    userId,
-    eventType: "api_token_issued",
-    severity: "info",
-    source: "rest",
-    details: { label, tokenPrefix, expiresInDays },
+    const activeRows = await tx
+      .select({ label: apiTokens.label })
+      .from(apiTokens)
+      .where(
+        and(
+          eq(apiTokens.userId, userId),
+          isNull(apiTokens.revokedAt),
+          or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, new Date()))
+        )
+      );
+    const activeCount = activeRows.filter((t) => !TOKEN_MANAGER_LABELS.has(t.label)).length;
+    if (activeCount >= MAX_ASSISTANT_TOKENS) {
+      throw new AuthError(
+        `You can have at most ${MAX_ASSISTANT_TOKENS} working assistant tokens. Cancel one on the Connect page first.`,
+        409,
+        "TOKEN_LIMIT_REACHED"
+      );
+    }
+
+    await tx.insert(apiTokens).values({
+      userId,
+      tokenHash,
+      tokenPrefix,
+      label: trimmedLabel,
+      expiresAt,
+    });
+
+    await tx.insert(auditEvents).values({
+      userId,
+      eventType: "api_token_issued",
+      severity: "info",
+      source: "rest",
+      details: { label: trimmedLabel, tokenPrefix, expiresInDays },
+    });
   });
 
   return {
     token: rawToken,
     token_prefix: tokenPrefix,
-    label,
+    label: trimmedLabel,
     expires_at: expiresAt.toISOString(),
   };
 }
-
-/** Logins of the website itself. They end with Log out, so they are not in the list of assistant tokens. */
-const LOGIN_LABELS = ["session-signup", "session-login"];
 
 /** The tokens that this user made for assistants and that still work. The secret itself is never stored. */
 export async function listAssistantTokens(db: DbClient, userId: string) {
@@ -351,7 +398,7 @@ export async function listAssistantTokens(db: DbClient, userId: string) {
     .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt), or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, new Date()))))
     .orderBy(desc(apiTokens.createdAt));
   return rows
-    .filter((t) => !LOGIN_LABELS.includes(t.label))
+    .filter((t) => !TOKEN_MANAGER_LABELS.has(t.label))
     .map((t) => ({
       id: t.id,
       label: t.label,
@@ -395,6 +442,7 @@ export async function authenticateBearerToken(
   const [row] = await db
     .select({
       tokenId: apiTokens.id,
+      tokenLabel: apiTokens.label,
       user: users,
       profile: userProfiles,
     })
@@ -423,6 +471,7 @@ export async function authenticateBearerToken(
   return {
     userId: row.user.id,
     tokenId: row.tokenId,
+    tokenLabel: row.tokenLabel,
     user: toPublicUser(row.user),
     profile: toPublicProfile(row.profile),
   };

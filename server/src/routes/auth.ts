@@ -8,6 +8,7 @@ import {
 } from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
 import {
+  canManageTokens,
   issueNamedToken,
   listAssistantTokens,
   loginUser,
@@ -102,13 +103,28 @@ export function createAuthRouter(db: DbClient): Router {
     }
   });
 
-  router.post("/auth/tokens", requireAuth, async (req, res, next) => {
+  function requireTokenManager(
+    req: import("express").Request,
+    res: import("express").Response,
+    next: import("express").NextFunction
+  ) {
+    if (!canManageTokens(req.auth!.tokenLabel)) {
+      res.status(403).json({
+        error: "LOGIN_REQUIRED",
+        message: "Log in on the website to create, list or cancel assistant tokens.",
+      });
+      return;
+    }
+    next();
+  }
+
+  router.post("/auth/tokens", requireAuth, requireTokenManager, async (req, res, next) => {
     try {
       const parsed = CreateTokenRequestSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
         res.status(400).json({
           error: "VALIDATION_ERROR",
-          message: "Invalid token request payload.",
+          message: parsed.error.issues[0]?.message ?? "Invalid token request payload.",
           issues: parsed.error.issues,
         });
         return;
@@ -125,7 +141,7 @@ export function createAuthRouter(db: DbClient): Router {
     }
   });
 
-  router.get("/auth/tokens", requireAuth, async (req, res, next) => {
+  router.get("/auth/tokens", requireAuth, requireTokenManager, async (req, res, next) => {
     try {
       res.json({ tokens: await listAssistantTokens(db, req.auth!.userId) });
     } catch (err) {
@@ -133,7 +149,7 @@ export function createAuthRouter(db: DbClient): Router {
     }
   });
 
-  router.delete("/auth/tokens/:id", requireAuth, async (req, res, next) => {
+  router.delete("/auth/tokens/:id", requireAuth, requireTokenManager, async (req, res, next) => {
     try {
       const { userId } = req.auth!;
       const id = String(req.params.id);

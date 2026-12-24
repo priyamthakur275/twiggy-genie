@@ -304,8 +304,21 @@ export const EvalTokenRequestSchema = z.object({
 });
 export type EvalTokenRequest = z.infer<typeof EvalTokenRequestSchema>;
 
+export function isReservedTokenLabel(label: string): boolean {
+  const normalized = label.trim().toLowerCase();
+  return normalized.startsWith("session-") || normalized === "eval-token";
+}
+
 export const CreateTokenRequestSchema = z.object({
-  label: z.string().trim().min(1).max(100).default("MCP client token"),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .default("MCP client token")
+    .refine((label) => !isReservedTokenLabel(label), {
+      message: "This token label is reserved. Choose a different label.",
+    }),
   expires_in_days: z.number().int().min(1).max(90).optional().default(30),
 });
 
