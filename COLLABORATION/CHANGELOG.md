@@ -38,3 +38,4 @@
 - 24 Dec 2026, Claude: `tests/data/check_menus.py` (1,560 menus), restart test, REST API list, risk table and question 37.
 - 24 Dec 2026, Claude: full eval on the live site (`fecfb9d`): 48 of 50, 0 rules broken. Afterwards, search ignores "plain".
 - 24 Dec 2026, Claude: Genie opens beside every page with suggestions for that page. Real food photos with credits. Menus show one photo for each kind of dish.
+- 24 Dec 2026, Claude: checked the live release `d0e63cb` and updated the documents. Genie no longer suggests a question that was already asked.

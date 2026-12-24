@@ -1,6 +1,6 @@
 # Phase 2: product polish, missing states and browser checks
 
-24 December 2026, by Claude. Base: `fecfb9d`. Branch: `phase2/polish`. **Tested locally, not on the live site.**
+24 December 2026, by Claude. Base: `fecfb9d`. Branch: `phase2/polish`. Tested locally when this was written. **Live since 24 December, 4:22 PM, in `d0e63cb`.**
 
 ## Requirements
 

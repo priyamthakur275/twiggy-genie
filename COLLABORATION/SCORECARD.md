@@ -1,8 +1,20 @@
 # Scorecard: every official requirement
 
-Checked on 24 December 2026, by Claude. "Live" is commit `fecfb9d` on https://twiggy-genie-l5l6.onrender.com. Phase 2 and 3 are on the branch `phase3/submission` and **not live yet**.
+Checked on 24 December 2026, by Claude. The live site, https://twiggy-genie-l5l6.onrender.com, runs `d0e63cb` since 4:22 PM that day.
 
-Some live checks were made on an earlier commit. The row then names that commit. The whole contract suite last ran on the live link at `f2a258c`, not at `fecfb9d`.
+Most live checks, and the 50-case eval, were made earlier that day on `fecfb9d`. Other commits are named in their row. The whole contract suite last ran on the live link at `f2a258c`.
+
+### Check after the release
+
+Made on `d0e63cb`, on the live site, with two throwaway accounts and the shared demo account. No order was placed.
+
+- 401 without a token and with a wrong one, all eight tools, `ALLERGEN_VIOLATION` for a peanut dish, `CONFIRMATION_INVALID` for an invented confirmation
+- An assistant's token works, another user cannot cancel it (404), the owner can, and then it gives 401. The list never shows the token
+- "plain masala dosa" now finds masala dosa
+- Five messages with the real AI, in Hinglish and English. Every dish it named was compared with the dataset: vegetarian, no peanut, the right restaurant and price
+- Genie beside a menu with the real AI, and the food photos. The credits page and the offline page load
+
+This is not a second eval. The 48 of 50 belongs to `fecfb9d`.
 
 Each row has one status: Verified in production, Verified locally, Partly verified, Not implemented, Failed or Blocked.
 
@@ -28,7 +40,7 @@ This table gives no points, because only the judges can.
 | Every cart and order belongs to one user | Verified in production | 24 Dec: a second account got 404 for reading, tracking, streaming and cancelling two real orders, and could not use their confirmation |
 | A changed profile counts at once | Verified in production | 24 Dec: after a switch to veg, a chicken dish in the cart was refused at the summary. The new address appeared |
 | Wrong input refused | Verified in production | 24 Dec: unknown city, unknown diet and an empty sign-up gave 400 |
-| A token for an assistant can be cancelled | Verified locally | `assistant-tokens.test.ts`, 3 tests. Not live yet |
+| A token for an assistant can be cancelled | Verified in production | 24 Dec, `d0e63cb`: 200 before, 401 after. Another user got 404 |
 
 ## 2. Commerce API (15 points)
 
@@ -56,7 +68,7 @@ This table gives no points, because only the judges can.
 | One question when a request is vague | Verified in production | Live eval: 6 of 6 vague cases |
 | Backup models | Verified in production | Live eval: 3 of 220 calls were answered by a backup |
 | Summary, then a clear yes | Verified in production | "looks delicious!" orders nothing |
-| Tells the truth when the AI or the connection fails | Partly verified | Live on `fecfb9d`. The failures were tested locally with 64 tests, because they cannot be caused on the live site |
+| Tells the truth when the AI or the connection fails | Partly verified | Live. The failures were tested locally with 64 tests, because they cannot be caused on the live site |
 
 ## 5. Guardrails (15 points)
 
@@ -78,9 +90,9 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Public repository, live link, CI | Verified in production | CI green on `fecfb9d` |
+| Public repository, live link, CI | Verified in production | CI green on `d0e63cb` |
 | No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. None |
-| README, ARCHITECTURE with a diagram, SECURITY | Verified locally | Updated on this branch |
+| README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `d0e63cb` |
 | Tests | Verified locally | See the README for the counts. New: browser tests |
 | Commits across the days | Partly verified | 22, 23 and 24 December. More on 25 and 26 if there is real work |
 
@@ -97,7 +109,7 @@ This table gives no points, because only the judges can.
 | Requirement | Status | Evidence |
 |---|---|---|
 | Voice | Blocked | Needs a real microphone, Chrome and Priyam: [VOICE_TEST.md](VOICE_TEST.md). Messages and settings are tested with a stand-in |
-| Hinglish and Hindi | Verified in production | Hindi search live. Genie answered Hinglish live on 23 Dec. The three new sentences wait for the quota |
+| Hinglish and Hindi | Verified in production | Hindi search live. 24 Dec, `d0e63cb`: three Hinglish messages answered in Hinglish, all inside the profile and the price |
 | Group orders | Verified in production | 24 Dec, two throwaway users: 401 without login, 404 for a wrong code, own menus, live updates, a friend cannot change the host's dish or close the group |
 | Time of day and weather | Verified in production | 24 Dec: Bengaluru 24°C, Delhi 20°C, Chennai 29°C, from Open-Meteo. No invented weather when it is down: tested locally |
 

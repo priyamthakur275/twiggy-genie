@@ -411,14 +411,14 @@ def test_the_voice_language_is_kept_after_a_reload(person):
 # --- Genie beside every page ---
 
 
-def sent_message(p):
+def sent_message(p, tool="add_to_cart", result={"item_count": 1, "total_amount": 272}, says="It is in your cart."):
     """Notes what the page sends to Genie, and answers with a short text."""
     sent = []
     body = "".join(f"event: {name}\ndata: {json.dumps(data)}\n\n" for name, data in (
         ("session", {"session_id": "00000000-0000-0000-0000-000000000001"}),
-        ("tool_call", {"id": "1", "name": "add_to_cart", "args": {}}),
-        ("tool_result", {"id": "1", "name": "add_to_cart", "is_error": False, "data": {"item_count": 1, "total_amount": 272}}),
-        ("text", {"delta": "It is in your cart."}), ("done", {"message": "It is in your cart.", "tool_calls": 1, "latency_ms": 1, "usage": []})))
+        ("tool_call", {"id": "1", "name": tool, "args": {}}),
+        ("tool_result", {"id": "1", "name": tool, "is_error": False, "data": result}),
+        ("text", {"delta": says}), ("done", {"message": says, "tool_calls": 1, "latency_ms": 1, "usage": []})))
 
     def answer(route):
         sent.append(route.request.post_data_json["message"])
@@ -450,6 +450,18 @@ def test_genie_answers_beside_the_menu(person, width):
     # The same chat goes on on its own page.
     p.go("genie")
     assert p.page.get_by_text("It is in your cart.").first.is_visible()
+
+
+def test_genie_does_not_suggest_what_was_just_asked(person):
+    p = person(1440)
+    sent = sent_message(p, "get_menu", {}, "The vada is rated best.")
+    p.go("menu=R085")
+    asks = p.page.locator("ul[aria-label='Things to ask Genie here'] button:visible")
+    first, others = asks.first.inner_text(), asks.all_inner_texts()[1:]
+    asks.first.click()
+    p.page.wait_for_selector("ul[aria-label='Say next']")
+    assert sent == [first]
+    assert p.page.locator("ul[aria-label='Say next'] button").all_inner_texts() == others
 
 
 def test_the_genie_button_opens_and_gives_the_focus_back(person):

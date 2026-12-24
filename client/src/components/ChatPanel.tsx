@@ -384,7 +384,9 @@ export function ChatPanel(props: ChatPanelProps) {
   const next = !sending && !outdated && !error && lastReply?.role === "assistant" ? nextSteps(lastReply.tool_trace ?? []) : [];
   // While a summary waits for a yes, nothing else should ask for a tap.
   const waitsForYes = ["preview_order", "place_order"].includes((lastReply?.tool_trace ?? []).at(-1)?.name ?? "") && next.length === 0;
-  const offers = messages.length === 0 || sending || error || waitsForYes ? [] : next.length > 0 ? next : beside ? pageAsks.slice(0, 3) : [];
+  // A question that was already asked in this chat is not offered again.
+  const notAsked = pageAsks.filter((ask) => !messages.some((message) => message.role === "user" && message.content === ask));
+  const offers = messages.length === 0 || sending || error || waitsForYes ? [] : next.length > 0 ? next : beside ? notAsked.slice(0, 3) : [];
 
   const iconButton =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-soft hover:bg-steel hover:text-ink";

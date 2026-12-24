@@ -53,7 +53,7 @@ There are no real payments, restaurants, riders or maps. Deliveries are simulate
 | **M3** MCP server | Live | 8 tools at `/mcp` with typed input and output. The 65-test external client suite passes on the live link, and Claude Desktop has used all eight. It placed `ORD-72E17BAB84`, and it placed, tracked and cancelled `ORD-D9D54F5D76` ([record](docs/MCP_DEMO_EVIDENCE.md)) |
 | **M4** Genie | Live | Streaming chat, edits over several messages, one clarifying question when a request is vague, and a yes before every order |
 | **M5** Guardrails | Live | Allergies, diet, a second yes above the budget or ₹2,000, and restaurant descriptions that never reach the AI |
-| **M6** Evals | Run locally | 50 cases with real AI. [Results below](#eval-results) |
+| **M6** Evals | Run on the live site | 50 cases with real AI. [Results below](#eval-results) |
 | Genie without AI | Live | If every AI model is busy or out of free quota, Genie runs a plain search and says so. The button under an order summary can also place the order through the same MCP tool, with no AI. The button is **tested locally only** |
 | When an order is uncertain | Live | If the connection breaks while an order is placed, Genie asks the database. It says "pending" when nobody can know yet, and never orders again by itself. **The failures themselves were tested locally** |
 | **G1** Visible tool calls | Live | Every step Genie takes can be opened and read |
@@ -64,7 +64,7 @@ There are no real payments, restaurants, riders or maps. Deliveries are simulate
 | **Bonus** Time of day and weather | Live | Suggestions that fit the hour in India and the real weather in the city |
 | **Bonus** Voice | Built | Speak in English or Hindi and hear the reply. **Not proven yet** with a real microphone. Needs Chrome |
 | Website extras | Live | Favourites, one-tap reorder, sorting, a link for every menu, and a **Connect** page that sets up other assistants. The dataset has no photos, so the 46 food photos are free ones from Wikimedia Commons, shown as examples, with [credits](client/public/photos.html) |
-| Genie on every page | Live after the next release | It opens beside menus, the cart and orders, gets the name of the open restaurant, and offers the next step. **Tested locally** |
+| Genie on every page | Live | It opens beside menus, the cart and orders, gets the name of the open restaurant, and offers the next step |
 
 <img src="docs/images/menu-phone.jpg" width="300" alt="A restaurant menu on a phone, with dish pictures, menu sections and the cart bar">
 
@@ -312,7 +312,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **45 passed**. See [tests/browser/README.md](tests/browser/README.md).
+A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **46 passed**. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 

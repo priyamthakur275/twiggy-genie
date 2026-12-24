@@ -31,9 +31,10 @@ Only Priyam submits.
 
 ## Before submitting, in this order
 
-- [ ] Priyam approves the release of Phase 2 and 3
-- [ ] CI is green, and Render runs the same commit
-- [ ] After that deployment, in a private window on a laptop and a phone: demo login, search, cart, Genie, one order cancelled again, all eight tools
+- [x] Priyam released Phase 2, 3 and 4 as `d0e63cb`
+- [x] CI is green, and Render runs the same commit
+- [x] After that deployment: demo login, search, tokens, all eight tools, Genie with the real AI beside a menu
+- [ ] Priyam opens the site once on his own phone
 - [ ] Three screenshots of the Claude Desktop order. No token visible
 - [ ] Voice test in Chrome, [VOICE_TEST.md](VOICE_TEST.md). If it fails, the README says so
 - [ ] Two practice interviews
