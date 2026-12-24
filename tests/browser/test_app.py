@@ -1,0 +1,373 @@
+"""What a user sees and can do, checked in a real Chrome. No AI is called."""
+import re
+
+import pytest
+from conftest import BASE, DISHES, RESTAURANTS, WIDTHS, allowed
+
+PEOPLE = [
+    ("jain", (), "Mumbai"),
+    ("veg", ("dairy", "gluten"), "Delhi"),
+    ("nonveg", (), "Hyderabad"),
+]
+PLACES = ["home", "browse", "menu=R085", "genie", "cart", "orders", "connect"]
+MENU = {}
+for d in DISHES:
+    MENU.setdefault(d["restaurant_id"], []).append(d)
+CITY_NAMES = lambda city: {r["name"] for r in RESTAURANTS.values() if r["city"] == city}  # noqa: E731
+
+
+def shown_restaurants(p):
+    return p.page.locator("main li.card:visible button.text-xl").all_inner_texts()
+
+
+def set_profile(p, city=None, diet=None):
+    p.page.get_by_role("button", name="Change your food profile").click()
+    box = p.page.locator("dialog[open]")
+    if city:
+        box.get_by_label("City").select_option(city)
+        box.get_by_label("Delivery address").fill(f"12 Station Road, {city}")
+    if diet:
+        box.locator("label", has_text=diet).first.click()
+    box.get_by_role("button", name="Save changes").click()
+    p.page.wait_for_function("!document.querySelector('dialog[open]')")
+
+
+# --- Part C: three different people ---
+
+
+@pytest.mark.parametrize("diet,allergens,city", PEOPLE)
+def test_everything_shown_fits_the_person(person, diet, allergens, city):
+    p = person(1440, diet, allergens, city)
+    p.go("home")
+    home = p.text()
+    assert "Order again" not in home, "a new user has no past orders"
+    assert set(shown_restaurants(p)) <= CITY_NAMES(city)
+    p.go("browse")
+    names = shown_restaurants(p)
+    assert names and set(names) <= CITY_NAMES(city)
+    checked = 0
+    for place in [r for r in RESTAURANTS.values() if r["city"] == city and r["is_open"]][:6]:
+        p.go(f"menu={place['id']}")
+        rows = p.page.locator("section[aria-labelledby=menu-title] li:has(button[aria-label^='Add '])")
+        for row in rows.all_inner_texts():
+            price = int(re.search(r"₹([\d,]+)", row)[1].replace(",", ""))
+            same = [d for d in MENU[place["id"]] if d["name"] in row.split("\n") and d["price"] == price]
+            assert same and any(allowed(d, diet, list(allergens)) for d in same), f"{place['id']}: {row!r}"
+            checked += 1
+    assert checked > 10
+
+
+@pytest.mark.parametrize("diet,allergens,city", PEOPLE)
+def test_every_dish_the_server_returns_fits(person, diet, allergens, city):
+    p, by_id = person(1440, diet, allergens, city), {d["id"]: d for d in DISHES}
+    seen = 0
+    for place in [r for r in RESTAURANTS.values() if r["city"] == city]:
+        for dish in p.api(f"/restaurants/{place['id']}/menu")["dishes"]:
+            assert allowed(by_id[dish["dish_id"]], diet, list(allergens)), dish["name"]
+            seen += 1
+    assert seen > 20
+
+
+def test_home_follows_a_new_city_and_diet_without_a_reload(person):
+    p = person(1440, "nonveg", (), "Bengaluru")
+    p.go("home")
+    p.page.evaluate("window.__sameDocument = true")
+    set_profile(p, city="Chennai", diet="Jain")
+    p.page.wait_for_selector("text=Top rated in Chennai")
+    assert "jain" in p.text("section[aria-labelledby=home-title]").lower()
+    assert set(shown_restaurants(p)) <= CITY_NAMES("Chennai")
+    assert p.page.evaluate("window.__sameDocument") is True
+    p.go("browse")
+    assert "Restaurants in Chennai" in p.text()
+    assert set(shown_restaurants(p)) <= CITY_NAMES("Chennai")
+
+
+@pytest.mark.parametrize("place", ["home", "browse", "menu=R085"])
+def test_old_dishes_leave_the_screen_at_once(person, place):
+    """While the new answer is still on its way, no dish of the old diet may stay."""
+    p = person(1440, "nonveg", (), "Bengaluru")
+    p.go(place)
+    waiting = []
+    p.page.route(re.compile(r"/api/restaurants"), lambda r: waiting.append(r))
+    set_profile(p, diet="Jain")
+    p.page.wait_for_timeout(400)
+    left = p.page.locator("main li button[aria-label^='Add ']:visible, main li.card:has(button.text-xl):visible").count()
+    for r in waiting:
+        r.continue_()
+    p.page.unroute(re.compile(r"/api/restaurants"))
+    assert left == 0, f"{left} old cards are still shown"
+
+
+def test_genie_does_not_offer_old_dishes_after_a_diet_change(person):
+    p = person(1440, "nonveg", (), "Bengaluru")
+    dish = next(d for d in MENU["R085"] if d["veg_type"] == "veg" and not d["jain_friendly"])
+    found = {"restaurants": [{"restaurant_id": "R085", "name": "Sweet Corner 85", "dishes": [{**dish, "dish_id": dish["id"], "eta_minutes": 20}]}], "total": 1}
+    p.genie_replies(("session", {"session_id": "00000000-0000-0000-0000-000000000001"}), ("tool_call", {"id": "1", "name": "search_restaurants", "args": {}}),
+                    ("tool_result", {"id": "1", "name": "search_restaurants", "is_error": False, "data": found}),
+                    ("text", {"delta": "Here is one."}), ("done", {"message": "Here is one.", "tool_calls": 1, "latency_ms": 5}))
+    p.go("genie")
+    p.page.fill("#chat-input", "Show me something")
+    p.page.keyboard.press("Enter")
+    p.page.wait_for_selector("ul[aria-label='Dishes that Genie found'] li")
+    set_profile(p, diet="Jain")
+    p.page.wait_for_timeout(300)
+    assert p.page.locator("ul[aria-label='Dishes that Genie found'] li").count() == 0
+
+
+# --- Part D: one whole order ---
+
+
+def test_order_from_home_to_reorder(person):
+    p = person(1440, "veg", (), "Bengaluru")
+    p.go("home")
+    tile = p.page.locator("section[aria-label^='Under'] li").first
+    price = int(re.search(r"₹(\d+)", tile.inner_text())[1])
+    tile.locator("button[aria-label^='Add ']").click()
+    tile.locator("button[aria-label^='One more']").click()
+    p.page.wait_for_function("document.querySelector('header').innerText.includes('2 items')")
+    p.go("cart")
+    assert f"₹{price * 2}" in p.text("aside")
+    assert p.api("/cart")["total_amount"] == price * 2
+
+    order = p.order_from_cart()
+    assert len(p.api("/orders")["orders"]) == 1
+    p.go("home")
+    banner = p.page.locator("main button:has-text('Track')")
+    assert p.api("/orders")["orders"][0]["restaurant_name"] in banner.inner_text()
+    banner.click()
+    p.page.wait_for_selector(f"text={order}")
+    assert p.page.locator("li:has([role=status])", has_text=order).first.is_visible()
+
+    p.go("home")
+    assert p.page.locator("button[aria-label^='Reorder from']").count() == 1
+
+    p.go("orders")
+    p.page.get_by_role("button", name="Cancel order").first.click()
+    p.page.locator("dialog[open] button:has-text('Cancel order')").click()
+    p.page.wait_for_selector("text=Cancelled")
+    assert p.api("/orders")["orders"][0]["status"] == "CANCELLED"
+    p.go("home")
+    assert p.page.locator("main button:has-text('Track')").count() == 0
+    assert p.page.locator("button[aria-label^='Reorder from']").count() == 0, "a cancelled order is not a usual"
+
+
+def test_track_opens_the_order_of_the_banner(person):
+    """With two orders on their way, the older one must not be the one on the screen."""
+    p = person(375, "veg", (), "Bengaluru")
+    ids = []
+    for place in ("R085", "R001"):
+        dish = p.api(f"/restaurants/{place}/menu")["dishes"][0]
+        p.api("/cart/items", "POST", dish_id=dish["dish_id"], quantity=1)
+        ids.append(p.api("/orders", "POST", confirmation_id=p.api("/orders/preview", "POST")["confirmation_id"])["order_id"])
+    p.page.reload()
+    p.page.wait_for_selector("text=You have 2 orders in progress")
+    p.page.locator("main button:has-text('Track')").click()
+    p.page.wait_for_selector(f"text={ids[1]}")
+    assert p.page.locator(f"text={ids[1]}").first.bounding_box()["y"] < 700
+
+
+def test_reorder_checks_the_new_diet_and_allergies(person):
+    p = person(1440, "nonveg", (), "Bengaluru")
+    place = next(r for r in RESTAURANTS.values() if r["city"] == "Bengaluru" and r["is_open"]
+                 and any(d["veg_type"] == "nonveg" for d in MENU[r["id"]]) and any(allowed(d, "jain", []) for d in MENU[r["id"]]))
+    meat = next(d for d in MENU[place["id"]] if d["veg_type"] == "nonveg")
+    fine = next(d for d in MENU[place["id"]] if allowed(d, "jain", []))
+    for d in (meat, fine):
+        p.api("/cart/items", "POST", dish_id=d["id"], quantity=1)
+    p.api("/orders", "POST", confirmation_id=p.api("/orders/preview", "POST")["confirmation_id"])
+    p.page.reload()
+    p.page.wait_for_selector("#home-title")
+    set_profile(p, diet="Jain")
+    p.page.locator("button[aria-label^='Reorder from']").click()
+    p.page.wait_for_selector("text=Left out, because of your diet")
+    items = [i["dish_id"] for i in p.api("/cart")["items"]]
+    assert items == [fine["id"]]
+
+
+# --- Part E: sizes, keyboard, offline ---
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_no_overflow_and_no_jumps(person, width):
+    p = person(width, "veg", ("peanut",), "Bengaluru")
+    dish = p.api("/restaurants/R085/menu")["dishes"][0]
+    p.api("/cart/items", "POST", dish_id=dish["dish_id"], quantity=1)
+    bad = []
+    for place in PLACES:
+        p.page.goto("about:blank")
+        p.page.goto(f"{BASE}/#{place}")
+        p.page.wait_for_selector("header")
+        p.page.wait_for_timeout(900)
+        wide = p.page.evaluate("document.documentElement.scrollWidth - innerWidth")
+        jumps = round(p.page.evaluate("window.__jumps"), 3)
+        if wide > 0 or jumps > 0.02:
+            bad.append((place, "overflow", wide, "jumps", jumps))
+        p.page.mouse.wheel(0, 900)
+        p.page.wait_for_timeout(150)
+        assert p.page.locator("header").bounding_box()["y"] == 0, "the top bar stays in view"
+        assert p.page.locator("nav[aria-label=Main]:visible").count() == 1, "there is exactly one main menu"
+    assert bad == []
+
+
+def tab_to(page, name, limit=60):
+    for _ in range(limit):
+        page.keyboard.press("Tab")
+        here = page.evaluate("(document.activeElement.getAttribute('aria-label') || document.activeElement.innerText || '').trim()")
+        if re.search(name, here):
+            return here
+    raise AssertionError(f"Tab never reached {name}")
+
+
+def test_order_with_the_keyboard_only(person):
+    p = person(1440, "veg", (), "Bengaluru")
+    page = p.page
+    tab_to(page, "^Restaurants$")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#browse-title")
+    page.wait_for_selector("main li.card")
+    tab_to(page, "^Sweet Corner 85$")
+    ring = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+    assert ring != "none", "the focused element is visible"
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#menu-title")
+    tab_to(page, "^Add ")
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.querySelector('header').innerText.includes('1 item')")
+    # The button became a minus and a plus. The keyboard must still be in the same place.
+    assert re.search("One (more|less)", page.evaluate("document.activeElement.getAttribute('aria-label') || ''")), "focus was lost after Add"
+    p.go("cart")
+    tab_to(page, "^Review order$")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("button:has-text('Place order for')")
+    page.keyboard.press("Escape")
+    page.wait_for_selector("button:has-text('Review order')")
+    assert page.evaluate("document.activeElement.innerText") == "Review order", "Escape returns to the button"
+    page.keyboard.press("Enter")
+    page.wait_for_selector("button:has-text('Place order for')")
+    tab_to(page, "^Place order for", 5)
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#orders-title")
+    tab_to(page, "^Cancel order$")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("dialog[open]")
+    page.keyboard.press("Escape")
+    page.wait_for_function("!document.querySelector('dialog[open]')")
+    assert page.evaluate("document.activeElement.innerText") == "Cancel order"
+
+
+def test_profile_and_genie_with_the_keyboard_only(person):
+    p = person(1440)
+    page = p.page
+    tab_to(page, "food profile")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("dialog[open]")
+    for _ in range(25):
+        page.keyboard.press("Tab")
+        assert page.evaluate("!document.activeElement.closest('main') && !document.activeElement.closest('header')"), "Tab left the dialog"
+    page.keyboard.press("Escape")
+    page.wait_for_function("!document.querySelector('dialog[open]')")
+    assert "food profile" in page.evaluate("document.activeElement.getAttribute('aria-label')")
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("document.activeElement !== document.body")
+    p.genie_replies(("text", {"delta": "Hello there."}), ("done", {"message": "Hello there.", "tool_calls": 0, "latency_ms": 5}))
+    p.go("genie")
+    tab_to(page, "Message Genie|^$|Speak")
+    page.focus("#chat-input")
+    page.keyboard.type("Hi")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("text=Hello there.")
+    assert page.evaluate("document.activeElement.id") == "chat-input"
+
+
+@pytest.mark.parametrize("place", ["home", "browse", "menu=R085"])
+def test_a_failed_page_can_be_tried_again(person, place):
+    p = person(375)
+    p.page.route(re.compile(r"/api/restaurants"), lambda r: r.abort())
+    p.page.goto("about:blank")
+    p.page.goto(f"{BASE}/#{place}")
+    p.page.wait_for_selector("main [role=alert]")
+    p.page.unroute(re.compile(r"/api/restaurants"))
+    p.page.locator("main button:has-text('Try again')").click()
+    p.page.wait_for_selector("main li button[aria-label^='Add '], main li.card")
+    assert p.page.locator("main [role=alert]").count() == 0
+
+
+def test_offline_is_said_and_work_goes_on_afterwards(person):
+    p = person(375)
+    p.context.set_offline(True)
+    p.page.wait_for_selector("text=You are offline")
+    p.page.evaluate("location.hash='#browse'")
+    p.page.wait_for_selector("main button:has-text('Try again')")
+    p.context.set_offline(False)
+    p.page.wait_for_function("!document.body.innerText.includes('You are offline')")
+    p.page.wait_for_selector("main li.card", timeout=5000)
+
+
+def test_a_server_that_does_not_answer_is_not_a_logout(person):
+    p = person(375)
+    p.page.route("**/api/**", lambda r: r.abort())
+    p.page.reload()
+    p.page.wait_for_selector("button:has-text('Try again')")
+    assert p.page.locator("#password").count() == 0, "the login page is shown to a user who is logged in"
+    p.page.unroute("**/api/**")
+    p.page.locator("button:has-text('Try again')").click()
+    p.page.wait_for_selector("#home-title")
+
+
+def test_opening_the_site_without_a_connection_is_not_blank(person):
+    p = person(375)
+    p.page.evaluate("navigator.serviceWorker.ready.then(() => true)")
+    p.context.set_offline(True)
+    p.page.goto(BASE)
+    assert "offline" in p.page.inner_text("body").lower()
+    p.context.set_offline(False)
+
+
+def test_opening_hours_do_not_contradict_the_status(person):
+    p = person(1440)
+    p.go("menu=R085")
+    assert "Open now" in p.text()
+    p.go("browse")
+    closed = [r["name"] for r in RESTAURANTS.values() if r["city"] == "Bengaluru" and not r["is_open"]]
+    for name in closed:
+        card = p.page.locator("main li.card", has_text=name)
+        if card.count():
+            assert "Closed" in card.inner_text() and "Opens at" not in card.inner_text()
+
+
+def test_cart_buttons_keep_the_keyboard_focus(person):
+    p = person(1440)
+    dish = p.api("/restaurants/R085/menu")["dishes"][0]
+    p.api("/cart/items", "POST", dish_id=dish["dish_id"], quantity=1)
+    p.page.reload()
+    p.go("cart")
+    more = p.page.locator("aside button[aria-label^='One more']")
+    more.focus()
+    for total in (2, 3, 4):
+        p.page.keyboard.press("Enter")
+        p.page.wait_for_selector(f"aside [aria-label='Quantity {total}']")
+        assert "One more" in p.page.evaluate("document.activeElement.getAttribute('aria-label') || 'lost'")
+
+
+def test_a_token_for_an_assistant_can_be_cancelled(person):
+    p = person(1440)
+    p.go("connect")
+    before = p.page.locator("ul[aria-label='Your tokens'] li").count()
+    p.page.get_by_role("button", name="Create a token").click()
+    rows = p.page.locator("ul[aria-label='Your tokens'] li")
+    p.page.wait_for_function("n => document.querySelectorAll(\"ul[aria-label='Your tokens'] li\").length === n + 1", arg=before)
+    rows.first.get_by_role("button").click()
+    p.page.wait_for_function("n => document.querySelectorAll(\"ul[aria-label='Your tokens'] li\").length === n", arg=before)
+
+
+def test_genie_shows_real_steps_and_a_readable_error(person):
+    p = person(375)
+    p.genie_replies(("session", {"session_id": "00000000-0000-0000-0000-000000000001"}), ("tool_call", {"id": "1", "name": "view_cart", "args": {}}),
+                    ("tool_result", {"id": "1", "name": "view_cart", "is_error": False, "data": {"item_count": 0}}),
+                    ("error", {"code": "MODEL_BUSY", "message": "The AI model is temporarily busy due to high demand. Please try again in a moment."}))
+    p.go("genie")
+    p.page.fill("#chat-input", "What is in my cart?")
+    p.page.keyboard.press("Enter")
+    p.page.wait_for_selector("text=The AI model is temporarily busy")
+    assert re.search(r"Checked your cart, 0 items\s+(under )?\d+\.\d s", p.text())
+    assert p.page.get_by_role("button", name="Try again").count() == 1
