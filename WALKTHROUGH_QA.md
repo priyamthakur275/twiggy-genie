@@ -200,6 +200,54 @@ While testing this, I found that one lost database connection could stop the who
 
 Voice with a real microphone, Cursor, and heavy use. The words of the AI can also still be wrong. What it says is checked only by evals, and what it *does* is checked by code.
 
+### 29. How does a bearer token work here?
+
+It is a random secret of 32 bytes. The user sends it with every request. The server makes a SHA-256 hash of it and looks for that hash in the database, together with the end date and whether it was cancelled. Only the hash is stored, so somebody who reads the database cannot log in with it. Passwords use scrypt, which is slow on purpose, because people choose weak passwords. A random token does not need that.
+
+*Proof: `authenticateBearerToken` in `server/src/auth/service.ts`, and `server/src/auth/crypto.ts`.*
+
+### 30. How does the AI choose a tool?
+
+The model gets the names, descriptions and input types of the tools together with the conversation. It answers with text, or with the name of a tool and its input. My server runs the tool and sends the result back. The descriptions matter: a good one tells the model when to use a tool and what to do first.
+
+I do not trust the choice. If it picks a wrong dish or calls `place_order` too early, the server refuses.
+
+### 31. Two requests arrive at the same moment. What happens?
+
+The cart row is locked with `SELECT ... FOR UPDATE`. The second request waits until the first has finished, and then sees the new state. The locks are always taken in the same order, first the cart and then the confirmation. With different orders, two requests could wait for each other for ever.
+
+If all of that failed, the database itself still refuses a second order, because `confirmation_id` is unique.
+
+*Proof: `placeOrderTx` in `server/src/commerce/orders.ts`, and the test "never deadlocks when placing, editing and previewing at the same time".*
+
+### 32. Why PostgreSQL, and not MongoDB?
+
+An order touches the cart, the confirmation, the order and its dishes. Either all of them change, or none. PostgreSQL gives transactions, row locks and unique rules for exactly that. The data also has clear relations: a dish belongs to a restaurant, an order to a user.
+
+### 33. How does an order move without a background job?
+
+The status is worked out from the time since the order was placed, one minute for each stage. It is saved when somebody reads the order. So it is right even if the free server was asleep. Cancelled and delivered orders never change again.
+
+*Proof: `computeSimulatedOrderStatus` in `rules.ts`, and `syncOrderLifecycle` in `orders.ts`.*
+
+### 34. Somebody steals a token. What can they do?
+
+They can use the account like its owner: read the profile, change the cart and place orders that fit the rules. They could also create another token for the same account. They cannot see the password or reach another user.
+
+A token ends after 30 days at most. The Connect page lists tokens for assistants and can cancel each one. The next step would be tokens with fewer rights, for example "search only".
+
+### 35. Can an order be cancelled and prepared at the same time?
+
+No. Tracking and cancelling both lock the order row. Cancelling works out the current stage first, and is refused from PREPARING onwards. A late status update cannot bring a cancelled order back.
+
+*Proof: `cancelOrder` and `trackOrder` in `server/src/commerce/orders.ts`.*
+
+### 36. What if you had to change the AI company?
+
+I change settings: `AI_PROVIDER`, `AI_MODEL` and the key. The code uses the Vercel AI SDK, and Google, Anthropic and OpenAI are built in. Only Gemini has been tested with real conversations. The rules stay the same, because they are not in the model. I would run all 50 eval cases again, because another model may ask or phrase things differently.
+
+*Proof: `resolveLanguageModel` in `server/src/agent/provider.ts`.*
+
 ## Three bugs worth telling
 
 1. **The order that nobody heard about.** The AI placed an order, then ran out of quota before it could say so. The user saw "please try again". Now the server checks its own tool results and tells the user.

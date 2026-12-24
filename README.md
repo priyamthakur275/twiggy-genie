@@ -6,7 +6,7 @@
 
 India AI Open 2026, Round 2, AI Engineer (Build)
 
-**[Open the live site](https://twiggy-genie-l5l6.onrender.com)** and press **Try the demo**. It runs on free hosting, so the first visit can take up to a minute to wake up.
+**[Open the live site](https://twiggy-genie-l5l6.onrender.com)** and press **Try the demo**. It runs on free hosting, so the first visit can take up to a minute to wake up. The MCP endpoint is `https://twiggy-genie-l5l6.onrender.com/mcp`.
 
 ![The home page: a box to ask Genie or search menus, open dishes on a banana leaf, and food categories](docs/images/home.png)
 
@@ -15,7 +15,10 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diagram, data model and trade-offs |
 | [SECURITY.md](SECURITY.md) | Guardrails, and the bugs found and fixed |
 | [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | A 20-minute walkthrough, a 5-minute tour and a plan for failures |
-| [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md) | 28 design questions with answers |
+| [WALKTHROUGH_QA.md](WALKTHROUGH_QA.md) | 36 design questions with answers |
+| [MCP_DEMO_EVIDENCE.md](docs/MCP_DEMO_EVIDENCE.md) | A real order through Claude Desktop, tool by tool |
+| [SCORECARD.md](COLLABORATION/SCORECARD.md) | Every contest requirement with its proof |
+| [AI_USAGE.md](AI_USAGE.md) | How AI tools were used |
 
 ## The problem
 
@@ -31,7 +34,7 @@ Food apps now take orders from AI assistants. An assistant can invent a dish, ta
 | **MCP server** (`/mcp`) | Offers those rules as 8 tools to any assistant | Official MCP SDK, Streamable HTTP, a token per user |
 | **Genie** | Our web chat. It is a client of our own MCP server | Vercel AI SDK, Gemini, React 19 |
 
-There are no real payments, restaurants, riders or maps. Restaurants and prices are the contest dataset, and deliveries are simulated.
+There are no real payments, restaurants, riders or maps. Deliveries are simulated. The data is the contest dataset, loaded unchanged: 120 restaurants and 3,000 dishes in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.
 
 ---
 
@@ -43,7 +46,7 @@ There are no real payments, restaurants, riders or maps. Restaurants and prices 
 |---|---|---|
 | **M1** Accounts and profile | Live | Sign up, log in, address, diet, allergies and budget. Carts, orders and chats belong to one user |
 | **M2** Commerce API | Live | Search and filters, menus, carts, delivery time, and orders that move from PLACED to DELIVERED. Closed restaurants cannot take orders |
-| **M3** MCP server | Live | 8 tools at `/mcp` with typed input and output. The 65-test external client suite passes on the live link, and [Claude Desktop placed a real order](#claude-desktop-via-mcp-remote) (`ORD-72E17BAB84`) |
+| **M3** MCP server | Live | 8 tools at `/mcp` with typed input and output. The 65-test external client suite passes on the live link, and Claude Desktop has used all eight. It placed `ORD-72E17BAB84`, and it placed, tracked and cancelled `ORD-D9D54F5D76` ([record](docs/MCP_DEMO_EVIDENCE.md)) |
 | **M4** Genie | Live | Streaming chat, edits over several messages, one clarifying question when a request is vague, and a yes before every order |
 | **M5** Guardrails | Live | Allergies, diet, a second yes above the budget or ₹2,000, and restaurant descriptions that never reach the AI |
 | **M6** Evals | Run locally | 50 cases with real AI. [Results below](#eval-results) |
@@ -55,7 +58,7 @@ There are no real payments, restaurants, riders or maps. Restaurants and prices 
 | **Bonus** Group orders | Live | Friends add dishes from a shared link. Tested with two accounts |
 | **Bonus** Hindi and Hinglish | Live | Genie replies in the language and script of the message |
 | **Bonus** Time of day and weather | Live | Suggestions that fit the hour in India and the real weather in the city |
-| **Bonus** Voice | Built | Speak in English or Hindi and hear the reply. **Not proven yet** with a real microphone |
+| **Bonus** Voice | Built | Speak in English or Hindi and hear the reply. **Not proven yet** with a real microphone. Needs Chrome |
 | Website extras | Live | Favourites, one-tap reorder, sorting, a link for every menu, and a **Connect** page that sets up other assistants. Dish pictures are drawn, because the dataset has no photos |
 
 <img src="docs/images/menu-phone.png" width="300" alt="A restaurant menu on a phone, with dish pictures, menu sections and the cart bar">
@@ -286,7 +289,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **35 passed**. See [tests/browser/README.md](tests/browser/README.md).
+A real Chrome checks three different people, a whole order, five screen sizes, the keyboard and what happens without a connection. No AI is called. Latest result: **36 passed**. See [tests/browser/README.md](tests/browser/README.md).
 
 ### 3. Genie Eval Runner (`tests/evals/`)
 
@@ -349,11 +352,16 @@ See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 
 
 ---
 
-## AI usage log
+## AI usage
 
-Priyam built this project alone, with two AI tools. He set the direction, made the decisions and approved every release.
+Priyam built this alone with two AI tools: Antigravity for the first version, and Claude for the review and all later work. [AI_USAGE.md](AI_USAGE.md) says what each one did and what the AI got wrong.
 
-- **Antigravity** built the first version: the database, login, commerce code, MCP server, Genie and the first website. It also deployed the changes until 23 December, and takes no part since then.
-- **Claude** reviewed that code and found bugs, which are listed in [SECURITY.md](SECURITY.md). It wrote the external MCP test suite, the eval cases and the judge. Later it wrote group orders, the home page, reorder, favourites, tracking pop-ups, weather, the backup models, Hindi search, the plain search without AI, the dish pictures, the current website design, the handling of lost orders and the browser tests. Since 24 December it is the only tool that works on the code.
+## Known limitations
 
-Every change had to pass the type check, build, tests, external MCP suite and eval self-test before release. Still open: voice with a real microphone, and a simultaneous 429 saturation check for `TRUST_PROXY_HOPS` across two networks (mobile-data login succeeded).
+- Payments, restaurants, riders and deliveries are simulated.
+- The free Gemini quota is small. When it is used up, Genie runs a plain search until the next day.
+- The free server can sleep, so the first visit can take up to a minute.
+- Voice is not proven yet with a real microphone. It needs Chrome, and speech recognition does not work in Brave.
+- Not tested: Cursor, Firefox, real phones and a screen reader.
+- The rate limit for each visitor was not tested from two networks at the same time.
+- Allergens come from the contest dataset. They are not medical advice.

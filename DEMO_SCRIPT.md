@@ -36,99 +36,148 @@ The lines in quotes are ideas, not a speech. Say them in your own words, and onl
 
 1. Open the live site once, so that the free server wakes up. It can take up to a minute.
 2. Log in with **Try the demo** and empty the cart.
-3. Open Claude Desktop with Twiggy connected. A token lasts 30 days. Make a new one on the **Connect** page if yours is older.
+3. Open Claude Desktop with Twiggy connected. A token from the **Connect** page lasts 30 days. A token from `/api/eval/token` lasts only 7.
 4. Open the repository in your editor, with the files from the table below in tabs.
 5. Send one message to Genie. If the AI is busy, use the fallback at the end.
 
 ## The 20 minutes
 
-| Time | Part | Show | Files to open |
+| Time | Part | Files to open | Likely questions |
 |---|---|---|---|
-| 0:00 to 1:30 | Problem | Home page | none |
-| 1:30 to 3:30 | Product | Genie, the cart, Orders | none |
-| 3:30 to 6:00 | Architecture | The diagram | `ARCHITECTURE.md` section 2, `server/src/app.ts` |
-| 6:00 to 9:00 | Commerce and database | Tables, search, cart | `server/src/db/schema.ts`, `server/src/commerce/rules.ts`, `cart.ts` |
-| 9:00 to 12:00 | MCP server | Claude Desktop | `server/src/mcp/router.ts`, `server.ts`, `schemas.ts` |
-| 12:00 to 14:30 | Genie | One opened tool step | `server/src/agent/service.ts`, `prompt.ts`, `provider.ts` |
-| 14:30 to 17:00 | Safety and ordering | Second yes above the budget | `server/src/commerce/preview.ts`, `orders.ts`, `server/src/agent/order-check.ts` |
-| 17:00 to 18:30 | Evals and tests | README table, CI | `tests/evals/run_evals.py`, `selftest_evals.py` |
-| 18:30 to 20:00 | Decisions and limits | README | `ARCHITECTURE.md` sections 8 and 9 |
+| 0:00 to 2:00 | Problem and product | none | 1 |
+| 2:00 to 5:00 | Architecture | `ARCHITECTURE.md` section 2, `server/src/app.ts` | 9, 17, 21 |
+| 5:00 to 8:00 | Commerce API and database | `server/src/db/schema.ts`, `server/src/commerce/rules.ts`, `cart.ts` | 6, 15, 22, 32 |
+| 8:00 to 11:00 | MCP and the eight tools | `server/src/mcp/router.ts`, `server.ts` | 10, 11, 24, 25, 29 |
+| 11:00 to 14:00 | Genie and tool calling | `server/src/agent/service.ts`, `prompt.ts`, `provider.ts` | 2, 12, 26, 30, 36 |
+| 14:00 to 17:00 | Security and safe ordering | `server/src/commerce/orders.ts`, `server/src/agent/order-check.ts` | 4, 5, 8, 23, 27, 31, 34 |
+| 17:00 to 19:00 | Evals and engineering | `tests/evals/run_evals.py`, `selftest_evals.py` | 3, 13, 14 |
+| 19:00 to 20:00 | Conclusion | README | 18, 19, 20 |
 
-### 0:00 Problem
+**Show** is what to do. The quoted text is what to say. Read it aloud a few times, then use your own words.
 
-**Say:** what the brief asks for, and why it is hard: an AI can be wrong, and an order costs money and can hurt somebody with an allergy.
-**Show:** the line under the question on the home page: *vegetarian, no peanut*. Everything on the site already fits it.
-**Detail that matters:** the three parts, and the one rule: the AI understands, the code decides.
-**They may ask:** "Why not put the rules in the prompt?" See question 1.
+### 0:00 to 2:00. Problem and product
 
-### 1:30 Product
+**Show:** the home page, then Genie. Send "Something spicy under ₹300 in 30 minutes, show me the order summary".
 
-**Say:** little. Let them watch.
-**Show:**
-1. Send "Something spicy under ₹300 in 30 minutes, show me the order summary".
-2. Open one step above the reply: the tool, what was sent, what came back.
-3. Send "looks delicious!". Nothing is ordered.
-4. Press **Yes, order for ₹…**, and show the tracker.
+> "Hi, I am Priyam. This is Twiggy Genie. It lets you order food by asking, on this website or from an assistant like Claude.
+>
+> The brief describes Twiggy, a food app in six Indian cities that wants orders from AI assistants. Search is the easy part. The hard part is trust. An AI can invent a dish. It can take 'looks great' as a yes. It can follow an instruction that somebody hid in a menu. And here a mistake costs money, or hurts somebody with an allergy.
+>
+> So my project has one rule: the AI understands the words, and the code decides what is allowed.
+>
+> Look at this request. I gave a price, a time and a spice level. I did not say that I am vegetarian and cannot eat peanuts, because my profile knows it. These steps are the real tool calls. If I open one, you see what was sent and what came back.
+>
+> Now I say 'looks delicious!'. Nothing is ordered, because praise is not a yes."
 
-**Detail that matters:** the steps are real MCP calls, not an animation.
-**They may ask:** "How does it know when to ask?" See question 2.
+**Point out:** the opened step, and that no order appears.
 
-### 3:30 Architecture
+### 2:00 to 5:00. Architecture
 
-**Say:** the two-minute version above, shorter.
-**Show:** the diagram in `ARCHITECTURE.md`. Follow one request with your finger: chat, Genie, `/mcp`, commerce layer, PostgreSQL. Then the arrow from Claude Desktop, which joins at `/mcp`.
-**Detail that matters:** Genie is a client of its own MCP server.
-**They may ask:** "Is that not slow?" and "Why one server?" See questions 9 and 21.
+**Show:** the diagram in `ARCHITECTURE.md`. Follow one request with the cursor.
 
-### 6:00 Commerce and database
+> "It is one Node server with three parts. The commerce layer has restaurants, menus, carts, orders and every rule. The MCP server offers that layer as eight tools. Genie is the chat on my website.
+>
+> The website buttons use a REST API. The chat goes to Genie. And Genie does not call the commerce code directly. It is an MCP client. It calls our own `/mcp` address over HTTP, with the user's token, exactly like Claude Desktop does.
+>
+> That costs a few milliseconds. In return there is one set of rules and no private way in. If Genie could skip a check, a judge's assistant would see different behaviour from my own chat.
+>
+> The data is in PostgreSQL. I chose it because an order needs transactions and locks. The site runs on Render and the database on Neon, both free.
+>
+> For the AI I use Gemini. Google limits each free model per day, so there is one main model and a list of backups. If all of them fail, a plain search still answers, and it says that the AI is busy."
 
-**Say:** "17 tables. The interesting ones are carts, order confirmations and orders."
-**Show:**
-- `schema.ts`: `order_confirmations`, and the unique `confirmation_id` in `orders`.
-- `rules.ts`: `evaluateDishSafety`. This one function decides for search, menu, cart, preview and order.
-- `rules.ts`: `calculateEta`. Cooking time plus distance × 1.25 at 25 km/h, at least 5 minutes on the road.
+**Point out:** the arrow from outside assistants joins at the same `/mcp` box as Genie.
 
-**Detail that matters:** the cart has a version number. Every change raises it and cancels open confirmations.
-**They may ask:** questions 6, 15, 22 and 23.
+### 5:00 to 8:00. Commerce API and database
 
-### 9:00 MCP server
+**Show:** `schema.ts`, the `order_confirmations` and `orders` tables. Then `rules.ts`, `evaluateDishSafety` and `calculateEta`.
 
-**Say:** "Eight tools, with typed input and output. It works from a client that I did not write."
-**Show, in Claude Desktop:**
-1. "Using Twiggy, find me a dosa under ₹300 and show me the order summary."
-2. "Yes, place the order."
-3. "Track that order."
+> "There are 17 tables. The dataset gives 120 restaurants and 3,000 dishes, and I load them unchanged.
+>
+> This function, `evaluateDishSafety`, is the heart of the safety. It asks three questions. Is the restaurant open? Does the dish fit the diet? Does it contain something this user is allergic to? Search uses it, the menu uses it, the cart, the summary, and the order itself. So a dish that was safe a minute ago is checked again when you order.
+>
+> The delivery time is a formula: cooking time, plus distance times 1.25 at 25 kilometres an hour, and at least five minutes on the road. The AI never guesses it.
+>
+> The cart holds one restaurant. It has a version number, and every change cancels open confirmations. You cannot confirm one cart and then get another.
+>
+> The order status needs no background job. It is worked out from the time since the order was placed: one minute for each stage. That is why it still works after the free server sleeps."
 
-Then in the code: `router.ts` (a token on every request, nothing kept) and one `registerTool` in `server.ts`.
-**Detail that matters:** the description of `place_order` asks the assistant to wait for a yes, but the server does not trust that. Without a valid ID it refuses.
-**They may ask:** questions 10, 11, 24 and 25.
+**Point out:** `confirmation_id` is unique in `orders`.
 
-### 12:00 Genie
+### 8:00 to 11:00. MCP and the eight tools
 
-**Say:** "The model picks a tool, my server runs it, the result goes back, until it can answer. At most ten steps."
-**Show:** in `service.ts`, `issuedInCurrentTurn`. In `prompt.ts`, rules 1, 7 and 8. In `provider.ts`, `withBackup`.
-**Detail that matters:** a confirmation ID that was made while answering a message cannot be used in that same message.
-**They may ask:** questions 2, 12 and 26.
+**Show:** Claude Desktop. "Using Twiggy, find me a dosa under ₹300 and show me the order summary." Then "Yes, place the order." Then `router.ts` and one `registerTool` in `server.ts`.
 
-### 14:30 Safety and ordering
+> "MCP is a standard way for an assistant to find and use tools. Without it I would write one integration for each assistant. This is Claude Desktop, a client that I did not write.
+>
+> The eight tools are search restaurants, get menu, add to cart, view cart, preview order, place order, track order and cancel order. Each has a description for the AI and a typed input and output, and the server checks both.
+>
+> In `router.ts` you see that the server remembers nothing between requests. Each request brings a bearer token. I hash it and look for the hash in the database. The token itself is never stored.
+>
+> No tool has a user ID as input. The user comes only from the token. So an AI cannot ask for another person's cart, even if somebody tells it to.
+>
+> The description of `place_order` asks the assistant to wait for a yes. But that is only a request. What stops a wrong order is the confirmation ID."
 
-**Say:** "This is the part I am most careful about."
-**Show on the site:** fill the cart above ₹500, the demo budget. **Review order**, then **Place order**: nothing is ordered, and it asks again.
-**Show in the code:** `placeOrder` in `orders.ts`: lock the cart, lock the confirmation, check everything again, write the order.
-**Then the best story:** what if the answer to `place_order` is lost? The server may have ordered or not. `order-check.ts` asks the database. If even that cannot tell yet, Genie says "confirmation is pending" and never tries again by itself.
-**They may ask:** questions 1, 4, 5, 8 and 27.
+**Point out:** a refusal is a normal tool result with a code, for example `ALLERGEN_VIOLATION`, so the assistant can explain it.
 
-### 17:00 Evals and tests
+### 11:00 to 14:00. Genie and tool calling
 
-**Say:** "The judge reads the real cart and orders. And I test the judge: one honest fake agent has to pass, eight bad ones have to be caught."
-**Show:** the table in the README with every run, including the bad ones.
-**Detail that matters:** a model error counts as not passed, and is never hidden.
-**They may ask:** questions 3, 13, 14 and 28.
+**Show:** `service.ts`, `runGenieTurn` and `issuedInCurrentTurn`. Then `prompt.ts`, rules 1, 7 and 8. Then `withBackup` in `provider.ts`.
 
-### 18:30 Decisions and limits
+> "This is the loop. I send the model the conversation, my instructions and the eight tools. It answers with text or with a tool call. My server runs the call and gives the result back. This repeats until there is an answer, at most ten steps.
+>
+> The prompt teaches behaviour: ask one question when a request is vague, show the full summary, praise is not a yes. But a prompt can fail. So the important part is code.
+>
+> Look at `issuedInCurrentTurn`. When a summary is made while Genie answers a message, its confirmation ID goes into this set. In the same message, `place_order` refuses every ID in the set. The user has to send a new message first. The AI cannot make a summary and accept it by itself.
+>
+> Restaurant descriptions are never given to the AI, because eight of them contain attacks. It gets names, prices and allergens.
+>
+> `withBackup` changes the model when one is busy. It takes care not to order twice when a backup continues the work."
 
-**Say:** one decision you are proud of, one limit, and one thing you would do next. For example: one set of rules for everyone; the free AI quota; a paid model and Redis.
-**Do not say** that payments, restaurants, riders or a map are real. They are not.
+**Point out:** the difference between the prompt (behaviour) and the code (rules).
+
+### 14:00 to 17:00. Security and safe ordering
+
+**Show:** fill the cart above ₹500 and press **Review order**, then **Place order**. It asks again. Then `placeOrder` in `orders.ts`, and `order-check.ts`.
+
+> "Above the budget, or above 2,000 rupees, the first yes orders nothing. The server gives a second confirmation ID and asks again.
+>
+> Placing an order is one database transaction. It locks the cart, then the confirmation. It checks that the ID belongs to this user, is not used and is not older than ten minutes. Then it checks everything again: the price, the address, the diet, whether the restaurant is open. Only then does it write the order and empty the cart. If any step fails, nothing is saved.
+>
+> If the same yes arrives twice, the second request waits for the lock. Then it sees that the ID is used, and it gets the number of the existing order.
+>
+> The case I like most is this one. What if the connection breaks after I send the order, and no answer comes back? Trying again could order twice. Saying 'it failed' could be a lie. So the server asks the database. Either it finds the order, or it proves that there is none, or it says that the confirmation is pending. It never sends the order again by itself.
+>
+> While testing that, I found that one lost database connection could stop my whole server. That is fixed, and a test cuts the connection on purpose."
+
+**Point out:** locks are always taken in the same order, so two requests cannot wait for each other for ever.
+
+### 17:00 to 19:00. Evals and engineering
+
+**Show:** the results table in the README. Then `selftest_evals.py`, and the green CI badge.
+
+> "The contest gave 40 requests. I added 10 attacks. Each case is a conversation with a real AI and a new user.
+>
+> The judge does not believe what the AI says. It reads the real cart and the real orders, and checks them against the dataset.
+>
+> I also test the judge. One honest fake agent has to pass everything, and eight bad ones have to be caught: one that orders too early, one that lies, one that invents dishes.
+>
+> This table shows every run, also the bad ones. A model error counts as not passed. One run got only 19, because the free quota ran out. In every run, zero safety rules were broken.
+>
+> Next to that there are unit tests, an outside MCP client in Python, and tests in a real browser. Every push runs the checks on GitHub."
+
+**Read the newest numbers from the README before you start.**
+
+### 19:00 to 20:00. Conclusion
+
+**Show:** the feature table in the README.
+
+> "To be clear about the limits: payments, restaurants and deliveries are simulated. The free AI quota is small. The words of the AI can still be clumsy, but what it does is checked by code.
+>
+> Next I would use a paid model, and Redis to share limits between several servers.
+>
+> I built this with AI tools. One wrote the first version, and another reviewed it and found real bugs in it. What I learned is not to trust 'it works' without a test that could fail.
+>
+> Thank you. I am happy to open any file."
 
 ## A 5-minute version
 

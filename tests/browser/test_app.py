@@ -379,7 +379,7 @@ FAKE_SPEECH = """window.webkitSpeechRecognition = window.SpeechRecognition = cla
   stop() {} abort() {} };"""
 
 
-@pytest.mark.parametrize("error,says", [("not-allowed", "The microphone is blocked"), ("audio-capture", "No microphone was found"), ("no-speech", "Nothing was heard")])
+@pytest.mark.parametrize("error,says", [("not-allowed", "The microphone is blocked"), ("audio-capture", "No microphone was found"), ("no-speech", "Nothing was heard"), ("network", "does not work in Brave")])
 def test_voice_problems_are_explained(person, error, says):
     p = person(375)
     p.page.add_init_script(FAKE_SPEECH + f"window.__speechError = '{error}';")

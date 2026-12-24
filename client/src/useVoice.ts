@@ -22,7 +22,8 @@ const PROBLEMS: Record<string, string> = {
   "not-allowed": "The microphone is blocked. Allow it in your browser's site settings.",
   "no-speech": "Nothing was heard. Tap the microphone and speak again.",
   "audio-capture": "No microphone was found.",
-  network: "Speech recognition needs an internet connection.",
+  network: "Speech recognition could not be reached. It needs the internet, and it does not work in Brave and some other browsers. Try Chrome.",
+  "service-not-allowed": "This browser does not allow speech recognition. Try Chrome.",
 };
 
 /** Genie's reply as sentences to say aloud: no symbols, no order codes, and prices as people say them. */

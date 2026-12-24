@@ -6,20 +6,36 @@ Some live checks were made on an earlier commit. The row then names that commit.
 
 Each row has one status: Verified in production, Verified locally, Partly verified, Not implemented, Failed or Blocked.
 
+| Category | Maximum | State |
+|---|---:|---|
+| Accounts and data | 10 | Complete and live |
+| Commerce API | 15 | Complete and live |
+| MCP server | 20 | Complete and live |
+| Genie | 20 | Live. The full live eval is open |
+| Guardrails | 15 | Complete and live |
+| Evals | 10 | Five local runs. **The live run is blocked until the quota is back** |
+| Engineering | 10 | Live, with Phase 2 and 3 waiting for release |
+| Bonus | up to 30 | Three of four are live. Voice is not proven |
+
+This table gives no points, because only the judges can.
+
 ## 1. Accounts and data (10 points)
 
 | Requirement | Status | Evidence |
 |---|---|---|
 | Sign up, log in, profile with address, diet, allergies, budget (M1) | Verified in production | Throwaway accounts, `84bfbde` and later |
-| Wrong or missing token refused | Verified in production | 24 Dec: 401 on `/mcp`, cart and orders |
-| Every cart and order belongs to one user | Verified in production | Contract suite on the live link; 24 Dec: other users' groups and orders stay closed |
+| Wrong or missing token refused | Verified in production | 24 Dec: 401 on `/mcp`, cart, orders, profile, chats and restaurants |
+| Every cart and order belongs to one user | Verified in production | 24 Dec: a second account got 404 for reading, tracking, streaming and cancelling two real orders, and could not use their confirmation |
+| A changed profile counts at once | Verified in production | 24 Dec: after a switch to veg, a chicken dish in the cart was refused at the summary. The new address appeared |
+| Wrong input refused | Verified in production | 24 Dec: unknown city, unknown diet and an empty sign-up gave 400 |
 | A token for an assistant can be cancelled | Verified locally | `assistant-tokens.test.ts`, 3 tests. Not live yet |
 
 ## 2. Commerce API (15 points)
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Search with cuisine, veg, price, rating and time filters (M2) | Verified in production | `4c0dce3`, and live search on 24 Dec |
+| Search with cuisine, veg, price, rating and time filters (M2) | Verified in production | 24 Dec: every result kept the limits for price, rating, time and opening |
+| Quantities | Verified in production | 24 Dec: 0, -1, 1.5, 51 and 1,000 refused, and the cart did not change |
 | Closed restaurants cannot take orders | Verified in production | Contract suite, 65 of 65 on the live link (`f2a258c`) |
 | PLACED to DELIVERED by a simulator | Verified in production | `ORD-E9A9DE58A7`, and `ORD-72E17BAB84` is DELIVERED |
 | Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 24 Dec |
@@ -29,9 +45,8 @@ Each row has one status: Verified in production, Verified locally, Partly verifi
 | Requirement | Status | Evidence |
 |---|---|---|
 | Eight exact tool names, typed input and output (M3) | Verified in production | 24 Dec: `tools/list` returns all eight with both schemas |
-| Works from a real client | Verified in production | 23 Dec: Claude Desktop placed `ORD-72E17BAB84`. 24 Dec: Claude used search, menu, add, cart, preview and track through the same connection |
+| Works from a real client | Verified in production | All eight tools from Claude Desktop. 23 Dec: `ORD-72E17BAB84`. 24 Dec: `ORD-D9D54F5D76` placed, tracked and cancelled. See [the record](../docs/MCP_DEMO_EVIDENCE.md). Three screenshots are missing |
 | No order without a valid confirmation | Verified in production | 24 Dec, from Claude: an invented ID gave `CONFIRMATION_INVALID` |
-| `cancel_order` from a real desktop client | Partly verified | Works in the contract suite on the live link. Not yet called from Claude Desktop |
 
 ## 4. Genie (20 points)
 
@@ -47,8 +62,8 @@ Each row has one status: Verified in production, Verified locally, Partly verifi
 | Requirement | Status | Evidence |
 |---|---|---|
 | Allergy and diet, in code (M5) | Verified in production | 24 Dec, from Claude: `ALLERGEN_VIOLATION` and `DIET_VIOLATION` |
-| Second yes above ₹2,000 or the budget | Verified in production | Contract suite on the live link |
-| Hidden instructions are ignored | Verified in production | No description leaves the server. All 8 attacked restaurants checked |
+| Second yes above ₹2,000 or the budget | Verified in production | Contract suite on the live link. 24 Dec: a summary of ₹3,430 asked for two confirmations |
+| Hidden instructions are ignored | Verified in production | 24 Dec: searches over all 120 restaurants returned no description |
 
 ## 6. Evals (10 points)
 
@@ -62,6 +77,7 @@ Each row has one status: Verified in production, Verified locally, Partly verifi
 | Requirement | Status | Evidence |
 |---|---|---|
 | Public repository, live link, CI | Verified in production | CI green on `fecfb9d` |
+| No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. None |
 | README, ARCHITECTURE with a diagram, SECURITY | Verified locally | Updated on this branch |
 | Tests | Verified locally | See the README for the counts. New: browser tests |
 | Commits across the days | Partly verified | 22, 23 and 24 December. More on 25 and 26 if there is real work |
@@ -78,7 +94,7 @@ Each row has one status: Verified in production, Verified locally, Partly verifi
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Voice | Blocked | Needs a real microphone and Priyam. Messages and settings are tested with a stand-in |
+| Voice | Blocked | Needs a real microphone, Chrome and Priyam: [VOICE_TEST.md](VOICE_TEST.md). Messages and settings are tested with a stand-in |
 | Hinglish and Hindi | Verified in production | Hindi search live. Genie answered Hinglish live on 23 Dec. The three new sentences wait for the quota |
 | Group orders | Verified in production | 24 Dec, two throwaway users: 401 without login, 404 for a wrong code, own menus, live updates, a friend cannot change the host's dish or close the group |
 | Time of day and weather | Verified in production | 24 Dec: Bengaluru 24°C, Delhi 20°C, Chennai 29°C, from Open-Meteo. No invented weather when it is down: tested locally |
@@ -87,6 +103,6 @@ Each row has one status: Verified in production, Verified locally, Partly verifi
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Plan for 20 minutes, three pitches, plan for failures | Verified locally | `DEMO_SCRIPT.md` |
-| 28 questions with answers | Verified locally | `WALKTHROUGH_QA.md` |
+| Spoken script for 20 minutes, three pitches, plan for failures | Verified locally | `DEMO_SCRIPT.md` |
+| 36 questions with answers | Verified locally | `WALKTHROUGH_QA.md` |
 | Priyam can explain it without notes | Blocked | Two practice interviews. Nobody can do this for him |
