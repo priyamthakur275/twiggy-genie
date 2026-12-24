@@ -112,7 +112,7 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
               <summary className="flex min-h-7 cursor-pointer list-none items-start gap-2 text-[0.95rem] text-soft hover:text-ink">
                 {running ? (
                   <span aria-hidden="true" className="working mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf" />
-                ) : t.is_error ? (
+                ) : t.is_error && !noOrdersYet ? (
                   <X aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-chilli" />
                 ) : (
                   <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />

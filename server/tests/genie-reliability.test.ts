@@ -204,6 +204,26 @@ it("offers real, safe dishes within the same limits when nothing matches", async
   expect((await search({ query: "chicken" })).alternatives).toEqual([]);
 });
 
+it("searches for a dish that an assistant sent as the cuisine", async () => {
+  const { body } = await request(app).post("/api/eval/token").send({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 });
+  const search = async (args: object) => {
+    const res = await request(app)
+      .post("/mcp")
+      .set({ Authorization: `Bearer ${body.token}`, Accept: "application/json, text/event-stream" })
+      .send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search_restaurants", arguments: args } });
+    return JSON.parse(res.text.match(/^data: (.*)$/m)?.[1] ?? res.text).result.structuredContent;
+  };
+  const names = (found: { restaurants: { dishes: { name: string }[] }[] }) => found.restaurants.flatMap((r) => r.dishes.map((d) => d.name));
+  const asCuisine = await search({ cuisine: "Dosa" });
+  expect(names(asCuisine).length).toBeGreaterThan(0);
+  expect(names(asCuisine).every((name) => /dosa/i.test(name))).toBe(true);
+  expect(names(asCuisine)).toEqual(names(await search({ query: "Dosa" })));
+  expect(names(await search({ cuisine: "Dosa", query: "mysore" })).every((name) => /mysore.*dosa/i.test(name))).toBe(true);
+  // A real cuisine stays a cuisine, and food that nobody sells still finds nothing.
+  expect((await search({ cuisine: "south indian" })).applied_filters.cuisine).toBe("south indian");
+  expect((await search({ cuisine: "Italian" })).restaurants).toEqual([]);
+});
+
 const named = (modelId: string, doStream: () => Promise<never> | Promise<{ stream: ReadableStream<LanguageModelV4StreamPart> }>) => new MockLanguageModelV4({ modelId, doStream });
 const answers = () => Promise.resolve({ stream: simulateReadableStream({ chunks }) });
 

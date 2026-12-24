@@ -116,7 +116,7 @@ export const McpOrderViewSchema = z.object({
 
 export const SearchRestaurantsToolInput = {
   city: CitySchema.optional().describe("City to search in. Defaults to user's saved city."),
-  cuisine: z.string().min(1).max(100).optional().describe("Cuisine filter (e.g. South Indian, Biryani, Chinese)."),
+  cuisine: z.string().min(1).max(100).optional().describe("Cuisine filter: South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Seafood or Desserts. A dish such as dosa goes in query."),
   query: z.string().min(1).max(200).optional().describe("Dish, restaurant, or cuisine keyword search (words matched in any order, singular or plural)."),
   veg_only: z.boolean().optional().describe("If true, return only vegetarian dishes."),
   diet: DietSchema.optional().describe("Optional stricter dietary filter (cannot relax the user's saved diet)."),

@@ -119,6 +119,8 @@ interface MenuWords {
   food: Set<string>;
   /** The food words, and the words in restaurant names. */
   all: Set<string>;
+  /** The cuisine names, in small letters. */
+  cuisines: string[];
 }
 
 const menuWords = new WeakMap<DbClient, Promise<MenuWords>>();
@@ -133,7 +135,11 @@ function allMenuWords(db: DbClient): Promise<MenuWords> {
       db.select({ name: restaurants.name }).from(restaurants),
     ]).then(([dishNames, cuisines, restaurantNames]) => {
       const food = [...dishNames, ...cuisines].flatMap((row) => searchWords(row.name));
-      return { food: new Set(food), all: new Set([...food, ...restaurantNames.flatMap((row) => searchWords(row.name))]) };
+      return {
+        food: new Set(food),
+        all: new Set([...food, ...restaurantNames.flatMap((row) => searchWords(row.name))]),
+        cuisines: cuisines.map((row) => row.name.toLowerCase()),
+      };
     });
     // A failed read must not be remembered.
     words.catch(() => menuWords.delete(db));
@@ -148,13 +154,25 @@ export async function foodWordsIn(db: DbClient, message: string): Promise<string
   return [...new Set(queryWordsFor(message, words.all).filter((word) => words.food.has(word)))];
 }
 
+/**
+ * Assistants sometimes send a dish as the cuisine: "Dosa". No restaurant has that cuisine, so the
+ * search found nothing and the user was told that nobody sells dosa. Search for it as a dish.
+ */
+function withDishAsQuery(input: SearchRestaurantsInput, cuisines: string[]): SearchRestaurantsInput {
+  const cuisine = input.cuisine?.trim().toLowerCase();
+  if (!cuisine || cuisines.some((name) => name.includes(cuisine))) return input;
+  return { ...input, cuisine: undefined, query: [input.query, input.cuisine].filter(Boolean).join(" ") };
+}
+
 export async function searchRestaurants(
   db: DbClient,
   auth: AuthContext,
-  input: SearchRestaurantsInput,
+  asked: SearchRestaurantsInput,
   config: CommerceConfig,
   now: Date = new Date()
 ): Promise<SearchRestaurantsResult> {
+  const words = await allMenuWords(db);
+  const input = withDishAsQuery(asked, words.cuisines);
   const city = input.city ?? auth.profile.city;
   const activeDiet = effectiveDiet(
     auth.profile.diet,
@@ -162,7 +180,6 @@ export async function searchRestaurants(
   );
   const excludedAllergens = auth.profile.allergens;
   const cuisineNeedle = input.cuisine?.trim().toLowerCase() ?? null;
-  const words = await allMenuWords(db);
   const queryWords = input.query ? queryWordsFor(input.query, words.all) : [];
   // "Biryani" asks for a food. "Biryani Express" asks for a restaurant.
   const asksForFood = queryWords.length > 0 && queryWords.every((word) => words.food.has(word));
