@@ -297,7 +297,7 @@ npm test
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **25 test files, 280 passed (280)** (includes group-order, Genie, quick-reply, chat-limit, and provider tests).
+- `npm test`: **26 test files, 285 passed (285)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -386,12 +386,13 @@ See [.env.example](.env.example). Note that `gemini-2.5-flash` was shut down on 
 
 ## AI usage
 
-Priyam built this alone with two AI tools: Antigravity for the first version, and Claude for the review and all later work. [AI_USAGE.md](AI_USAGE.md) says what each one did and what the AI got wrong.
+Priyam built this alone with two AI tools: Antigravity for the first version and the weakness-fix batches from 24 December, and Claude for reviews and features. [AI_USAGE.md](AI_USAGE.md) says what each one did and what the AI got wrong.
 
 ## Known limitations
 
 - Payments, restaurants, riders and deliveries are simulated.
-- The free Gemini quota is small. When it is used up, Genie runs a plain search until the next day.
+- The free Gemini quota is small. Order tracking, cart viewing, order summaries and the **Place order** button need no AI, and each address (40 AI messages per 10 minutes) and guest account (40 AI messages total) are capped so one visitor cannot use it up. When it runs out, Genie falls back to a plain search until the next day.
+- The AI can still make mistakes in wording. A grounding check warns when a reply mentions a catalogue dish name or `₹` amount that no tool result, user message, usual dish, budget or ₹2,000 limit supports, and the server's order rules still block unsafe orders.
 - The free server can sleep, so the first visit can take up to a minute.
 - There is no "Forgot password" flow or email verification, because both need an email service.
 - Voice is not proven yet with a real microphone. It needs Chrome, and speech recognition does not work in Brave.

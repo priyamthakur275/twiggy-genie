@@ -19,6 +19,7 @@ import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
 import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
+import { findUnsupportedClaims, formatGroundingNotice } from "./grounding.js";
 import { formatQuickReply, matchQuickRequest } from "./quick.js";
 import { cancelledReply, earlierOrderReply, isHindi, isYes, pendingReply, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
 import { cityWeatherSoon } from "../weather.js";
@@ -619,11 +620,36 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       return;
     }
 
-    const finalText =
+    const baseText =
       (order ? withOrder(fullText.trim(), order) : fullText.trim()) ||
       (toolTrace.length > 0
         ? "I completed those steps. Let me know how you'd like to proceed."
         : "");
+
+    // Catch unsupported catalogue dishes or ₹ amounts without hiding the reply or touching the cart.
+    const priorToolResults = historyRows
+      .filter((row) => row.role === "assistant")
+      .flatMap((row) => ((row.toolTrace ?? []) as unknown as ToolTraceEntry[]).map((t) => t.data));
+    const currentToolResults = toolTrace.map((t) => t.data);
+    const userMessages = historyRows
+      .filter((row) => row.role === "user")
+      .map((row) => row.content);
+    const unsupported = findUnsupportedClaims({
+      reply: baseText,
+      toolResults: [...priorToolResults, ...currentToolResults],
+      userMessages,
+      profile: opts.auth.profile,
+      usualDishes: usuals,
+    });
+    let finalText = baseText;
+    if (unsupported.dishes.length > 0 || unsupported.prices.length > 0) {
+      const notice = formatGroundingNotice(unsupported.dishes, unsupported.prices, opts.message);
+      console.warn(
+        `[Genie] Grounding warning: ungrounded items in reply for session ${session.id}: ${[...unsupported.dishes, ...unsupported.prices].join(", ")}`
+      );
+      opts.emit({ event: "text", data: { delta: `\n\n${notice}` } });
+      finalText = `${baseText}\n\n${notice}`;
+    }
 
     await saveReply(finalText);
     const steps = await result.steps;

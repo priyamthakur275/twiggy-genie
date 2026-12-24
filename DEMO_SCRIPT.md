@@ -193,7 +193,7 @@ Say it plainly. Handling a failure well is also part of the demo.
 
 | Problem | What to do |
 |---|---|
-| The AI quota is used up | Send a food request anyway. Genie runs a plain search and says so. Add a dish and order from the cart, which needs no AI. Use Claude Desktop for the conversation, because it brings its own AI |
+| The AI quota is used up | Tracking, viewing the cart, and showing the order summary still work without AI. Send a food request anyway and Genie runs a plain search and says so. Add a dish and order from the cart, which needs no AI. Use Claude Desktop for the conversation, because it brings its own AI |
 | Claude Desktop does not connect | Show the screenshot in the README, and run the outside client suite: `tests/contract` |
 | The site is slow at first | The free server was asleep. Talk about the architecture for a minute |
 | No internet | Show the README pictures and the code. The database, search, cart and orders also run on your computer |
