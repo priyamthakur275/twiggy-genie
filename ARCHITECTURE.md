@@ -227,7 +227,7 @@ PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
 | Data Quirk | `spice_level` accepts `0..5` | Dataset README says `1..5`, but actual `dishes.json` contains `0..5`. Schema accepts `0..5` to preserve every record verbatim. |
 | Visitor address | `CF-Connecting-IP`, else `req.ip` with `TRUST_PROXY_HOPS` | On Render the last proxy is shared by visitors. Cloudflare writes this header itself and refuses a request that brings its own. |
 | Maps and payments | Straight-line distance × 1.25, and no payment | A maps API and a payment gateway need keys, money and real merchants. The dataset has no real shops, so both would only look real. |
-| Dish photos | 46 free photos from Wikimedia Commons, one for each kind of food | The dataset has no photos. Drawings were honest but not appetising. The pages say that the photos are examples, and `/photos.html` names every photographer and licence. Restaurants get no photo of their own, because they do not exist. |
+| Dish photos | 46 free photos from Wikimedia Commons (plus a second photo for 6 dishes, chosen by restaurant ID) | The dataset has no photos. Drawings were honest but not appetising. The pages say that the photos are examples, and `/photos.html` names every photographer and licence. Restaurants get no photo of their own, because they do not exist. |
 
 ---
 

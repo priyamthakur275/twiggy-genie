@@ -33,7 +33,7 @@ export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, cl
   return (
     <li className={`card relative ${className}`}>
       <div className={`relative overflow-hidden rounded-2xl ${r.is_open ? "" : "opacity-70 grayscale"}`}>
-        <DishPic name={cover} big className="zoom aspect-[16/10] w-full" />
+        <DishPic name={cover} big restaurantId={r.restaurant_id} className="zoom aspect-[16/10] w-full" />
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-ink/85 to-transparent" />
         <p className="num absolute bottom-2 left-3.5 text-lg font-bold text-white">
           {r.is_open ? `From ${rupees(r.min_dish_price)}` : "Closed now"}

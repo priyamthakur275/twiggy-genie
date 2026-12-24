@@ -503,6 +503,12 @@ def test_every_food_has_a_photo_with_a_credit():
         for path in (Path(f"{file}.webp"), Path(f"{file}-s.webp")):
             assert 1_500 < path.stat().st_size < 120_000, path.name
         assert f"<b>{food}</b>" in credits, food
+    for path in (root / "src/photos").glob("*-2.webp"):
+        food = path.stem[:-2].replace("-", " ").title()
+        small = path.with_name(f"{path.stem}-s.webp")
+        assert 1_500 < path.stat().st_size < 120_000, path.name
+        assert 1_500 < small.stat().st_size < 120_000, small.name
+        assert f"<b>{food} (second photo)</b>" in credits, food
 
 
 def test_try_the_demo_gives_two_visitors_separate_carts(browser):

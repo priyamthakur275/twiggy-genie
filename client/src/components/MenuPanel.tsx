@@ -145,7 +145,7 @@ export function MenuPanel(props: MenuPanelProps) {
       <div className="relative mt-1 overflow-hidden rounded-2xl bg-ink text-white">
         <div aria-hidden="true" className={`absolute inset-0 flex ${restaurant.is_open ? "" : "grayscale"}`}>
           {pictures.map((name) => (
-            <DishPic key={name} name={name} big now className="h-full min-w-0 flex-1" />
+            <DishPic key={name} name={name} big now restaurantId={restaurant.restaurant_id} className="h-full min-w-0 flex-1" />
           ))}
         </div>
         <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-ink from-10% via-ink/70 via-50% to-transparent to-85%" />
@@ -216,7 +216,7 @@ export function MenuPanel(props: MenuPanelProps) {
                     onClick={() => body.current?.querySelector(`[aria-label="${name}"]`)?.scrollIntoView({ behavior: "smooth" })}
                     className={`flex min-h-15 items-center gap-2 border-b-4 px-2.5 font-semibold ${here ? "border-leaf text-leaf" : "border-transparent text-soft hover:text-ink"}`}
                   >
-                    <DishPic name={name} className="h-9 w-9 rounded-full" />
+                    <DishPic name={name} restaurantId={restaurant.restaurant_id} className="h-9 w-9 rounded-full" />
                     {name}
                   </button>
                 </li>
@@ -261,7 +261,7 @@ export function MenuPanel(props: MenuPanelProps) {
           return (
             <section key={name} aria-label={name} className="scroll-mt-34 pt-8 sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-7">
               {/* Every size of a dish looks the same, so one good photo stands for the group. */}
-              <DishPic name={name} big className="mb-3 h-44 w-full rounded-2xl sm:sticky sm:top-34 sm:mb-0 sm:h-52" />
+              <DishPic name={name} big restaurantId={restaurant.restaurant_id} className="mb-3 h-44 w-full rounded-2xl sm:sticky sm:top-34 sm:mb-0 sm:h-52" />
               <div className="min-w-0">
               <h3 className="sign text-2xl">
                 {name} <span className="num font-sans text-base font-normal text-soft">{group.length}</span>
@@ -271,6 +271,7 @@ export function MenuPanel(props: MenuPanelProps) {
                   <DishRow
                     key={d.dish_id}
                     dish={d}
+                    restaurantId={restaurant.restaurant_id}
                     inCart={cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity ?? 0}
                     busy={addingDish === d.dish_id || !restaurant.is_open}
                     onChange={(quantity) => onDishQuantity(d.dish_id, quantity)}
