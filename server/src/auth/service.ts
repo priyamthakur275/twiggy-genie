@@ -1,10 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, isNull, like, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, like, lt, ne, or } from "drizzle-orm";
 import {
   CITY_TEST_LOCATIONS,
+  isGuestEmail,
   isReservedEmail,
   isReservedTokenLabel,
   type Allergen,
+  type ChangePasswordRequest,
   type City,
   type Diet,
   type EvalTokenRequest,
@@ -59,6 +61,18 @@ export const MAX_ASSISTANT_TOKENS = 10;
 
 export function canManageTokens(tokenLabel: string): boolean {
   return TOKEN_MANAGER_LABELS.has(tokenLabel);
+}
+
+export function isWebsiteLoginLabel(tokenLabel: string): boolean {
+  return WEBSITE_LOGIN_LABELS.has(tokenLabel);
+}
+
+export function isPasswordChangeAllowedForUser(user: Pick<PublicUser, "email" | "is_eval_user">): boolean {
+  return (
+    user.email !== DEMO_ACCOUNT.email &&
+    !isGuestEmail(user.email) &&
+    !user.is_eval_user
+  );
 }
 
 function toPublicUser(row: typeof users.$inferSelect): PublicUser {
@@ -621,6 +635,87 @@ export async function authenticateBearerToken(
     user: toPublicUser(row.user),
     profile: toPublicProfile(row.profile),
   };
+}
+
+export async function changeUserPassword(
+  db: DbClient,
+  userId: string,
+  currentTokenId: string,
+  tokenLabel: string,
+  input: ChangePasswordRequest
+): Promise<{ ok: true; revoked_other_tokens: number }> {
+  const [userRow] = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (!userRow) {
+    throw new AuthError("User not found.", 404, "USER_NOT_FOUND");
+  }
+
+  if (
+    !isPasswordChangeAllowedForUser({
+      email: userRow.email,
+      is_eval_user: userRow.isEvalUser,
+    })
+  ) {
+    throw new AuthError(
+      "Password cannot be changed for demo, guest or test accounts.",
+      403,
+      "PASSWORD_CHANGE_FORBIDDEN"
+    );
+  }
+
+  if (!isWebsiteLoginLabel(tokenLabel)) {
+    throw new AuthError(
+      "Log in on the website to change your password.",
+      403,
+      "LOGIN_REQUIRED"
+    );
+  }
+
+  if (!verifyPassword(input.current_password, userRow.passwordHash)) {
+    throw new AuthError(
+      "Your current password is not right.",
+      400,
+      "INVALID_CURRENT_PASSWORD"
+    );
+  }
+
+  const newHash = hashPassword(input.new_password);
+  const now = new Date();
+
+  const revokedOtherTokens = await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({ passwordHash: newHash, updatedAt: now })
+      .where(eq(users.id, userId));
+
+    const revoked = await tx
+      .update(apiTokens)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(apiTokens.userId, userId),
+          ne(apiTokens.id, currentTokenId),
+          isNull(apiTokens.revokedAt)
+        )
+      )
+      .returning({ id: apiTokens.id });
+
+    await tx.insert(auditEvents).values({
+      userId,
+      eventType: "password_changed",
+      severity: "info",
+      source: "rest",
+      details: { revoked_other_tokens: revoked.length },
+    });
+
+    return revoked.length;
+  });
+
+  return { ok: true, revoked_other_tokens: revokedOtherTokens };
 }
 
 export async function updateUserProfile(

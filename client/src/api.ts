@@ -377,6 +377,12 @@ export const api = {
 
   logout: () => apiFetch<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
 
+  changePassword: (current_password: string, new_password: string) =>
+    apiFetch<{ ok: boolean; revoked_other_tokens: number }>("/api/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+
   getMe: () => apiFetch<{ user: PublicUser; profile: PublicProfile }>("/api/auth/me"),
 
   updateProfile: (payload: {

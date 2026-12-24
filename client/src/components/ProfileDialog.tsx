@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { LogOut, Plug, X } from "lucide-react";
-import type { PublicProfile, PublicUser } from "@twiggy/shared";
+import { Eye, EyeOff, KeyRound, LogOut, Plug, X } from "lucide-react";
+import { isGuestEmail, type PublicProfile, type PublicUser } from "@twiggy/shared";
 import { api, ApiError } from "../api";
 import { ProfileFields, toFoodProfile } from "./ProfileFields";
 import { field, Notice, primaryButton, quietButton } from "./ui";
@@ -22,6 +22,17 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [pwOpen, setPwOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+
+  const canChangePassword =
+    user.email !== "demo@twiggy.app" && !isGuestEmail(user.email) && !user.is_eval_user;
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -29,6 +40,12 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
       setName(user.name);
       setFood(toFoodProfile(profile));
       setError(null);
+      setPwOpen(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setShowPasswords(false);
+      setPwError(null);
+      setPwSuccess(null);
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
@@ -53,6 +70,27 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
       setError(err instanceof ApiError ? err.message : "Your changes were not saved. Try again.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handlePasswordSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+    if (newPassword.length < 8) {
+      setPwError("New password must be at least 8 characters.");
+      return;
+    }
+    setPwSaving(true);
+    try {
+      await api.changePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setPwSuccess("Password changed. All other logins and assistant tokens were cancelled.");
+    } catch (err) {
+      setPwError(err instanceof ApiError ? err.message : "Your password was not changed. Try again.");
+    } finally {
+      setPwSaving(false);
     }
   }
 
@@ -87,6 +125,81 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
           </button>
         </div>
       </form>
+      <div className="border-t border-line px-6 py-4">
+        {canChangePassword ? (
+          <>
+            <button
+              type="button"
+              aria-expanded={pwOpen}
+              aria-controls="change-password-panel"
+              onClick={() => {
+                setPwOpen(!pwOpen);
+                setPwError(null);
+                setPwSuccess(null);
+              }}
+              className={quietButton}
+            >
+              <KeyRound aria-hidden="true" className="h-4 w-4" />
+              Change password
+            </button>
+            {pwOpen && (
+              <form id="change-password-panel" onSubmit={handlePasswordSubmit} className="mt-4 space-y-4">
+                <Notice tone="info">
+                  Changing your password logs out all other devices and cancels every assistant token. This login stays signed in.
+                </Notice>
+                <label className="block">
+                  <span className="mb-1 block font-semibold">Current password</span>
+                  <input
+                    type={showPasswords ? "text" : "password"}
+                    required
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className={field}
+                  />
+                </label>
+                <div>
+                  <label htmlFor="new-password" className="mb-1 block font-semibold">
+                    New password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="new-password"
+                      type={showPasswords ? "text" : "password"}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className={`${field} pr-12`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswords(!showPasswords)}
+                      aria-label={showPasswords ? "Hide passwords" : "Show passwords"}
+                      className="absolute top-0.5 right-0.5 flex h-11 w-11 items-center justify-center rounded-lg text-soft hover:text-ink"
+                    >
+                      {showPasswords ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[0.95rem] text-soft">At least 8 characters</p>
+                </div>
+                {pwError && <Notice tone="error">{pwError}</Notice>}
+                {pwSuccess && <Notice tone="info">{pwSuccess}</Notice>}
+                <div className="flex justify-end">
+                  <button type="submit" disabled={pwSaving} className={primaryButton}>
+                    {pwSaving ? "Updating…" : "Change password"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </>
+        ) : (
+          <p className="text-[0.95rem] text-soft">
+            Password changes are turned off for demo, guest and test accounts.
+          </p>
+        )}
+      </div>
       <div className="flex flex-wrap justify-between gap-2 border-t border-line px-6 py-4">
         <button type="button" onClick={onConnect} className={quietButton}>
           <Plug aria-hidden="true" className="h-4 w-4" />

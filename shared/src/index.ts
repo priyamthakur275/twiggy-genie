@@ -266,6 +266,15 @@ export const LoginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
+export const ChangePasswordRequestSchema = z.object({
+  current_password: z.string().min(1, "Enter your current password").max(128),
+  new_password: z
+    .string()
+    .min(8, "New password must be at least 8 characters")
+    .max(128),
+});
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
 export const UpdateProfileSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),

@@ -6,7 +6,7 @@
 
 India AI Open 2026, Round 2, AI Engineer (Build)
 
-**[Open the live site](https://twiggy-genie-l5l6.onrender.com)** and press **Try the demo**. It runs on free hosting, so the first visit can take up to a minute to wake up. The MCP endpoint is `https://twiggy-genie-l5l6.onrender.com/mcp`.
+**[Open the live site](https://twiggy-genie-l5l6.onrender.com)** and press **Try the demo** to get a private guest session with no sign-up. It runs on free hosting, so the first visit can take up to a minute to wake up. The MCP endpoint is `https://twiggy-genie-l5l6.onrender.com/mcp`.
 
 ![The home page: a box to ask Genie or search menus, open dishes on a banana leaf, and food categories](docs/images/home.jpg)
 
@@ -48,7 +48,7 @@ There are no real payments, restaurants, riders or maps. Deliveries are simulate
 
 | Area | Status | What it does |
 |---|---|---|
-| **M1** Accounts and profile | Live | Sign up, log in, address, diet, allergies and budget. Carts, orders and chats belong to one user |
+| **M1** Accounts and profile | Live | Sign up, log in, private 24-hour guest demo (`POST /api/auth/demo`), change password while ending all other logins and assistant tokens (`POST /api/auth/password`), address, diet, allergies and budget. Carts, orders and chats belong to one user |
 | **M2** Commerce API | Live | Search and filters, menus, carts, delivery time, and orders that move from PLACED to DELIVERED. Closed restaurants cannot take orders |
 | **M3** MCP server | Live | 8 tools at `/mcp` with typed input and output. The 65-test external client suite passes on the live link, and Claude Desktop has used all eight. It placed `ORD-72E17BAB84`, and it placed, tracked and cancelled `ORD-D9D54F5D76` ([record](docs/MCP_DEMO_EVIDENCE.md)) |
 | **M4** Genie | Live | Streaming chat, edits over several messages, one clarifying question when a request is vague, and a yes before every order |
@@ -75,6 +75,8 @@ There are no real payments, restaurants, riders or maps. Deliveries are simulate
 | Email | Password | Profile |
 |---|---|---|
 | `demo@twiggy.app` | `TwiggyDemo!2026` | Bengaluru, vegetarian, no peanut, ₹500 budget |
+
+Pressing **Try the demo** creates a private 24-hour guest account (`guest_<uuid>@guest.twiggy.local`) with the same starting profile, so visitors never see each other's cart, chats or orders. Guests older than 2 days are cleaned up automatically (up to 20 per new guest). The `demo@twiggy.app` login above stays active for judges; its cart and chats are reset on each deploy while its orders are kept.
 
 Automated tests should use [`POST /api/eval/token`](#getting-a-bearer-token), which creates a new user every time.
 
@@ -238,8 +240,8 @@ The website uses these. All paths start with `/api`. All need a bearer token, ex
 | Area | Endpoints |
 |---|---|
 | Health | `GET /health` |
-| Account | `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `PATCH /profile` |
-| Tokens | `POST /eval/token`, `POST /auth/tokens`, `GET /auth/tokens`, `DELETE /auth/tokens/:id` |
+| Account | `POST /auth/signup`, `POST /auth/login`, `POST /auth/demo`, `POST /auth/password`, `POST /auth/logout`, `GET /auth/me`, `PATCH /profile` |
+| Tokens | `POST /eval/token`, `POST /auth/tokens`, `GET /auth/tokens`, `DELETE /auth/tokens/:id` (website logins and `eval-token` only; reserved labels refused; max 10 active assistant tokens) |
 | Restaurants | `GET /restaurants` (filters as in `search_restaurants`), `GET /restaurants/:id/menu` |
 | Cart | `GET /cart`, `DELETE /cart`, `POST /cart/items`, `PATCH /cart/items/:dishId`, `DELETE /cart/items/:dishId` |
 | Orders | `POST /orders/preview`, `POST /orders`, `GET /orders`, `GET /orders/:id`, `GET /orders/:id/stream`, `POST /orders/:id/cancel`, `POST /orders/:id/reorder` |
@@ -391,7 +393,9 @@ Priyam built this alone with two AI tools: Antigravity for the first version, an
 - Payments, restaurants, riders and deliveries are simulated.
 - The free Gemini quota is small. When it is used up, Genie runs a plain search until the next day.
 - The free server can sleep, so the first visit can take up to a minute.
+- There is no "Forgot password" flow or email verification, because both need an email service.
 - Voice is not proven yet with a real microphone. It needs Chrome, and speech recognition does not work in Brave.
 - Not tested: Cursor, Firefox, real phones and a screen reader.
 - The rate limit for each visitor was not tested from two networks at the same time.
 - Allergens come from the contest dataset. They are not medical advice.
+- The latest live evaluation remains **48 of 50 on `fecfb9d`**; it has not been repeated on the `fix/weaknesses` branch.

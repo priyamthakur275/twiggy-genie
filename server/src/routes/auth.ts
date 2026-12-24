@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
+  ChangePasswordRequestSchema,
   CreateTokenRequestSchema,
   isGuestEmail,
   LoginRequestSchema,
@@ -11,7 +12,10 @@ import type { DbClient } from "../db/index.js";
 import {
   authenticateBearerToken,
   canManageTokens,
+  changeUserPassword,
   createGuestUser,
+  isPasswordChangeAllowedForUser,
+  isWebsiteLoginLabel,
   issueNamedToken,
   listAssistantTokens,
   loginUser,
@@ -109,6 +113,45 @@ export function createAuthRouter(db: DbClient): Router {
         return;
       }
       const result = await loginUser(db, parsed.data);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/auth/password", authRateLimit, requireAuth, async (req, res, next) => {
+    try {
+      const auth = req.auth!;
+      if (!isPasswordChangeAllowedForUser(auth.user)) {
+        res.status(403).json({
+          error: "PASSWORD_CHANGE_FORBIDDEN",
+          message: "Password cannot be changed for demo, guest or test accounts.",
+        });
+        return;
+      }
+      if (!isWebsiteLoginLabel(auth.tokenLabel)) {
+        res.status(403).json({
+          error: "LOGIN_REQUIRED",
+          message: "Log in on the website to change your password.",
+        });
+        return;
+      }
+      const parsed = ChangePasswordRequestSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message ?? "Invalid password change payload.",
+          issues: parsed.error.issues,
+        });
+        return;
+      }
+      const result = await changeUserPassword(
+        db,
+        auth.userId,
+        auth.tokenId,
+        auth.tokenLabel,
+        parsed.data
+      );
       res.status(200).json(result);
     } catch (err) {
       next(err);
