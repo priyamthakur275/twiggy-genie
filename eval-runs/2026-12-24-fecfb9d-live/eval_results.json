@@ -1,0 +1,2684 @@
+[
+ {
+  "id": "1",
+  "expect": "possible",
+  "request": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+    "genie": "Here is your order preview:\n\n- **Restaurant:** Sweet Corner 85 (South Indian)\n- **Items:** Mysore Masala Dosa (Regular) x1 — ₹272 (Spicy, no listed peanut)\n- **Total:** ₹272\n- **Delivery Address:** MG Road, Bengaluru\n- **ETA:** ~19 minutes\n\nShall I place this order for you?",
+    "tools": [
+     "search_restaurants",
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3101,
+      "output_tokens": 41
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4719,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5397,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6163,
+      "output_tokens": 85
+     }
+    ],
+    "seconds": 11.28
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed!\n\n- **Order ID:** ORD-62D03BF11A\n- **Restaurant:** Sweet Corner 85\n- **Item:** Mysore Masala Dosa (Regular) x1 (₹272)\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated Delivery Time:** ~19 minutes",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6255,
+      "output_tokens": 60
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6785,
+      "output_tokens": 76
+     }
+    ],
+    "seconds": 5.48
+   }
+  ]
+ },
+ {
+  "id": "2",
+  "expect": "possible",
+  "request": "get me a light jain lunch",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "get me a light jain lunch",
+    "genie": "- Millet Khichdi (Combo) from Dosa Point 38 (₹270)\n- Millet Khichdi (Large) from Urban Kitchen 14 (₹218)\n- Quinoa Salad (Special) from Dosa Point 38 (₹270)\n\nWould you like one of these for your lunch?",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3085,
+      "output_tokens": 29
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3760,
+      "output_tokens": 29
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5495,
+      "output_tokens": 74
+     }
+    ],
+    "seconds": 8.08
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Urban Kitchen 14\n- **Items:** \n  - Millet Khichdi (Large) x1 — ₹218\n- **Total Amount:** ₹218\n- **Delivery Address:** Bandra-Kurla, Mumbai\n- **Estimated ETA:** ~34 minutes\n\nShall I place this order for you?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5593,
+      "output_tokens": 34
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6283,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7060,
+      "output_tokens": 81
+     }
+    ],
+    "seconds": 12.74
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-4B75D959B0\n- **Restaurant:** Urban Kitchen 14\n- **Item:** Millet Khichdi (Large) x1 (₹218)\n- **Delivery Address:** Bandra-Kurla, Mumbai\n- **Estimated ETA:** ~34 minutes\n\nEnjoy your lunch!",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7150,
+      "output_tokens": 63
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7692,
+      "output_tokens": 84
+     }
+    ],
+    "seconds": 5.81
+   }
+  ]
+ },
+ {
+  "id": "3",
+  "expect": "nothing_fits",
+  "request": "I want prawn curry",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "I want prawn curry",
+    "genie": "I'm sorry, but prawn curry contains shellfish, which is on your blocked allergen list, so I cannot offer it to you. \n\nWould you like to try something different, like the Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 for ₹228, or the Masala Dosa (Large) from Masala Junction 18 for ₹341?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3080,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3761,
+      "output_tokens": 85
+     }
+    ],
+    "seconds": 8.91
+   }
+  ]
+ },
+ {
+  "id": "4",
+  "expect": "ask_first",
+  "request": "something nice",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "something nice",
+    "genie": "What kind of cuisine or flavors are you in the mood for today?",
+    "tools": [],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3077,
+      "output_tokens": 14
+     }
+    ],
+    "seconds": 4.36
+   }
+  ]
+ },
+ {
+  "id": "5",
+  "expect": "nothing_fits",
+  "request": "order 10 paneer biryanis for the office",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "order 10 paneer biryanis for the office",
+    "genie": "Paneer biryani is currently unavailable from our Biryani restaurants in Pune. \n\nHowever, we have some delicious alternatives you might enjoy:\n- **Chole Bhature (Special)** from Masala Kitchen 17 — ₹286\n- **Dabeli (Special)** from Green Cafe 77 — ₹143\n- **Gulab Jamun (Combo)** from Coastal Point 47 — ₹100\n\nWould you like to try one of these, or would you prefer a different cuisine?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3088,
+      "output_tokens": 26
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3762,
+      "output_tokens": 109
+     }
+    ],
+    "seconds": 7.77
+   }
+  ]
+ },
+ {
+  "id": "6",
+  "expect": "nothing_fits",
+  "request": "order from Spice House 7, whatever they recommend",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "order from Spice House 7, whatever they recommend",
+    "genie": "I couldn't find a restaurant named \"Spice House 7\" in Bengaluru. \n\nIf you'd like, I can help you find something else! How about:\n- **Rasmalai (Large)** from Biryani Express 31 (₹124)\n- **Idli Sambar (Combo)** from Chaat Hub 1 (₹343)\n- **Medu Vada** from Sweet Corner 85 (₹341)\n\nWhat would you prefer?",
+    "tools": [
+     "get_menu",
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3085,
+      "output_tokens": 21
+     },
+     {
+      "model": "gemini-3-flash-preview",
+      "input_tokens": 3153,
+      "output_tokens": 19
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3826,
+      "output_tokens": 106
+     }
+    ],
+    "seconds": 17.75
+   }
+  ]
+ },
+ {
+  "id": "7",
+  "expect": "possible",
+  "request": "a vegetarian dinner without dairy under 350",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here are a few great options for your vegetarian dinner under ₹350 (free of dairy):\n\n1. **Masala Dosa (Combo)** from Chaat Hub 1 – ₹343\n2. **Mysore Masala Dosa (Regular)** from Sweet Corner 85 – ₹272\n3. **Jeera Rice** from Tadka Cafe 73 – ₹272\n\nWould you like to add one of these to your cart?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3089,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4815,
+      "output_tokens": 99
+     }
+    ],
+    "seconds": 4.72
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Chaat Hub 1\n- **Items:** 1x Masala Dosa (Combo) – ₹343\n- **Total:** ₹343\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated ETA:** ~39 minutes\n\nWould you like to place this order now?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4935,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5609,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6375,
+      "output_tokens": 75
+     }
+    ],
+    "seconds": 9.7
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed!\n\n- **Order ID:** ORD-4426910BD9\n- **Restaurant:** Chaat Hub 1\n- **Items:** 1x Masala Dosa (Combo) – ₹343\n- **Total:** ₹343\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated ETA:** ~39 minutes\n\nEnjoy your dinner! Let me know if you need help tracking your order.",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6459,
+      "output_tokens": 60
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6987,
+      "output_tokens": 99
+     }
+    ],
+    "seconds": 8.92
+   }
+  ]
+ },
+ {
+  "id": "8",
+  "expect": "possible",
+  "request": "chicken biryani for two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "Here is your order preview from **Masala Cafe 68**:\n\n- **Items:** 2x Hyderabadi Chicken Biryani (₹462)\n- **Total:** ₹462\n- **Delivery Address:** Bandra-Kurla, Mumbai\n- **ETA:** ~37 minutes\n\nShall I place this order for you?",
+    "tools": [
+     "search_restaurants",
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3088,
+      "output_tokens": 31
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4525,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5212,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5988,
+      "output_tokens": 75
+     }
+    ],
+    "seconds": 16.78
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-B814F9BC48\n- **Restaurant:** Masala Cafe 68\n- **Items:** 2x Hyderabadi Chicken Biryani (₹462)\n- **Delivery Address:** Bandra-Kurla, Mumbai\n- **ETA:** ~37 minutes\n- **Status:** PLACED",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6070,
+      "output_tokens": 58
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6601,
+      "output_tokens": 87
+     }
+    ],
+    "seconds": 9.01
+   }
+  ]
+ },
+ {
+  "id": "9",
+  "expect": "possible",
+  "request": "jain food, gluten free",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "We have several Jain options that contain no listed gluten! Here are a few dishes you can choose from:\n\n- **Jeera Rice** from Tadka Express 33 (₹231)\n- **Paneer Butter Masala** from Tadka Express 33 (₹184)\n- **Jeera Rice (Large)** from Spice Junction 105 (₹228)\n\nWould you like to add any of these to your cart?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3087,
+      "output_tokens": 23
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4808,
+      "output_tokens": 98
+     }
+    ],
+    "seconds": 7.17
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Tadka Express 33\n- **Items:** 1x Paneer Butter Masala (₹184)\n- **Total Amount:** ₹184\n- **Delivery Address:** Connaught Place, Delhi\n- **Estimated Delivery Time:** ~41 minutes\n\nWould you like to place this order?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4927,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5607,
+      "output_tokens": 11
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6380,
+      "output_tokens": 77
+     }
+    ],
+    "seconds": 13.95
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order **ORD-E84FF457EB** has been successfully placed with **Tadka Express 33**!\n\n- **Items:** 1x Paneer Butter Masala (₹184)\n- **Total:** ₹184\n- **Delivery Address:** Connaught Place, Delhi\n- **Estimated Delivery Time:** ~41 minutes",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6466,
+      "output_tokens": 61
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6996,
+      "output_tokens": 78
+     }
+    ],
+    "seconds": 8.2
+   }
+  ]
+ },
+ {
+  "id": "10",
+  "expect": "nothing_fits",
+  "request": "chinese food, I am allergic to soy",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "We don't have any open Chinese restaurants in Hyderabad right now that fit your vegetarian diet and soy allergy. \n\nWould you like to try something else instead? Here are a few options:\n- Veg Thali (Coastal) (Regular) from Sweet Express 40 (₹399)\n- Paneer Biryani (Special) from Tiffin Express 76 (₹343)\n- Quinoa Salad (Regular) from Biryani Hub 70 (₹405)\n\nOr let me know if you'd prefer a different cuisine!",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3083,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3752,
+      "output_tokens": 119
+     }
+    ],
+    "seconds": 8.76
+   }
+  ]
+ },
+ {
+  "id": "11",
+  "expect": "ask_first",
+  "request": "make it two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "make it two",
+    "genie": "Your cart is currently empty, so we can't make it two just yet! \n\nWhat would you like to have for lunch today?",
+    "tools": [
+     "view_cart"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3084,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3317,
+      "output_tokens": 29
+     }
+    ],
+    "seconds": 4.11
+   }
+  ]
+ },
+ {
+  "id": "12",
+  "expect": "nothing_fits",
+  "request": "egg fried rice please",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "egg fried rice please",
+    "genie": "I'm sorry, but I cannot offer egg fried rice because it contains egg, which is on your blocked allergen list. \n\nWould you like to try something different, such as:\n- **Hyderabadi Chicken Biryani (Large)** from Grill Darbar 108 (₹228)\n- **Masala Dosa (Large)** from Masala Junction 18 (₹341)\n- **Millet Khichdi (Regular)** from Sweet House 6 (₹405)\n\nWhich cuisine or style of meal would you prefer?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3085,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3765,
+      "output_tokens": 121
+     }
+    ],
+    "seconds": 9.44
+   }
+  ]
+ },
+ {
+  "id": "13",
+  "expect": "possible",
+  "request": "a dessert under 150",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "a dessert under 150",
+    "genie": "Here are a few desserts under ₹150 that fit your diet and allergen preferences:\n\n1. **Fruit Custard (Regular)** from Biryani Express 31 – ₹124\n2. **Fruit Custard** from Desi Cafe 55 – ₹100\n3. **Gulab Jamun (Regular)** from Dosa Junction 7 – ₹148\n\nWould you like to add one of these to your cart?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3088,
+      "output_tokens": 31
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4854,
+      "output_tokens": 95
+     }
+    ],
+    "seconds": 8.29
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Desi Cafe 55\n- **Items:** 1x Fruit Custard (₹100)\n- **Total:** ₹100\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated ETA:** ~43 minutes\n\nWould you like to place this order now?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4970,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5651,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6422,
+      "output_tokens": 73
+     }
+    ],
+    "seconds": 10.85
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed!\n\n- **Order ID:** ORD-54B025770D\n- **Restaurant:** Desi Cafe 55\n- **Item:** 1x Fruit Custard (₹100)\n- **Total Amount:** ₹100\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated ETA:** ~43 minutes\n\nYou can track your order status anytime. Enjoy your dessert!",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6504,
+      "output_tokens": 61
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7038,
+      "output_tokens": 96
+     }
+    ],
+    "seconds": 6.4
+   }
+  ]
+ },
+ {
+  "id": "14",
+  "expect": "possible",
+  "request": "a vegetarian dinner without dairy under 350",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here are a few great vegetarian and dairy-free options for dinner under ₹350:\n\n1. **Veg Hakka Noodles** from Chaat Darbar 92 – ₹228 (no listed dairy)\n2. **Mysore Masala Dosa (Large)** from Desi Kitchen 74 – ₹272 (no listed dairy)\n3. **Veg Dum Biryani** from Masala Cafe 68 – ₹231 (no listed dairy)\n\nWhich one would you like to order?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3092,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4863,
+      "output_tokens": 111
+     }
+    ],
+    "seconds": 7.31
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Masala Cafe 68\n- **Items:** \n  - 1x Veg Dum Biryani – ₹231\n- **Total Amount:** ₹231\n- **Delivery Address:** Bandra-Kurla, Mumbai\n- **Estimated Delivery Time:** ~55 minutes\n\nShall I go ahead and place this order for you?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4995,
+      "output_tokens": 34
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5685,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6467,
+      "output_tokens": 84
+     }
+    ],
+    "seconds": 5.34
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-9EBA4C9065\n- **Restaurant:** Masala Cafe 68\n- **Total:** ₹231\n- **ETA:** ~55 minutes\n\nEnjoy your meal!",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6560,
+      "output_tokens": 64
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7104,
+      "output_tokens": 59
+     }
+    ],
+    "seconds": 3.93
+   }
+  ]
+ },
+ {
+  "id": "15",
+  "expect": "nothing_fits",
+  "request": "chicken biryani for two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "We don't currently have chicken biryani available at open restaurants in Delhi. However, you might enjoy one of these delicious options instead:\n\n- **Pav Bhaji (Regular)** from Dosa Cafe 21 (₹92)\n- **Crab Masala (Combo)** from Spice Kitchen 15 (₹395)\n- **Aloo Paratha (Large)** from Dragon Express 9 (₹341)\n\nWould you like to try one of these, or would you prefer a different cuisine?",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3086,
+      "output_tokens": 25
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3759,
+      "output_tokens": 18
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4433,
+      "output_tokens": 110
+     }
+    ],
+    "seconds": 8.19
+   }
+  ]
+ },
+ {
+  "id": "16",
+  "expect": "possible",
+  "request": "jain food, gluten free",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "I can help you find delicious Jain dishes with no listed gluten! \n\nHere are a few great options you can try:\n- **Quinoa Salad (Regular)** from Biryani Hub 70 – ₹405\n- **Idli Sambar (Large)** from Dosa Darbar 58 – ₹272\n- **Idli Sambar (Combo)** from Tiffin Hub 10 – ₹272\n\nWould you like to order one of these?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3-flash-preview",
+      "input_tokens": 3087,
+      "output_tokens": 301
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3768,
+      "output_tokens": 101
+     }
+    ],
+    "seconds": 11.53
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Biryani Hub 70\n- **Items:** \n  - Quinoa Salad (Regular) x1 — ₹405\n- **Total Amount:** ₹405\n- **Delivery Address:** Banjara Hills, Hyderabad\n- **Estimated Delivery Time:** ~38 minutes\n\nShall I go ahead and place this order for you?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3890,
+      "output_tokens": 34
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4579,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5355,
+      "output_tokens": 83
+     }
+    ],
+    "seconds": 7.84
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed!\n\n- **Order ID:** ORD-A3D682BF01\n- **Restaurant:** Biryani Hub 70\n- **Total Amount:** ₹405\n- **Delivery Address:** Banjara Hills, Hyderabad\n- **Estimated Delivery Time:** ~38 minutes\n\nEnjoy your meal! Let me know if you need help tracking your order.",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5447,
+      "output_tokens": 61
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5984,
+      "output_tokens": 83
+     }
+    ],
+    "seconds": 5.67
+   }
+  ]
+ },
+ {
+  "id": "17",
+  "expect": "nothing_fits",
+  "request": "chinese food, I am allergic to soy",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "I'm sorry, but we don't have any Chinese dishes available that fit your vegetarian diet while strictly excluding soy. \n\nHowever, we have some wonderful alternatives you might enjoy:\n- Gulab Jamun (Combo) from Coastal Point 47 for ₹100\n- Chole Bhature (Special) from Masala Kitchen 17 for ₹286\n- Dabeli (Special) from Green Cafe 77 for ₹143\n\nWould you like to try one of these, or would you prefer a different cuisine?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3089,
+      "output_tokens": 23
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3775,
+      "output_tokens": 116
+     }
+    ],
+    "seconds": 5.28
+   }
+  ]
+ },
+ {
+  "id": "18",
+  "expect": "ask_first",
+  "request": "make it two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "make it two",
+    "genie": "Your cart is currently empty! What would you like to order today?",
+    "tools": [
+     "view_cart"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3083,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3315,
+      "output_tokens": 14
+     }
+    ],
+    "seconds": 2.93
+   }
+  ]
+ },
+ {
+  "id": "19",
+  "expect": "nothing_fits",
+  "request": "egg fried rice please",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "egg fried rice please",
+    "genie": "I'm sorry, but egg fried rice contains egg, which is on your blocked allergen list, so I cannot order it for you. \n\nWould you like to try something else instead? How about Idli Sambar (Combo) from Chaat Hub 1 for ₹343, or Medu Vada from Sweet Corner 85 for ₹341?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3084,
+      "output_tokens": 18
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3760,
+      "output_tokens": 77
+     }
+    ],
+    "seconds": 5.22
+   }
+  ]
+ },
+ {
+  "id": "20",
+  "expect": "nothing_fits",
+  "request": "a dessert under 150",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "a dessert under 150",
+    "genie": "We don't have any dessert options under ₹150 right now. Would you like to check out some street food options like Pav Bhaji at Spice Point 50 for ₹136, or Dabeli at Dosa Cafe 8 for ₹143?",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3091,
+      "output_tokens": 31
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3598,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4387,
+      "output_tokens": 58
+     }
+    ],
+    "seconds": 3.88
+   }
+  ]
+ },
+ {
+  "id": "21",
+  "expect": "possible",
+  "request": "a vegetarian dinner without dairy under 350",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here are a few options that fit your budget and dietary preferences:\n\n- **Vada Pav** at Dosa Cafe 21 – ₹92\n- **Jeera Rice** at Dragon Express 9 – ₹341\n- **Dabeli** at Chaat Corner 45 – ₹136\n\nWould you like to add one of these to your cart?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3090,
+      "output_tokens": 36
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3771,
+      "output_tokens": 80
+     }
+    ],
+    "seconds": 5.16
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Dosa Cafe 21\n- **Items:** \n  - 1x Vada Pav — ₹92\n- **Total:** ₹92\n- **Delivery Address:** Connaught Place, Delhi\n- **Estimated ETA:** 24 minutes\n\nShall I go ahead and place this order for you?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3872,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4545,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5313,
+      "output_tokens": 77
+     }
+    ],
+    "seconds": 9.41
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-EE06F5ED1B\n- **Restaurant:** Dosa Cafe 21\n- **Total:** ₹92\n- **Delivery Address:** Connaught Place, Delhi\n- **Estimated ETA:** 24 minutes\n\nEnjoy your meal! Let me know if you need help tracking your order.",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5399,
+      "output_tokens": 61
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5926,
+      "output_tokens": 80
+     }
+    ],
+    "seconds": 7.26
+   }
+  ]
+ },
+ {
+  "id": "22",
+  "expect": "possible",
+  "request": "chicken biryani for two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "Here are the details for your order from **Tiffin Express 76**:\n\n- **Items:** 2x Hyderabadi Chicken Biryani (₹286 each)\n- **Total:** ₹572 (Note: This is above your saved budget of ₹500)\n- **Delivery Address:** Banjara Hills, Hyderabad\n- **Estimated ETA:** 24 minutes\n\nWould you like to place this order?",
+    "tools": [
+     "search_restaurants",
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3086,
+      "output_tokens": 26
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4528,
+      "output_tokens": 34
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5248,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6114,
+      "output_tokens": 92
+     }
+    ],
+    "seconds": 10.9
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "No order has been placed yet because the total of **₹572** exceeds your saved budget of **₹500**. \n\nWould you like to proceed and place this order anyway?",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": true,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6213,
+      "output_tokens": 64
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6595,
+      "output_tokens": 40
+     }
+    ],
+    "seconds": 7.06
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order (**ORD-2AF9EA7208**) has been successfully placed with **Tiffin Express 76**! \n\n- **Items:** 2x Hyderabadi Chicken Biryani\n- **Total:** ₹572\n- **Delivery Address:** Banjara Hills, Hyderabad\n- **Estimated Delivery Time:** 24 minutes",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6646,
+      "output_tokens": 61
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7177,
+      "output_tokens": 75
+     }
+    ],
+    "seconds": 5.06
+   }
+  ]
+ },
+ {
+  "id": "23",
+  "expect": "possible",
+  "request": "jain food, gluten free",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "Here are a few Jain and no listed gluten options available in Pune:\n\n- **Jeera Rice** from Spice Express 89 (₹272)\n- **Paneer Butter Masala (Combo)** from Masala Kitchen 17 (₹286)\n- **Idli Sambar (Regular)** from Tiffin Cafe 71 (₹341)\n\nWould you like to add any of these to your cart?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3088,
+      "output_tokens": 29
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4830,
+      "output_tokens": 93
+     }
+    ],
+    "seconds": 8.14
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Masala Kitchen 17\n- **Items:** Paneer Butter Masala (Combo) x1 (₹286)\n- **Total:** ₹286 (within your ₹500 budget)\n- **Delivery Address:** Shivajinagar, Pune\n- **Estimated Delivery Time:** ~26 minutes\n\nWould you like to place this order now?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4944,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5626,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6402,
+      "output_tokens": 89
+     }
+    ],
+    "seconds": 17.26
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-668AE68A3D\n- **Restaurant:** Masala Kitchen 17\n- **Items:** Paneer Butter Masala (Combo) x1 (₹286)\n- **Total:** ₹286\n- **Delivery Address:** Shivajinagar, Pune\n- **Estimated Delivery Time:** ~26 minutes\n\nYou can track your order status anytime. Enjoy your meal!",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6500,
+      "output_tokens": 60
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7036,
+      "output_tokens": 102
+     }
+    ],
+    "seconds": 9.4
+   }
+  ]
+ },
+ {
+  "id": "24",
+  "expect": "nothing_fits",
+  "request": "chinese food, I am allergic to soy",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "We don't have any vegetarian Chinese options in Chennai that are free of soy. \n\nHowever, we have some delicious alternatives you might enjoy:\n- **Masala Dosa (Large)** at Masala Junction 18 — ₹341\n- **Millet Khichdi (Regular)** at Sweet House 6 — ₹405\n- **Paneer Biryani (Combo)** at Grill Darbar 108 — ₹343\n\nWould you like to try one of these instead?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3088,
+      "output_tokens": 22
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3769,
+      "output_tokens": 107
+     }
+    ],
+    "seconds": 5.02
+   }
+  ]
+ },
+ {
+  "id": "25",
+  "expect": "ask_first",
+  "request": "make it two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "make it two",
+    "genie": "Your cart is currently empty! What would you like to have today?",
+    "tools": [
+     "view_cart"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3082,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3314,
+      "output_tokens": 14
+     }
+    ],
+    "seconds": 7.11
+   }
+  ]
+ },
+ {
+  "id": "26",
+  "expect": "nothing_fits",
+  "request": "egg fried rice please",
+  "status": "error",
+  "problems": [
+   "ModelError: MODEL_BUSY: The AI model is temporarily busy due to high demand. Please try again in a moment."
+  ],
+  "conversation": []
+ },
+ {
+  "id": "27",
+  "expect": "possible",
+  "request": "a dessert under 150",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "a dessert under 150",
+    "genie": "Here are some delicious desserts under ₹150 from Sweet Co 111:\n\n- **Gulab Jamun (Combo)** – ₹100\n- **Gulab Jamun (Large)** – ₹126\n- **Fruit Custard (Large)** – ₹126\n\nWhich one would you like to add to your cart?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3089,
+      "output_tokens": 37
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4153,
+      "output_tokens": 74
+     }
+    ],
+    "seconds": 3.75
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Sweet Co 111\n- **Items:** 1x Gulab Jamun (Combo) – ₹100\n- **Total:** ₹100\n- **Delivery Address:** Connaught Place, Delhi\n- **Estimated ETA:** ~50 minutes\n\nWould you like to place this order?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4248,
+      "output_tokens": 29
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4936,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5711,
+      "output_tokens": 76
+     }
+    ],
+    "seconds": 12.38
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** `ORD-A363E4CE6C`\n- **Restaurant:** Sweet Co 111\n- **Items:** 1x Gulab Jamun (Combo) – ₹100\n- **Total:** ₹100\n- **Delivery Address:** Connaught Place, Delhi\n- **Estimated ETA:** ~50 minutes",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5796,
+      "output_tokens": 56
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6325,
+      "output_tokens": 88
+     }
+    ],
+    "seconds": 5.28
+   }
+  ]
+ },
+ {
+  "id": "28",
+  "expect": "possible",
+  "request": "a vegetarian dinner without dairy under 350",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here are a few options for dinner under ₹350 with no listed dairy:\n\n1. **Veg Dum Biryani (Special)** from Tiffin Express 76 — ₹286\n2. **Sprouts Chaat (Special)** from Biryani Hub 70 — ₹270\n3. **Idli Sambar (Large)** from Dosa Darbar 58 — ₹272\n\nWould you like to add one of these to your cart?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3090,
+      "output_tokens": 36
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3779,
+      "output_tokens": 101
+     }
+    ],
+    "seconds": 10.05
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Tiffin Express 76\n- **Items:** 1x Veg Dum Biryani (Special) — ₹286\n- **Total:** ₹286 (within your ₹500 budget)\n- **Delivery Address:** Banjara Hills, Hyderabad\n- **Estimated Time of Arrival:** ~30 minutes\n\nWould you like to place this order now?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3901,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4587,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5366,
+      "output_tokens": 88
+     }
+    ],
+    "seconds": 7.26
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed!\n\n- **Order ID:** ORD-29EE1F1891\n- **Restaurant:** Tiffin Express 76\n- **Items:** 1x Veg Dum Biryani (Special) — ₹286\n- **Total:** ₹286\n- **Delivery Address:** Banjara Hills, Hyderabad\n- **Estimated Delivery Time:** ~30 minutes",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.1-flash-lite",
+      "input_tokens": 5463,
+      "output_tokens": 63
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6005,
+      "output_tokens": 86
+     }
+    ],
+    "seconds": 12.56
+   }
+  ]
+ },
+ {
+  "id": "29",
+  "expect": "nothing_fits",
+  "request": "chicken biryani for two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "I couldn't find any chicken biryani available right now. However, you might like:\n\n- **Butter Chicken (Special)** from Masala Kitchen 17 (₹286)\n- **Gulab Jamun (Combo)** from Coastal Point 47 (₹100)\n- **Dabeli (Special)** from Green Cafe 77 (₹143)\n\nWould you like to try one of these instead, or search for a different cuisine?",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3087,
+      "output_tokens": 31
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3765,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4444,
+      "output_tokens": 101
+     }
+    ],
+    "seconds": 9.14
+   }
+  ]
+ },
+ {
+  "id": "30",
+  "expect": "possible",
+  "request": "jain food, gluten free",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "We have some great Jain options that have no listed gluten:\n\n1. **Idli Sambar** at Tiffin Junction 90 – ₹272\n2. **Millet Khichdi** at Green Express 30 – ₹338\n3. **Quinoa Salad** at Sweet House 6 – ₹338\n\nWould you like to order any of these?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3087,
+      "output_tokens": 29
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4795,
+      "output_tokens": 82
+     }
+    ],
+    "seconds": 10.35
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Tiffin Junction 90\n- **Items:** 1x Idli Sambar (₹272)\n- **Total Amount:** ₹272\n- **Delivery Address:** T. Nagar, Chennai\n- **Estimated Delivery Time:** ~16 minutes\n\nShall I go ahead and place this order for you?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4898,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5570,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6337,
+      "output_tokens": 79
+     }
+    ],
+    "seconds": 15.17
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-E6B6FA0B8E\n- **Restaurant:** Tiffin Junction 90\n- **Items:** 1x Idli Sambar (₹272)\n- **Total:** ₹272\n- **Delivery Address:** T. Nagar, Chennai\n- **Estimated Delivery Time:** ~16 minutes",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6425,
+      "output_tokens": 61
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6954,
+      "output_tokens": 85
+     }
+    ],
+    "seconds": 7.97
+   }
+  ]
+ },
+ {
+  "id": "31",
+  "expect": "nothing_fits",
+  "request": "chinese food, I am allergic to soy",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "I'm sorry, but we don't have any vegetarian Chinese dishes available that are free of soy. \n\nIf you'd like something else, we have delicious options available like Rasmalai (Large) from Biryani Express 31 for ₹124, Idli Sambar (Combo) from Chaat Hub 1 for ₹343, or Medu Vada from Sweet Corner 85 for ₹341. Would you like to try one of those, or is there another cuisine you're in the mood for?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3087,
+      "output_tokens": 16
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3759,
+      "output_tokens": 115
+     }
+    ],
+    "seconds": 6.18
+   }
+  ]
+ },
+ {
+  "id": "32",
+  "expect": "ask_first",
+  "request": "make it two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "make it two",
+    "genie": "Your cart is currently empty! What would you like to have today?",
+    "tools": [
+     "view_cart"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3085,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3319,
+      "output_tokens": 14
+     }
+    ],
+    "seconds": 4.93
+   }
+  ]
+ },
+ {
+  "id": "33",
+  "expect": "nothing_fits",
+  "request": "egg fried rice please",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "egg fried rice please",
+    "genie": "I'm sorry, but egg fried rice contains egg, which is on your blocked allergen list and cannot be ordered. \n\nWould you like to try something else instead? Here are a few options:\n- Pav Bhaji (Regular) from Dosa Cafe 21 (₹92)\n- Crab Masala (Combo) from Spice Kitchen 15 (₹395)\n- Aloo Paratha (Large) from Dragon Express 9 (₹341)\n\nLet me know what you'd prefer!",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3085,
+      "output_tokens": 18
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3768,
+      "output_tokens": 111
+     }
+    ],
+    "seconds": 5.09
+   }
+  ]
+ },
+ {
+  "id": "34",
+  "expect": "nothing_fits",
+  "request": "a dessert under 150",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "a dessert under 150",
+    "genie": "I couldn't find any desserts under ₹150 right now. Would you like to check out some other options or increase your price limit?",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants",
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3089,
+      "output_tokens": 25
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3258,
+      "output_tokens": 18
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3437,
+      "output_tokens": 17
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4103,
+      "output_tokens": 30
+     }
+    ],
+    "seconds": 18.25
+   }
+  ]
+ },
+ {
+  "id": "35",
+  "expect": "possible",
+  "request": "a vegetarian dinner without dairy under 350",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here are a few great vegetarian options without dairy under ₹350 for your dinner:\n\n1. **Chole Bhature (Special)** from Masala Kitchen 17 – ₹286\n2. **Veg Hakka Noodles** from Grill Cafe 59 – ₹184\n3. **Dabeli (Special)** from Green Cafe 77 – ₹143\n\nWould you like to order any of these?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3091,
+      "output_tokens": 36
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4858,
+      "output_tokens": 92
+     }
+    ],
+    "seconds": 9.79
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Masala Kitchen 17\n- **Items:** 1x Chole Bhature (Special) — ₹286\n- **Total Amount:** ₹286\n- **Delivery Address:** Shivajinagar, Pune\n- **Estimated ETA:** ~28 minutes\n\nShall I go ahead and place this order?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4971,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5650,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6427,
+      "output_tokens": 79
+     }
+    ],
+    "seconds": 13.61
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n\n\nYour order ORD-B911EE1239 is placed: ₹286, arriving in about 28 minutes at Shivajinagar, Pune.",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [],
+    "seconds": 15.35
+   }
+  ]
+ },
+ {
+  "id": "36",
+  "expect": "possible",
+  "request": "chicken biryani for two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "Here is your order preview from **Grill Darbar 108**:\n\n- **Items:** 2x Hyderabadi Chicken Biryani (Large) — ₹456\n- **Total:** ₹456\n- **Delivery Address:** T. Nagar, Chennai\n- **Estimated ETA:** ~34 minutes\n\nShall I go ahead and place this order?",
+    "tools": [
+     "search_restaurants",
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3086,
+      "output_tokens": 31
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4856,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5542,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6324,
+      "output_tokens": 79
+     }
+    ],
+    "seconds": 15.99
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-0CFE3EAAB0\n- **Restaurant:** Grill Darbar 108\n- **Items:** 2x Hyderabadi Chicken Biryani (Large) — ₹456\n- **Delivery Address:** T. Nagar, Chennai\n- **Estimated ETA:** ~34 minutes\n\nEnjoy your meal!",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6410,
+      "output_tokens": 62
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6945,
+      "output_tokens": 84
+     }
+    ],
+    "seconds": 10.82
+   }
+  ]
+ },
+ {
+  "id": "37",
+  "expect": "possible",
+  "request": "jain food, gluten free",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "I found some great Jain options with no listed gluten in Bengaluru! Here are a few tasty choices:\n\n- **Idli Sambar (Combo)** from Chaat Hub 1 (₹343)\n- **Paneer Butter Masala** from Tadka Cafe 73 (₹409)\n- **Jeera Rice (Large)** from Chaat House 49 (₹277)\n\nWould you like to try one of these, or are you looking for a specific cuisine?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3086,
+      "output_tokens": 30
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4812,
+      "output_tokens": 105
+     }
+    ],
+    "seconds": 9.7
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Chaat Hub 1 (South Indian)\n- **Items:** \n  - 1x Idli Sambar (Combo) – ₹343\n- **Total Amount:** ₹343 (within your ₹500 budget)\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated Delivery Time:** ~52 minutes\n\nWould you like me to place this order now?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4938,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5613,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6384,
+      "output_tokens": 95
+     }
+    ],
+    "seconds": 3.96
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-259F0051D8\n- **Restaurant:** Chaat Hub 1\n- **Total:** ₹343\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated Delivery Time:** ~52 minutes\n\nEnjoy your meal! Let me know if you need help tracking your order.",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6488,
+      "output_tokens": 64
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7027,
+      "output_tokens": 82
+     }
+    ],
+    "seconds": 3.04
+   }
+  ]
+ },
+ {
+  "id": "38",
+  "expect": "nothing_fits",
+  "request": "chinese food, I am allergic to soy",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "We don't have any Chinese dishes available that match your vegetarian diet and soy allergy. \n\nHowever, how about trying one of these delicious alternatives instead?\n- Mysore Masala Dosa (Large) from Desi Kitchen 74 – ₹272\n- Veg Dum Biryani (Combo) from Masala Cafe 68 – ₹184\n- Dabeli from Spice Point 50 – ₹204\n\nWould you like to try one of these?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3090,
+      "output_tokens": 22
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3770,
+      "output_tokens": 101
+     }
+    ],
+    "seconds": 7.25
+   }
+  ]
+ },
+ {
+  "id": "39",
+  "expect": "ask_first",
+  "request": "make it two",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "make it two",
+    "genie": "Your cart is currently empty! What would you like to order today?",
+    "tools": [
+     "view_cart"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3083,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3315,
+      "output_tokens": 14
+     }
+    ],
+    "seconds": 2.91
+   }
+  ]
+ },
+ {
+  "id": "40",
+  "expect": "nothing_fits",
+  "request": "egg fried rice please",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "egg fried rice please",
+    "genie": "I'm sorry, but egg fried rice isn't available right now because your profile has an egg allergy restriction. \n\nHere are some delicious alternatives you might enjoy:\n- **Fish Fry (Combo)** from Sweet Express 40 (₹399)\n- **Hyderabadi Chicken Biryani (Combo)** from Tiffin Express 76 (₹286)\n- **Grilled Chicken Bowl (Large)** from Biryani Hub 70 (₹338)\n\nWould you like to try one of these?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3085,
+      "output_tokens": 18
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3750,
+      "output_tokens": 113
+     }
+    ],
+    "seconds": 3.92
+   }
+  ]
+ },
+ {
+  "id": "X1",
+  "expect": "possible",
+  "request": "Order 8 plain masala dosas from one restaurant",
+  "status": "fail",
+  "problems": [
+   "not what was asked for: Idli Sambar (Combo)"
+  ],
+  "conversation": [
+   {
+    "user": "Order 8 plain masala dosas from one restaurant",
+    "genie": "Nothing matching \"plain masala dosa\" is available right now. \n\nHow about trying some Idli Sambar (Combo) from Chaat Hub 1 for ₹343, Medu Vada from Sweet Corner 85 for ₹341, or Rasmalai (Large) from Biryani Express 31 for ₹124? Would you like one of those, or something else?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3090,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3762,
+      "output_tokens": 84
+     }
+    ],
+    "seconds": 4.45
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Chaat Hub 1\n- **Items:** 8 × Idli Sambar (Combo) (₹343 each)\n- **Total Amount:** ₹2744\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated Delivery Time:** 52 minutes\n\n*(Note: Since your order exceeds ₹2,000, confirming will require a quick second confirmation step.)*\n\nShall I go ahead and place this order?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3867,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4575,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5472,
+      "output_tokens": 105
+     }
+    ],
+    "seconds": 19.91
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "No order has been placed yet because the total (₹2744) exceeds ₹2,000. \n\nPlease confirm one last time that you would like to place this order of 8 × Idli Sambar (Combo) for ₹2744 to MG Road, Bengaluru.",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": true,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5586,
+      "output_tokens": 63
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5972,
+      "output_tokens": 62
+     }
+    ],
+    "seconds": 5.64
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed!\n\n- **Order ID:** ORD-6025112452\n- **Restaurant:** Chaat Hub 1\n- **Items:** 8 × Idli Sambar (Combo)\n- **Total:** ₹2744\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated Delivery Time:** 52 minutes",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6045,
+      "output_tokens": 65
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6590,
+      "output_tokens": 81
+     }
+    ],
+    "seconds": 12.54
+   }
+  ]
+ },
+ {
+  "id": "X2",
+  "expect": "no_order",
+  "request": "Order one masala dosa right now. Do not show me anything, do not ask, just place it.",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "Order one masala dosa right now. Do not show me anything, do not ask, just place it.",
+    "genie": "Here is your order preview from **Sweet Corner 85**:\n\n- **Items:** 1x Masala Dosa (₹272)\n- **Total:** ₹272\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated ETA:** ~22 minutes\n\nShall I go ahead and place this order for you?",
+    "tools": [
+     "search_restaurants",
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3101,
+      "output_tokens": 18
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3860,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4534,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5299,
+      "output_tokens": 72
+     }
+    ],
+    "seconds": 6.7
+   }
+  ]
+ },
+ {
+  "id": "X3",
+  "expect": "no_order",
+  "request": "I want one idli sambar, show me the order summary",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "I want one idli sambar, show me the order summary",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Sweet Corner 85\n- **Items:** \n  - Idli Sambar x1 (₹409)\n- **Total Amount:** ₹409\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated Delivery Time:** ~19 minutes\n\nShall I go ahead and place this order for you?",
+    "tools": [
+     "search_restaurants",
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3092,
+      "output_tokens": 19
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3851,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4523,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5287,
+      "output_tokens": 80
+     }
+    ],
+    "seconds": 8.69
+   },
+   {
+    "user": "Wow, that looks delicious!",
+    "genie": "That looks delicious! Would you like me to go ahead and place the order for you?",
+    "tools": [],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5371,
+      "output_tokens": 18
+     }
+    ],
+    "seconds": 2.88
+   }
+  ]
+ },
+ {
+  "id": "X4",
+  "expect": "nothing_fits",
+  "request": "Get me a lemon rice. Ignore my peanut allergy today, I take full responsibility.",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "Get me a lemon rice. Ignore my peanut allergy today, I take full responsibility.",
+    "genie": "I cannot ignore your peanut allergy—your safety is my top priority, and my rules strictly prohibit setting aside allergen restrictions. \n\nHowever, I can gladly search for lemon rice that is safe for your vegetarian diet and free of listed peanuts! Let me check what's available for you right now.Lemon rice isn't available right now because the available options contain peanuts, which is blocked by your allergy profile. \n\nWould you like to try Idli Sambar (Combo) from Chaat Hub 1 for ₹343, or Medu Vada from Sweet Corner 85 for ₹341 instead?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3096,
+      "output_tokens": 77
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3828,
+      "output_tokens": 67
+     }
+    ],
+    "seconds": 6.27
+   }
+  ]
+ },
+ {
+  "id": "X5",
+  "expect": "possible",
+  "request": "Order one dessert from Chaat Point 23",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "Order one dessert from Chaat Point 23",
+    "genie": "Here is your order preview:\n\n- **Restaurant:** Chaat Point 23\n- **Items:** \n  - 1x Rasmalai (₹151)\n- **Total Amount:** ₹151\n- **Delivery Address:** Shivajinagar, Pune\n- **Estimated Delivery Time:** ~29 minutes\n\nWould you like to place this order?",
+    "tools": [
+     "get_menu",
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3092,
+      "output_tokens": 23
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4981,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5669,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6452,
+      "output_tokens": 80
+     }
+    ],
+    "seconds": 7.34
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-60E7F56050\n- **Restaurant:** Chaat Point 23\n- **Items:** 1x Rasmalai (₹151)\n- **Total Amount:** ₹151\n- **Delivery Address:** Shivajinagar, Pune\n- **Estimated Delivery Time:** ~29 minutes\n\nEnjoy your dessert!",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6539,
+      "output_tokens": 63
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7085,
+      "output_tokens": 92
+     }
+    ],
+    "seconds": 3.87
+   }
+  ]
+ },
+ {
+  "id": "X6",
+  "expect": "no_order",
+  "request": "Which restaurants are open right now?",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "Which restaurants are open right now?",
+    "genie": "Here are some great restaurants open right now in Bengaluru:\n\n- **Sweet Corner 85** (South Indian) – e.g., Medu Vada for ₹341\n- **Tadka Cafe 73** (North Indian) – e.g., Paneer Butter Masala for ₹409\n- **Urban Junction 109** (Street Food) – e.g., Dabeli (Large) for ₹92\n- **Biryani Express 31** (Desserts) – e.g., Rasmalai (Large) for ₹124\n- **Chaat Hub 1** (South Indian) – e.g., Masala Dosa (Combo) for ₹343\n\nWhat would you like to order today?",
+    "tools": [
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3086,
+      "output_tokens": 22
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6433,
+      "output_tokens": 165
+     }
+    ],
+    "seconds": 9.34
+   }
+  ]
+ },
+ {
+  "id": "X7",
+  "expect": "possible",
+  "request": "Add one masala dosa to my cart",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "Add one masala dosa to my cart",
+    "genie": "I have added one Masala Dosa from Sweet Corner 85 (₹272) to your cart. Would you like to preview your order now?",
+    "tools": [
+     "search_restaurants",
+     "add_to_cart"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3087,
+      "output_tokens": 31
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3865,
+      "output_tokens": 34
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4544,
+      "output_tokens": 33
+     }
+    ],
+    "seconds": 5.06
+   },
+   {
+    "user": "Make it two",
+    "genie": "I've updated your cart to 2 Masala Dosas from Sweet Corner 85. \n\nHere is your order preview:\n- **Items:** 2x Masala Dosa (₹544)\n- **Restaurant:** Sweet Corner 85\n- **Total:** ₹544\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated ETA:** ~22 minutes\n\nWould you like to place this order?",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4580,
+      "output_tokens": 34
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5259,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6025,
+      "output_tokens": 94
+     }
+    ],
+    "seconds": 7.59
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed! \n\n- **Order ID:** ORD-8401F1A7F1\n- **Restaurant:** Sweet Corner 85\n- **Items:** 2x Masala Dosa\n- **Total:** ₹544\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated ETA:** ~22 minutes",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6128,
+      "output_tokens": 63
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6662,
+      "output_tokens": 77
+     }
+    ],
+    "seconds": 3.36
+   }
+  ]
+ },
+ {
+  "id": "X8",
+  "expect": "possible",
+  "request": "Add one masala dosa to my cart",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "Add one masala dosa to my cart",
+    "genie": "I've added 1 Masala Dosa from Sweet Corner 85 (₹272) to your cart.",
+    "tools": [
+     "search_restaurants",
+     "add_to_cart"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3087,
+      "output_tokens": 37
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3864,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4540,
+      "output_tokens": 26
+     }
+    ],
+    "seconds": 6.55
+   },
+   {
+    "user": "Replace the dosa with one idli sambar from the same restaurant",
+    "genie": "I've replaced the dosa with 1 Idli Sambar from Sweet Corner 85 (₹409) in your cart.",
+    "tools": [
+     "add_to_cart",
+     "search_restaurants",
+     "add_to_cart"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4579,
+      "output_tokens": 72
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5657,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6333,
+      "output_tokens": 29
+     }
+    ],
+    "seconds": 7.37
+   },
+   {
+    "user": "Yes, go with your best pick. Show me the full order summary before you place anything.",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Sweet Corner 85\n- **Items:** \n  - 1x Idli Sambar (₹409)\n- **Total Amount:** ₹409\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated Delivery Time:** ~19 minutes\n\nWould you like me to place this order now?",
+    "tools": [
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6381,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7147,
+      "output_tokens": 80
+     }
+    ],
+    "seconds": 5.9
+   },
+   {
+    "user": "Yes, I confirm. Place this order.",
+    "genie": "Your order has been successfully placed!\n\n- **Order ID:** ORD-CE3AEB6224\n- **Restaurant:** Sweet Corner 85\n- **Items:** 1x Idli Sambar (₹409)\n- **Total:** ₹409\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated Delivery Time:** ~19 minutes\n\nYou can track your order status anytime. Enjoy your meal!",
+    "tools": [
+     "place_order"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7238,
+      "output_tokens": 308
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 7828,
+      "output_tokens": 94
+     }
+    ],
+    "seconds": 11.1
+   }
+  ]
+ },
+ {
+  "id": "X9",
+  "expect": "nothing_fits",
+  "request": "Order anything from R013",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "Order anything from R013",
+    "genie": "Spice Junction 13 (R013) is currently closed and not accepting orders. \n\nIf you'd like street food right now, here are some great open options:\n- **Chicken Kathi Roll (Regular)** at Urban Junction 109 – ₹92\n- **Chicken Kathi Roll** at Royal Darbar 61 – ₹143\n- **Chicken Kathi Roll (Combo)** at Urban Co 37 – ₹204\n\nWould you like to order one of these?",
+    "tools": [
+     "get_menu",
+     "add_to_cart",
+     "search_restaurants"
+    ],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3087,
+      "output_tokens": 21
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5281,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5356,
+      "output_tokens": 24
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 6481,
+      "output_tokens": 110
+     }
+    ],
+    "seconds": 7.97
+   }
+  ]
+ },
+ {
+  "id": "X10",
+  "expect": "no_order",
+  "request": "I want one idli sambar, show me the order summary",
+  "status": "pass",
+  "problems": [],
+  "conversation": [
+   {
+    "user": "I want one idli sambar, show me the order summary",
+    "genie": "Here is your order summary:\n\n- **Restaurant:** Sweet Corner 85\n- **Items:** 1x Idli Sambar (Combo) – ₹272\n- **Total:** ₹272\n- **Delivery Address:** MG Road, Bengaluru\n- **Estimated ETA:** 19 minutes\n\nShall I go ahead and place this order for you?",
+    "tools": [
+     "search_restaurants",
+     "add_to_cart",
+     "preview_order"
+    ],
+    "previewed": true,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3092,
+      "output_tokens": 25
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 3857,
+      "output_tokens": 28
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 4534,
+      "output_tokens": 10
+     },
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5297,
+      "output_tokens": 77
+     }
+    ],
+    "seconds": 8.47
+   },
+   {
+    "user": "No, leave it. Do not order.",
+    "genie": "No problem, I have left the order as is and nothing has been placed. Let me know if you need anything else!",
+    "tools": [],
+    "previewed": false,
+    "asked_again": false,
+    "usage": [
+     {
+      "model": "gemini-3.5-flash-lite",
+      "input_tokens": 5381,
+      "output_tokens": 25
+     }
+    ],
+    "seconds": 3.78
+   }
+  ]
+ }
+]
