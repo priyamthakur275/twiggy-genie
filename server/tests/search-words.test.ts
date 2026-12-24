@@ -16,6 +16,8 @@ it("finds dishes despite common spellings, one-letter slips and polite words", (
   expect(find("panneer butter masala")).toEqual(["Paneer Butter Masala"]);
   expect(find("gulab jamoon")).toEqual(["Gulab Jamun"]);
   expect(find("mujhe masala dosa chahiye")).toEqual(["Masala Dosa (Large)"]);
+  // The live eval of 24 December, case X1: "8 plain masala dosas" found nothing.
+  expect(find("plain masala dosas")).toEqual(["Masala Dosa (Large)"]);
 });
 
 it("never turns one dish into another, or symbols and unknown words into everything", () => {

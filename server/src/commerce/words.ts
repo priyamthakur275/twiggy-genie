@@ -1,6 +1,6 @@
 /** Words that people type around a dish name and that say nothing about the food. */
 const FILLER = new Set(
-  "a an the and or of for in with from food foods dish dishes meal meals restaurant restaurants please pls plz want need order get give show me i some any one near nearby best good chahiye chaiye khana khane mujhe do dena hai ka ke ki ko se koi kuch aur".split(" ")
+  "a an the and or of for in with from food foods dish dishes meal meals restaurant restaurants please pls plz want need order get give show me i some any one near nearby best good plain simple normal chahiye chaiye khana khane mujhe do dena hai ka ke ki ko se koi kuch aur".split(" ")
 );
 
 /** Hindi words, and other spellings of them, as the menus write them. */
