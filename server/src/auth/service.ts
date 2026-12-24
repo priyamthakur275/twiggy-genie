@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import {
   CITY_TEST_LOCATIONS,
   type Allergen,
@@ -338,6 +338,27 @@ export async function issueNamedToken(
     label,
     expires_at: expiresAt.toISOString(),
   };
+}
+
+/** Logins of the website itself. They end with Log out, so they are not in the list of assistant tokens. */
+const LOGIN_LABELS = ["session-signup", "session-login"];
+
+/** The tokens that this user made for assistants and that still work. The secret itself is never stored. */
+export async function listAssistantTokens(db: DbClient, userId: string) {
+  const rows = await db
+    .select()
+    .from(apiTokens)
+    .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt), or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, new Date()))))
+    .orderBy(desc(apiTokens.createdAt));
+  return rows
+    .filter((t) => !LOGIN_LABELS.includes(t.label))
+    .map((t) => ({
+      id: t.id,
+      label: t.label,
+      created_at: t.createdAt.toISOString(),
+      last_used_at: t.lastUsedAt?.toISOString() ?? null,
+      expires_at: t.expiresAt?.toISOString() ?? null,
+    }));
 }
 
 export async function revokeToken(

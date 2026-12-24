@@ -210,12 +210,23 @@ export type PlaceOrderResponse =
       message: string;
     };
 
+/** A token for an assistant. The secret itself is shown only once, when it is made. */
+export interface McpToken {
+  id: string;
+  label: string;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+}
+
 export interface ToolTraceItem {
   id: string;
   name: string;
   args: unknown;
   is_error?: boolean;
   data?: unknown;
+  /** How long the step took, measured on this page. Past chats do not have it. */
+  ms?: number;
 }
 
 export interface ChatSessionSummary {
@@ -381,6 +392,10 @@ export const api = {
       "/api/auth/tokens",
       { method: "POST", body: JSON.stringify({ label }) }
     ),
+
+  listMcpTokens: () => apiFetch<{ tokens: McpToken[] }>("/api/auth/tokens"),
+
+  cancelMcpToken: (id: string) => apiFetch<{ tokens: McpToken[] }>(`/api/auth/tokens/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
   getCart: () => apiFetch<CartData>("/api/cart"),
 

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Flame, Star } from "lucide-react";
 import type { Allergen, Diet } from "@twiggy/shared";
+import { Genie } from "./Genie";
 
 export const CUISINES = [
   "Biryani", "Chinese", "Desserts", "Healthy", "North Indian", "Seafood", "South Indian", "Street Food",
@@ -140,6 +141,31 @@ export function Notice({ tone, children }: { tone: "error" | "info"; children: R
       }`}
     >
       {children}
+    </div>
+  );
+}
+
+/** Counts up to load something again: when the user asks, and when the connection comes back after a failure. */
+export function useAgain(failed: boolean): [count: number, again: () => void] {
+  const [count, setCount] = useState(0);
+  const again = useCallback(() => setCount((c) => c + 1), []);
+  useEffect(() => {
+    if (!failed) return;
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [failed, again]);
+  return [count, again];
+}
+
+/** In place of a page that could not be loaded. */
+export function LoadFailed({ message, onAgain }: { message: string; onAgain: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-4 rounded-2xl border border-line bg-white p-5 sm:flex-row sm:items-center">
+      <Genie mood="sorry" className="h-20 w-20" />
+      <p className="min-w-0 flex-1 text-lg">{message}</p>
+      <button type="button" onClick={onAgain} className={primaryButton}>
+        Try again
+      </button>
     </div>
   );
 }

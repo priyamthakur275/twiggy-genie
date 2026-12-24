@@ -33,7 +33,7 @@ export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, cl
       <div className={`relative overflow-hidden rounded-2xl ${r.is_open ? "" : "opacity-70 grayscale"}`}>
         <PlateScene names={names.length > 0 ? names : [CUISINE_DISH[r.cuisine] ?? ""]} className="aspect-[16/10]" />
         <p className="num absolute bottom-2.5 left-2.5 rounded-lg bg-ink px-2.5 py-1 font-bold text-white">
-          {r.is_open ? `From ${rupees(r.min_dish_price)}` : `Opens at ${r.open_hours.split("-")[0]}`}
+          {r.is_open ? `From ${rupees(r.min_dish_price)}` : "Closed now"}
         </p>
       </div>
       <div className="mt-2.5 px-0.5">

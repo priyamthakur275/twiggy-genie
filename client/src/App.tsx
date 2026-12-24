@@ -19,6 +19,7 @@ import { CartSide } from "./components/CartSide";
 import { ChatPanel } from "./components/ChatPanel";
 import { ConnectPanel } from "./components/ConnectPanel";
 import { GroupPanel } from "./components/GroupPanel";
+import { Genie } from "./components/Genie";
 import { Header } from "./components/Header";
 import { HomePanel, type BrowseStart } from "./components/HomePanel";
 import { MenuPanel, type MenuStart } from "./components/MenuPanel";
@@ -53,6 +54,9 @@ export function App() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [booting, setBooting] = useState(true);
+  /** Logged in, but the server gave no answer. That is not a reason to ask for the password. */
+  const [unreachable, setUnreachable] = useState(false);
+  const [offline, setOffline] = useState(!navigator.onLine);
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [cart, setCart] = useState<CartData | null>(null);
   const [orders, setOrders] = useState<OrderData[]>([]);
@@ -73,6 +77,7 @@ export function App() {
   const scrolls = useRef(new Map<string, number>());
   const place = view + openId;
   const placeOnScreen = useRef(place);
+  const mainPart = useRef<HTMLElement>(null);
   const switchDialog = useRef<HTMLDialogElement>(null);
 
   const refresh = useCallback(async () => {
@@ -90,6 +95,37 @@ export function App() {
   useEffect(() => {
     if (seesOrders) void refresh();
   }, [seesOrders, refresh]);
+
+  const start = useCallback(() => {
+    setUnreachable(false);
+    if (!getStoredToken()) return setBooting(false);
+    setBooting(true);
+    api
+      .getMe()
+      .then((me) => {
+        setUser(me.user);
+        setProfile(me.profile);
+        return refresh();
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) setStoredToken(null);
+        else setUnreachable(true);
+      })
+      .finally(() => setBooting(false));
+  }, [refresh]);
+
+  useEffect(() => {
+    const look = () => {
+      setOffline(!navigator.onLine);
+      if (navigator.onLine && getStoredToken()) void refresh();
+    };
+    window.addEventListener("online", look);
+    window.addEventListener("offline", look);
+    return () => {
+      window.removeEventListener("online", look);
+      window.removeEventListener("offline", look);
+    };
+  }, [refresh]);
 
   useEffect(() => {
     const onHash = () => {
@@ -114,27 +150,13 @@ export function App() {
       .then((r) => r.json())
       .then((h) => setAiConfigured(Boolean(h.ai_configured)))
       .catch(() => {});
-    if (getStoredToken()) {
-      api
-        .getMe()
-        .then((me) => {
-          setUser(me.user);
-          setProfile(me.profile);
-          return refresh();
-        })
-        .catch((err) => {
-          if (err instanceof ApiError && err.status === 401) setStoredToken(null);
-        })
-        .finally(() => setBooting(false));
-    } else {
-      setBooting(false);
-    }
+    start();
     return () => {
       window.removeEventListener("hashchange", onHash);
       window.removeEventListener("scroll", onScroll);
       stopWatching();
     };
-  }, [refresh]);
+  }, [start]);
 
   const userId = user?.id;
   useEffect(() => {
@@ -170,6 +192,11 @@ export function App() {
     const timer = setTimeout(() => setOrderNews(null), 8000);
     return () => clearTimeout(timer);
   }, [orderNews]);
+
+  useEffect(() => {
+    const name = view === "menu" ? "Menu" : view === "group" ? "Group order" : view === "connect" ? "Connect an assistant" : VIEWS.find(([id]) => id === view)![1];
+    document.title = user && view !== "home" ? `${name} - Twiggy Genie` : "Twiggy Genie: order food by asking";
+  }, [view, user]);
 
   function go(next: View, id = "") {
     scrolls.current.set(next + id, 0);
@@ -285,7 +312,19 @@ export function App() {
   }
 
   if (booting) {
-    return <main className="flex min-h-dvh items-center justify-center bg-leaf"><p className="sign working text-4xl text-turmeric">Twiggy Genie</p></main>;
+    return <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-leaf"><Genie mood="thinking" className="float h-28 w-28" /><p className="sign text-4xl text-turmeric">Twiggy Genie</p></main>;
+  }
+  if (unreachable) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center bg-leaf px-5 text-center text-white">
+        <Genie mood="sorry" className="h-36 w-36" />
+        <h1 className="sign mt-5 text-4xl text-turmeric">Twiggy does not answer</h1>
+        <p className="mt-3 max-w-[40ch] text-lg">You are still logged in, and your cart is safe. Check your connection, or try again in a minute.</p>
+        <button type="button" onClick={start} className="mt-6 min-h-12 rounded-lg bg-turmeric px-7 text-lg font-bold text-ink hover:brightness-95">
+          Try again
+        </button>
+      </main>
+    );
   }
   if (!user || !profile) return <AuthScreen onAuthenticated={handleAuthenticated} joiningGroup={view === "group"} note={loginNote} />;
 
@@ -309,6 +348,14 @@ export function App() {
         {announcement}
       </p>
 
+      <button
+        type="button"
+        onClick={() => mainPart.current?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-40 focus:rounded-lg focus:bg-turmeric focus:px-4 focus:py-3 focus:font-bold"
+      >
+        Skip the menu
+      </button>
+
       <Header
         name={firstName}
         profile={profile}
@@ -321,7 +368,13 @@ export function App() {
         onOpenProfile={openProfile}
       />
 
-      <main className="flex-1">
+      {offline && (
+        <p role="status" className="sticky top-16 z-20 bg-turmeric px-4 py-2 text-center font-semibold">
+          You are offline. Your cart is safe, and this page goes on when you are back.
+        </p>
+      )}
+
+      <main ref={mainPart} tabIndex={-1} className="flex-1 !shadow-none !outline-none">
         {view === "home" && (
           <HomePanel
             {...dishProps}
@@ -350,6 +403,7 @@ export function App() {
                 onAsked={() => setAsk(null)}
                 firstName={firstName}
                 aiConfigured={aiConfigured}
+                profile={profile}
                 orders={orders}
                 onCartOrOrdersChanged={() => void refresh()}
               />

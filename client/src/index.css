@@ -11,8 +11,10 @@
   --color-turmeric: #ffc21a; /* the one loud color: ordering */
   --color-slip: #fff0b3; /* carbon-copy kitchen slip: the cart and nothing else */
   --color-slip-line: #d9c069;
-  --color-steel: #edf2ef; /* steel plate: quiet areas and loading shapes */
-  --color-line: #cbd5d0;
+  --color-ivory: #fffaf0; /* the page itself */
+  --color-cream: #fdf0d5; /* a warmer band, to set one row of food apart */
+  --color-steel: #f1ebdf; /* quiet areas and loading shapes */
+  --color-line: #d6d2c4;
   --color-ink: #10231a;
   --color-soft: #4c6056;
   --color-veg: #0a7a2f;
@@ -22,7 +24,7 @@
 
 body {
   font-family: var(--font-sans);
-  background: #fff;
+  background: var(--color-ivory);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -111,6 +113,14 @@ textarea {
 }
 .written {
   animation: written 1.2s ease-out;
+}
+@keyframes float {
+  50% {
+    translate: 0 -0.35rem;
+  }
+}
+.float {
+  animation: float 1.6s ease-in-out infinite;
 }
 @keyframes working {
   50% {

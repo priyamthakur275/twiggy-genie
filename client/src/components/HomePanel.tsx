@@ -4,11 +4,12 @@ import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type CartData, type OrderData, type SearchData, type Weather } from "../api";
 import { CuisineRow } from "./CuisineRow";
 import { baseName, DishPic } from "./DishPic";
+import { Genie } from "./Genie";
 import { DishTile } from "./DishRow";
 import { LeafTable, type ServedDish } from "./LeafTable";
 import { STATUS_TEXT } from "./OrderTrack";
 import { LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { allergenName, DIET_NAMES, Notice, page, primaryButton, quietButton, Rail } from "./ui";
+import { allergenName, DIET_NAMES, LoadFailed, page, primaryButton, quietButton, Rail, useAgain } from "./ui";
 
 /** Filters that a tap on the home page sets in the restaurant list. */
 export type BrowseStart = Partial<Record<"query" | "cuisine", string>>;
@@ -101,7 +102,7 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
 /** A restaurant you have ordered from or saved. */
 function UsualCard({ dish, name, line, onOpen, children }: { dish: string; name: string; line: string; onOpen: () => void; children: ReactNode }) {
   return (
-    <li className="flex w-[19rem] shrink-0 snap-start items-center gap-4 rounded-2xl border border-line p-4 sm:w-[25.4rem]">
+    <li className="flex w-[19rem] shrink-0 snap-start items-center gap-4 rounded-2xl border border-line bg-white p-4 sm:w-[25.4rem]">
       <DishPic name={dish} className="h-22 w-22" />
       <div className="min-w-0 flex-1">
         <button type="button" aria-label={`Open the menu of ${name}`} onClick={onOpen} className="max-w-full truncate text-left text-xl leading-tight font-bold underline-offset-4 hover:underline">
@@ -119,6 +120,7 @@ export function HomePanel(props: HomePanelProps) {
   const [all, setAll] = useState<SearchData | null>(null);
   const [cheap, setCheap] = useState<SearchData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, again] = useAgain(error !== null);
   const [weather, setWeather] = useState<Weather | null>(null);
 
   useEffect(() => {
@@ -126,19 +128,19 @@ export function HomePanel(props: HomePanelProps) {
     // The old city's food must not stay on screen under the new city's name.
     setAll(null);
     setCheap(null);
+    setError(null);
     Promise.all([api.search({ limit: "50" }), api.search({ limit: "50", max_price: String(CHEAP) })]).then(
       ([everything, affordable]) => {
         if (!current) return;
         setAll(everything);
         setCheap(affordable);
-        setError(null);
       },
       (err) => current && setError(err instanceof ApiError ? err.message : "Could not reach the server. Try again.")
     );
     return () => {
       current = false;
     };
-  }, [profile]);
+  }, [profile, attempt]);
 
   useEffect(() => {
     let current = true;
@@ -172,11 +174,11 @@ export function HomePanel(props: HomePanelProps) {
     .flatMap((r) => r.matching_dishes.slice(0, 1).map((dish) => ({ dish, restaurant: r.name })))
     .sort((a, b) => b.dish.rating - a.dish.rating || a.dish.price - b.dish.price)
     .slice(0, 10);
-  const again = orders
+  const past = orders
     .filter((o) => o.status !== "CANCELLED" && o.restaurant_city === profile.city)
     .filter((o, i, list) => list.findIndex((x) => x.restaurant_id === o.restaurant_id) === i)
     .slice(0, 6);
-  const saved = open.filter((r) => favourites.includes(r.restaurant_id) && !again.some((o) => o.restaurant_id === r.restaurant_id));
+  const saved = open.filter((r) => favourites.includes(r.restaurant_id) && !past.some((o) => o.restaurant_id === r.restaurant_id));
   const moving = orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
 
   const shelf = (title: string, restaurants: typeof open) =>
@@ -247,7 +249,7 @@ export function HomePanel(props: HomePanelProps) {
           </button>
         )}
 
-        {error && <Notice tone="error">{error}</Notice>}
+        {error && <LoadFailed message={error} onAgain={again} />}
         {!all && !error && <LoadingCards count={8} />}
         {all && open.length === 0 && <p className="text-lg">{all.empty_reason}</p>}
 
@@ -258,15 +260,20 @@ export function HomePanel(props: HomePanelProps) {
           </section>
         )}
 
-        {(again.length > 0 || saved.length > 0) && (
-          <Rail title="Your usuals">
-            {again.map((o) => (
+        {past.length > 0 && (
+          <Rail title="Order again">
+            {past.map((o) => (
               <UsualCard key={o.restaurant_id} dish={o.items[0]?.name ?? ""} name={o.restaurant_name} line={o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")} onOpen={() => onOpenMenu(o.restaurant_id)}>
                 <button type="button" aria-label={`Reorder from ${o.restaurant_name}`} onClick={() => props.onReorder(o)} className={primaryButton}>
                   Reorder
                 </button>
               </UsualCard>
             ))}
+          </Rail>
+        )}
+
+        {saved.length > 0 && (
+          <Rail title="Your favourites">
             {saved.map((r) => (
               <UsualCard key={r.restaurant_id} dish={r.matching_dishes[0]?.name ?? ""} name={r.name} line={`${r.cuisine}, ${r.eta_minutes} min`} onOpen={() => onOpenMenu(r.restaurant_id)}>
                 <button type="button" aria-label={`See the menu of ${r.name}`} onClick={() => onOpenMenu(r.restaurant_id)} className={quietButton}>
@@ -281,6 +288,7 @@ export function HomePanel(props: HomePanelProps) {
         {shelf(`Top rated in ${profile.city}`, best.slice(0, 8))}
 
         {cheapDishes.length > 0 && (
+          <div className="rounded-3xl bg-cream px-4 py-6 sm:px-7 sm:py-8">
           <Rail title={`Under ₹${CHEAP}`} note="No delivery fee or tax is added to any price.">
             {cheapDishes.map(({ dish, restaurant }) => (
               <DishTile
@@ -293,6 +301,7 @@ export function HomePanel(props: HomePanelProps) {
               />
             ))}
           </Rail>
+          </div>
         )}
 
         {shelf("Quickest to reach you", fastest)}
@@ -304,7 +313,8 @@ export function HomePanel(props: HomePanelProps) {
         )}
 
         <section aria-labelledby="connect-band" className="flex flex-col items-start justify-between gap-5 rounded-2xl bg-leaf-pale px-5 py-7 sm:px-9 sm:py-9 lg:flex-row lg:items-center">
-          <div>
+          <Genie mood="happy" className="hidden h-32 w-32 sm:block" />
+          <div className="flex-1">
             <h3 id="connect-band" className="sign text-2xl sm:text-3xl">
               Order from Claude, Cursor or your own assistant
             </h3>

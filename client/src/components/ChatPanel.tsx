@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowUp, Check, ChevronDown, Mic, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import type { PublicProfile } from "@twiggy/shared";
 import {
   api,
   streamChat,
@@ -12,6 +13,7 @@ import {
 } from "../api";
 import { useVoice, type VoiceLanguage } from "../useVoice";
 import { DishTile } from "./DishRow";
+import { Genie } from "./Genie";
 import { OrderTrack } from "./OrderTrack";
 import { Notice, orderButton, quietButton, RichText, rupees } from "./ui";
 
@@ -21,6 +23,7 @@ interface ChatPanelProps {
   ask: string | null;
   onAsked: () => void;
   aiConfigured: boolean | null;
+  profile: PublicProfile;
   cart: CartData | null;
   orders: OrderData[];
   addingDish: string | null;
@@ -99,6 +102,7 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
                   <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
                 )}
                 <span className="min-w-0">{label}</span>
+                {t.ms !== undefined && <span className="num shrink-0">{t.ms < 100 ? "under 0.1" : (t.ms / 1000).toFixed(1)} s</span>}
                 <ChevronDown aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 group-open:rotate-180" />
               </summary>
               <div className="my-1.5 ml-6 rounded-lg border border-line bg-steel p-3">
@@ -153,6 +157,13 @@ export function ChatPanel(props: ChatPanelProps) {
   const [readAloud, setReadAloud] = useState(false);
   /** The last message that got no full reply, so it can be sent again. */
   const [failed, setFailed] = useState<string | null>(null);
+  /** The profile changed after the last reply, so its dishes and its summary may not fit any more. */
+  const [outdated, setOutdated] = useState(false);
+  const lastProfile = useRef(props.profile);
+  useEffect(() => {
+    if (lastProfile.current !== props.profile) setOutdated(true);
+    lastProfile.current = props.profile;
+  }, [props.profile]);
   const running = useRef<AbortController | null>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -232,7 +243,9 @@ export function ChatPanel(props: ChatPanelProps) {
 
     setError(null);
     setFailed(null);
+    setOutdated(false);
     setInput("");
+    const startedAt = new Map<string, number>();
     const stop = new AbortController();
     running.current = stop;
     setSending(true);
@@ -247,13 +260,17 @@ export function ChatPanel(props: ChatPanelProps) {
       await streamChat(message, sessionId, {
         onSession: setSessionId,
         onText: (delta) => update((m) => ({ ...m, content: m.content + delta })),
-        onToolCall: (call) => update((m) => ({ ...m, tool_trace: [...(m.tool_trace ?? []), call] })),
+        onToolCall: (call) => {
+          startedAt.set(call.id, performance.now());
+          update((m) => ({ ...m, tool_trace: [...(m.tool_trace ?? []), call] }));
+        },
         onToolResult: (result) => {
           // Refresh right away, so the cart is live while Genie is still replying.
           if (!result.is_error && CHANGES_CART_OR_ORDERS.has(result.name)) onCartOrOrdersChanged();
+          const ms = performance.now() - (startedAt.get(result.id) ?? performance.now());
           update((m) => ({
             ...m,
-            tool_trace: (m.tool_trace ?? []).map((t) => (t.id === result.id ? { ...t, ...result } : t)),
+            tool_trace: (m.tool_trace ?? []).map((t) => (t.id === result.id ? { ...t, ...result, ms } : t)),
           }));
         },
         onDone: (done) => {
@@ -287,7 +304,7 @@ export function ChatPanel(props: ChatPanelProps) {
     const waiting = placed?.placed === false ? placed : placed ? null : lastResult(trace, "preview_order");
     const orderId = placed?.placed ? placed.order_id : lastResult(trace, "track_order")?.order_id;
     const order = orders.find((o) => o.order_id === orderId);
-    const idle = isLast && !sending;
+    const idle = isLast && !sending && !outdated;
 
     return (
       <article key={m.id} aria-label="Genie" className="space-y-3">
@@ -298,7 +315,12 @@ export function ChatPanel(props: ChatPanelProps) {
           </div>
         ) : (
           // A running step already says what is happening.
-          isLast && sending && !trace.some((t) => t.data === undefined && !t.is_error) && <p className="working text-soft">Genie is thinking…</p>
+          isLast && sending && !trace.some((t) => t.data === undefined && !t.is_error) && (
+            <p className="flex items-center gap-3 text-soft">
+              <Genie mood="thinking" className="float h-14 w-14" />
+              Genie is thinking…
+            </p>
+          )
         )}
         {idle && dishes.length > 0 && (
           <ul aria-label="Dishes that Genie found" className="no-bar relative -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pt-1 pb-2 sm:-mx-1 sm:px-1">
@@ -325,10 +347,13 @@ export function ChatPanel(props: ChatPanelProps) {
           </div>
         )}
         {order && (
-          <section aria-label={`Order ${order.order_id}`} className="max-w-2xl rounded-2xl border-2 border-leaf p-4 sm:p-5">
-            <p className="num mb-3 text-[0.95rem] text-soft">
-              {order.order_id} from {order.restaurant_name}, {rupees(order.total_amount)}
-            </p>
+          <section aria-label={`Order ${order.order_id}`} className="max-w-2xl rounded-2xl border-2 border-leaf bg-white p-4 sm:p-5">
+            <div className="mb-3 flex items-center gap-3">
+              {placed?.placed && order.status !== "CANCELLED" && <Genie mood="happy" className="h-16 w-16" />}
+              <p className="num text-[0.95rem] text-soft">
+                {order.order_id} from {order.restaurant_name}, {rupees(order.total_amount)}
+              </p>
+            </div>
             <OrderTrack order={order} />
           </section>
         )}
@@ -342,10 +367,11 @@ export function ChatPanel(props: ChatPanelProps) {
   return (
     <section
       aria-label="Chat with Genie"
-      className="flex h-[calc(100dvh-8.75rem)] min-h-[26rem] flex-col bg-white lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-line"
+      className="flex h-[calc(100dvh-8.75rem)] min-h-[26rem] flex-col lg:bg-white lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-line"
     >
-      {messages.length > 0 || sessions.length > 0 ? (
-        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 sm:px-5">
+      {/* Always here, so that the page does not jump when the saved chats arrive. */}
+      <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 sm:px-5">
+          <Genie className="h-10 w-10" />
           <select
             aria-label="Your chats"
             value={sessionId ?? ""}
@@ -369,8 +395,7 @@ export function ChatPanel(props: ChatPanelProps) {
           <button type="button" disabled={sending} onClick={startNewChat} aria-label="Start a new chat" className={iconButton}>
             <SquarePen aria-hidden="true" className="h-5 w-5" />
           </button>
-        </div>
-      ) : null}
+      </div>
 
       <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-5 sm:px-7">
         {aiConfigured === false && (
@@ -378,6 +403,7 @@ export function ChatPanel(props: ChatPanelProps) {
         )}
         {messages.length === 0 ? (
           <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-6">
+            <Genie className="mb-2 h-20 w-20 sm:mb-3 sm:h-36 sm:w-36" />
             <h2 className="sign max-w-[16ch] text-[clamp(2.1rem,6vw,3.4rem)] text-leaf">
               {firstName}, what do you feel like eating?
             </h2>
@@ -434,7 +460,7 @@ export function ChatPanel(props: ChatPanelProps) {
             e.preventDefault();
             void sendMessage(input);
           }}
-          className="flex items-end gap-1 rounded-xl border-2 border-line p-1 focus-within:border-leaf"
+          className="flex items-end gap-1 rounded-xl border-2 border-line bg-white p-1 focus-within:border-leaf"
         >
           <label htmlFor="chat-input" className="sr-only">
             Message Genie

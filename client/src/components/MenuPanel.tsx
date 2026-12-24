@@ -5,7 +5,7 @@ import { api, ApiError, type CartData, type DishData, type MenuData } from "../a
 import { baseName, DishPic, PlateScene } from "./DishPic";
 import { DishRow } from "./DishRow";
 import { FavouriteButton } from "./RestaurantCard";
-import { chip, field, Notice, quietButton, Rating } from "./ui";
+import { chip, field, LoadFailed, Notice, quietButton, Rating, useAgain } from "./ui";
 
 const DISH_FILTERS: Array<[label: string, fits: (d: DishData) => boolean]> = [
   ["Rated 4+", (d) => d.rating >= 4],
@@ -43,24 +43,27 @@ export function MenuPanel(props: MenuPanelProps) {
   const [filters, setFilters] = useState<string[]>(start?.diet === "veg" ? ["Veg"] : start?.diet === "jain" ? ["Jain"] : []);
   const [section, setSection] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [attempt, again] = useAgain(error !== null);
   const body = useRef<HTMLDivElement>(null);
   const tabs = useRef<HTMLUListElement>(null);
 
   // Read again when the profile changes, because a new diet or allergy changes the menu.
   useEffect(() => {
     let current = true;
+    // Dishes of the old diet must not stay on screen while the new menu is on its way.
+    setMenu(null);
+    setError(null);
     api.getMenu(restaurantId).then(
       (next) => {
         if (!current) return;
         setMenu(next);
-        setError(null);
       },
       (err) => current && setError(err instanceof ApiError ? err.message : "Could not reach the server. Try again.")
     );
     return () => {
       current = false;
     };
-  }, [restaurantId, profile]);
+  }, [restaurantId, profile, attempt]);
 
   const wanted = query.trim().toLowerCase();
   const all = menu?.dishes ?? [];
@@ -103,10 +106,11 @@ export function MenuPanel(props: MenuPanelProps) {
         {back}
         {error ? (
           <div className="mt-3">
-            <Notice tone="error">{error}</Notice>
+            <LoadFailed message={error} onAgain={again} />
           </div>
         ) : (
-          <div role="status" className="working mt-2 space-y-4">
+          // Its own key: a shared element would carry the loading animation over, and Chrome counts that as a jump.
+          <div key="loading" role="status" className="working mt-2 space-y-4">
             <span className="sr-only">Opening the menu…</span>
             <div className="h-52 rounded-2xl bg-steel" />
             {[0, 1, 2].map((i) => (
@@ -138,7 +142,9 @@ export function MenuPanel(props: MenuPanelProps) {
           <p className="num mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-white/90">
             <Rating value={restaurant.rating} />
             <span>{restaurant.distance_km} km away</span>
-            <span>Open {restaurant.open_hours}</span>
+            <span>
+              <strong>{restaurant.is_open ? "Open now" : "Closed now"}</strong>, usual hours {restaurant.open_hours.replace("-", " to ")}
+            </span>
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             {restaurant.is_open && (
@@ -178,7 +184,7 @@ export function MenuPanel(props: MenuPanelProps) {
       </div>
 
       {names.length > 1 && (
-        <nav aria-label="Menu sections" className="sticky top-16 z-10 -mx-4 mt-3 border-b border-line bg-white sm:mx-0">
+        <nav aria-label="Menu sections" className="sticky top-16 z-10 -mx-4 mt-3 border-b border-line bg-ivory sm:mx-0">
           <ul ref={tabs} className="no-bar relative flex gap-1 overflow-x-auto px-4 sm:px-0">
             {names.map((name) => {
               const here = (section || names[0]) === name;

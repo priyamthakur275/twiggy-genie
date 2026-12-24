@@ -9,6 +9,7 @@ import {
 import type { DbClient } from "../db/index.js";
 import {
   issueNamedToken,
+  listAssistantTokens,
   loginUser,
   revokeToken,
   signupUser,
@@ -119,6 +120,30 @@ export function createAuthRouter(db: DbClient): Router {
         parsed.data.expires_in_days
       );
       res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get("/auth/tokens", requireAuth, async (req, res, next) => {
+    try {
+      res.json({ tokens: await listAssistantTokens(db, req.auth!.userId) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete("/auth/tokens/:id", requireAuth, async (req, res, next) => {
+    try {
+      const { userId } = req.auth!;
+      const id = String(req.params.id);
+      // Only a token of this user is in the list, so nobody can cancel another person's token.
+      if (!(await listAssistantTokens(db, userId)).some((t) => t.id === id)) {
+        res.status(404).json({ error: "TOKEN_NOT_FOUND", message: "This token was not found. It may be cancelled already." });
+        return;
+      }
+      await revokeToken(db, id, userId);
+      res.json({ tokens: await listAssistantTokens(db, userId) });
     } catch (err) {
       next(err);
     }

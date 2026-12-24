@@ -6,7 +6,7 @@ import { CuisineRow } from "./CuisineRow";
 import type { BrowseStart } from "./HomePanel";
 import type { MenuStart } from "./MenuPanel";
 import { cardGrid, LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { allergenName, chip, DIET_NAMES, field, Notice, PillSelect } from "./ui";
+import { allergenName, chip, DIET_NAMES, field, LoadFailed, PillSelect, useAgain } from "./ui";
 
 const NO_FILTERS = { query: "", cuisine: "", diet: "", max_price: "", min_rating: "", max_eta_minutes: "", spice_min: "" };
 
@@ -41,6 +41,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
   const [savedOnly, setSavedOnly] = useState(false);
   const [found, setFound] = useState<SearchData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, again] = useAgain(error !== null);
   const filtered = openOnly || savedOnly || Object.values(filters).some(Boolean);
 
   // The old city's restaurants must not stay on screen under the new city's name.
@@ -63,7 +64,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
       current = false;
       clearTimeout(timer);
     };
-  }, [filters, profile]);
+  }, [filters, profile, attempt]);
 
   const set = (name: keyof typeof NO_FILTERS) => (value: string) => setFilters((f) => ({ ...f, [name]: value }));
   const toggle = (name: keyof typeof NO_FILTERS, value: string) => set(name)(filters[name] === value ? "" : value);
@@ -106,7 +107,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
         <CuisineRow selected={filters.cuisine} onPick={(c) => toggle("cuisine", c)} />
       </div>
 
-      <div role="group" aria-label="Filters" className="no-bar sticky top-16 z-10 -mx-4 mt-2 flex gap-2 overflow-x-auto border-b border-line bg-white px-4 py-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0">
+      <div role="group" aria-label="Filters" className="no-bar sticky top-16 z-10 -mx-4 mt-2 flex gap-2 overflow-x-auto border-b border-line bg-ivory px-4 py-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0">
         <PillSelect label="Sort restaurants" value={sort} on={false} onChange={setSort} options={Object.entries(SORTS).map(([value, [label]]) => [value, label])} />
         <button type="button" aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)} className={chip(openOnly)}>
           Open now
@@ -126,15 +127,17 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
         </button>
       </div>
 
-      <div className="mt-4" aria-live="polite">
+      <div className="mt-4">
         {error ? (
-          <Notice tone="error">{error}</Notice>
+          <LoadFailed message={error} onAgain={again} />
         ) : !found ? (
           <LoadingCards count={8} />
         ) : (
           <>
             <p className="num mb-3 flex min-h-10 items-center gap-4 text-soft">
-              {shown.length} {shown.length === 1 ? "restaurant" : "restaurants"}
+              <span role="status">
+                {shown.length} {shown.length === 1 ? "restaurant" : "restaurants"}
+              </span>
               {filtered && (
                 <button type="button" onClick={clearAll} className="min-h-10 font-semibold text-leaf underline underline-offset-4">
                   Clear filters

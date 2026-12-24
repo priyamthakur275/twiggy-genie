@@ -52,7 +52,16 @@ export function CartPanel({
     summary.current?.scrollIntoView({ block: "center" });
   }, [waitingFor]);
 
+  // After the summary is closed, the keyboard goes back to the button that opened it.
+  const review = useRef<HTMLButtonElement>(null);
+  const goBack = useRef(false);
+  useEffect(() => {
+    if (!waitingFor && goBack.current) review.current?.focus({ preventScroll: true });
+    goBack.current = false;
+  }, [waitingFor]);
+
   function keepEditing() {
+    goBack.current = true;
     setPreview(null);
     setSecondStep(null);
   }
@@ -64,6 +73,7 @@ export function CartPanel({
   }, [cart?.version]);
 
   async function updateQty(dishId: string, nextQty: number) {
+    if (busy) return;
     setError(null);
     setPreview(null);
     setSecondStep(null);
@@ -156,7 +166,7 @@ export function CartPanel({
   // The confirmation has its own line below, with the time it runs out.
   const checks = (preview ?? cart).safety_receipt.checks.filter((c) => c.key !== "confirmation");
   const waiting = secondStep ?? preview;
-  const stepper = "flex h-9 w-9 items-center justify-center rounded-md hover:bg-turmeric disabled:opacity-50";
+  const stepper = "flex h-9 w-9 items-center justify-center rounded-md hover:bg-turmeric aria-disabled:opacity-50";
 
   return (
     <section aria-label="Your cart" className="slip px-5 pt-5">
@@ -174,9 +184,10 @@ export function CartPanel({
 
       <ul className="slip-rule mt-4">
         {cart.items.map((item) => (
-          <li key={`${item.dish_id}-${item.quantity}`} className="written flex items-center gap-2.5 border-b border-slip-line py-2">
+          <li key={item.dish_id} className="flex items-center gap-2.5 border-b border-slip-line py-2">
             <VegMark type={item.veg_type} />
-            <div className="min-w-0 flex-1">
+            {/* A new number lights up this part only, so the buttons stay and keep the focus. */}
+            <div key={item.quantity} className="written min-w-0 flex-1 rounded">
               <p className="leading-tight font-semibold">{item.name}</p>
               <p className="num text-[0.95rem]">
                 {rupees(item.line_total)}
@@ -186,7 +197,7 @@ export function CartPanel({
             <div className="num flex shrink-0 items-center font-semibold">
               <button
                 type="button"
-                disabled={busy}
+                aria-disabled={busy}
                 aria-label={item.quantity === 1 ? `Remove ${item.name}` : `One less ${item.name}`}
                 onClick={() => void updateQty(item.dish_id, item.quantity - 1)}
                 className={stepper}
@@ -198,7 +209,7 @@ export function CartPanel({
               </span>
               <button
                 type="button"
-                disabled={busy}
+                aria-disabled={busy}
                 aria-label={`One more ${item.name}`}
                 onClick={() => void updateQty(item.dish_id, item.quantity + 1)}
                 className={stepper}
@@ -269,6 +280,7 @@ export function CartPanel({
           </div>
         ) : (
           <button
+            ref={review}
             type="button"
             disabled={busy || !cart.safety_receipt.eligible}
             onClick={() => void handlePreview()}

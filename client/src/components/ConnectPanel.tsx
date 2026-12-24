@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
-import { api, ApiError } from "../api";
+import { api, ApiError, type McpToken } from "../api";
 import { chip, Notice, primaryButton, quietButton } from "./ui";
 
 /** The eight tools of the server, in the order that people use them. */
@@ -33,12 +33,35 @@ const WHERE: Record<(typeof CLIENTS)[number], string> = {
   "Another assistant": "Use these details in any assistant that supports MCP over Streamable HTTP.",
 };
 
+/** Only what really happened. Update a line here only after a real try. */
+const TRIED: Record<(typeof CLIENTS)[number], string> = {
+  "Claude Desktop": "Tested: a complete order was placed from Claude Desktop on 23 December 2026.",
+  Cursor: "Not tested yet: this follows the format in Cursor's documentation, but nobody has ordered from Cursor.",
+  "Another assistant": "Tested with the official Python MCP client. Other assistants have not been tried.",
+};
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
 export function ConnectPanel() {
   const [client, setClient] = useState<(typeof CLIENTS)[number]>("Claude Desktop");
   const [token, setToken] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tokens, setTokens] = useState<McpToken[]>([]);
+  useEffect(() => {
+    api.listMcpTokens().then((r) => setTokens(r.tokens), () => {});
+  }, [token]);
+
+  async function cancelToken(id: string) {
+    setError(null);
+    try {
+      setTokens((await api.cancelMcpToken(id)).tokens);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "The token was not cancelled. Try again.");
+    }
+  }
+
   const url = `${window.location.origin}/mcp`;
   // Hidden until asked for, so the token does not end up in a screenshot.
   const shownToken = token ? (visible ? token : "••••••••••••") : "YOUR_TOKEN";
@@ -112,6 +135,7 @@ export function ConnectPanel() {
               ))}
             </div>
             <p className="mt-3 max-w-[62ch]">{WHERE[client]}</p>
+            <p className="mt-1.5 max-w-[62ch] text-soft">{TRIED[client]}</p>
             <pre tabIndex={0} aria-label={`Setup for ${client}`} className="mt-3 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-white">
               {setupFor(client, url, shownToken)}
             </pre>
@@ -156,6 +180,28 @@ export function ConnectPanel() {
           </div>
         ))}
       </dl>
+      {tokens.length > 0 && (
+        <>
+          <h3 className="sign mt-12 text-2xl">Your tokens</h3>
+          <p className="mt-1 text-soft">Cancel one, and the assistant that has it loses access at once.</p>
+        <ul aria-label="Your tokens" className="mt-3 divide-y divide-line rounded-xl border border-line bg-white px-4">
+          {tokens.map((t) => (
+            <li key={t.id} className="flex items-center justify-between gap-4 py-2">
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">Made on {day(t.created_at)}</span>
+                <span className="text-[0.95rem] text-soft">
+                  {t.last_used_at ? `Last used on ${day(t.last_used_at)}` : "Not used yet"}
+                  {t.expires_at && `, stops working on ${day(t.expires_at)}`}
+                </span>
+              </span>
+              <button type="button" aria-label={`Cancel the token made on ${day(t.created_at)}`} onClick={() => void cancelToken(t.id)} className="min-h-11 shrink-0 font-semibold text-chilli underline underline-offset-4">
+                Cancel
+              </button>
+            </li>
+          ))}
+        </ul>
+        </>
+      )}
     </section>
   );
 }

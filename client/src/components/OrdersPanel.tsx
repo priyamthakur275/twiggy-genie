@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { api, ApiError, type OrderData } from "../api";
 import { baseName, DishPic } from "./DishPic";
+import { Genie } from "./Genie";
 import { OrderTrack } from "./OrderTrack";
 import { Notice, primaryButton, quietButton, rupees } from "./ui";
 
@@ -112,14 +113,15 @@ export function OrdersPanel({
         </div>
       )}
       {orders.length === 0 && (
-        <>
-          <p className="mt-3 max-w-[48ch] text-lg text-soft">
+        <div className="mt-6 flex flex-col items-center rounded-3xl bg-cream px-5 py-10 text-center">
+          <Genie className="h-40 w-40" />
+          <p className="mt-5 max-w-[48ch] text-lg">
             Nothing here yet. When you place an order, you can watch it move from the kitchen to your door.
           </p>
           <button type="button" onClick={onBrowse} className={`${primaryButton} mt-5 min-h-12 px-6 text-lg`}>
             Find something to eat
           </button>
-        </>
+        </div>
       )}
 
       {moving.length > 0 && (
@@ -129,7 +131,7 @@ export function OrdersPanel({
           </h3>
           <ul className="mt-3 space-y-5">
             {moving.map((order) => (
-              <li key={order.order_id} className="rounded-2xl border-2 border-leaf p-4 sm:p-6">
+              <li key={order.order_id} className="rounded-2xl border-2 border-leaf bg-white p-4 sm:p-6">
                 <OrderHead order={order} />
                 <div className="mt-6">
                   <OrderTrack order={order} />
@@ -160,7 +162,7 @@ export function OrdersPanel({
           </h3>
           <ul className="mt-3 grid items-start gap-4 lg:grid-cols-2">
             {past.slice(0, showAll ? undefined : PAST_SHOWN).map((order) => (
-              <li key={order.order_id} className="rounded-2xl border border-line p-4">
+              <li key={order.order_id} className="rounded-2xl border border-line bg-white p-4">
                 <OrderHead order={order} />
                 <div className="mt-2">
                   <Bill order={order} />

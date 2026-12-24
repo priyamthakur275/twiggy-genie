@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import { api, type CartData, type DishData } from "../api";
-import { baseName, DishPic } from "./DishPic";
+import { baseName } from "./DishPic";
 import { DishTile } from "./DishRow";
+import { Genie } from "./Genie";
 import { primaryButton, quietButton, Rail } from "./ui";
 
 interface CartSideProps {
@@ -35,7 +36,7 @@ export function CartSide(props: CartSideProps) {
   if (!cart || !restaurant || cart.items.length === 0) {
     return (
       <section aria-labelledby="empty-title" className="mx-auto flex max-w-xl flex-col items-center py-10 text-center">
-        <DishPic name="Veg Thali" className="h-40 w-40 grayscale" />
+        <Genie className="h-44 w-44" />
         <h2 id="empty-title" className="sign mt-7 text-3xl sm:text-4xl">
           Your cart is empty
         </h2>
@@ -63,8 +64,8 @@ export function CartSide(props: CartSideProps) {
 
   return (
     <div className="min-w-0 space-y-9">
-      <h2 className="sr-only lg:not-sr-only sign lg:text-[2.6rem]">Your cart</h2>
-      <section aria-labelledby="to-title" className="flex items-start gap-3">
+      <h2 className="sr-only sign lg:not-sr-only lg:!mb-5 lg:text-[2.6rem]">Your cart</h2>
+      <section aria-labelledby="to-title" className="flex items-start gap-3 rounded-2xl border border-line bg-white p-4 sm:p-5">
         <MapPin aria-hidden="true" className="mt-1 h-6 w-6 shrink-0 text-leaf" />
         <div className="min-w-0 flex-1">
           <h3 id="to-title" className="text-xl font-bold">
