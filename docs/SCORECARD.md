@@ -1,10 +1,22 @@
 # Scorecard: every official requirement
 
-Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `20ab08b`, serving `assets/index-bCqSJnWv.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, and `9bf6590`.
+Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `562f9f2`, serving `assets/index-C0YDjOje.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, `20ab08b`, and `c6f870e`.
 
-Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, and `20ab08b`.
+Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, `20ab08b`, and `562f9f2`.
 
 ### Checks after each release
+
+**`562f9f2`, 25 December.** Freeze polish (Roman Hinglish script-matching rule, 64-entry server-side TTS LRU cache with `X-Voice-Cache: hit`/`miss`, and shared `normalizeTextForSpeech` / `trimSpeechText` in `@twiggy/shared` for natural Indian rupee & order-ID speech under 480 chars):
+
+- Bundle split (`vite build`): **zero `>500 kB` chunk warnings** — main entry `index-C0YDjOje.js` `467.59 kB` (gzip `139.62 kB`), `icons` `29.48 kB`, `ConnectPanel` `18.17 kB`, `GroupPanel` `9.55 kB`, `OrdersPanel` `7.36 kB`, `ProfileDialog` `5.78 kB`, `react` `4.21 kB`, CSS `91.73 kB`
+- Local checks: `npm run typecheck`, `npm run build`, Vitest `30 files / 340 passed` (including Roman Hinglish script-matching rule, `₹`/`Rs.`/`ORD-...`/pipe/ID speech normalization, 480-char sentence-boundary trim, and 64-entry TTS LRU cache hit/miss tests), local contract `65/65` (`5.62s`), `tests/evals/selftest_evals.py` (`9/9`: honest `50/50`, all 8 broken caught), clean secret scan, zero sparkles, zero `"Aoede"` / `"Verified safe"` / `"LIVE TRACKING · SSE"` in `client/src`
+- Cross-browser Playwright (`tests/browser/` including `axe-core` at 375 px & 1440 px): Chrome `74 passed` (`130.98s`), Firefox `74 passed` (`138.88s`), WebKit `71 passed, 3 skipped` (`133.25s`)
+- GitHub Actions CI run `51799179323`: green (`3m16s`). Render serves `assets/index-C0YDjOje.js`
+- Live `/api/health`: `status: "ok"`, `database: "connected"`, `120` restaurants, `3,000` dishes, `ai_configured: true`
+- Live unauthenticated `POST /api/voice/speak`: `HTTP 401` (live AI/TTS calls skipped to preserve Gemini free-tier quota)
+- Live contract suite (`tests/contract/`): `65 passed` (`76.10s`)
+- Live incognito Chrome Desktop (`1440×900`) and Mobile (`375×812`): `PASS (0 overflow, 0 errors)` across Auth (`Checks passed`), Home (no removed `Voice on` button), Browse (`pizza` recovery UI with `Ask Genie for "pizza"`, `Clear search`, 4 popular chips), Genie (`Voice off`, `Checks passed` + `Checked against listed ingredients.`), and Orders (`Live order updates`)
+- The 50-case AI eval was not re-run (remains `fecfb9d`).
 
 **Honest cart replies, 25 December** (the commit after `f1b4852`). Checked on a local production build, not yet on the live site when this was written:
 
@@ -195,10 +207,10 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Public repository, live link, CI | Verified in production | CI green on `20ab08b` (run `51790612996`, `3m14s`); Render serves `assets/index-bCqSJnWv.js` (`467.56 kB`, zero `>500 kB` chunk warnings) |
+| Public repository, live link, CI | Verified in production | CI green on `562f9f2` (run `51799179323`, `3m16s`); Render serves `assets/index-C0YDjOje.js` (`467.59 kB`, zero `>500 kB` chunk warnings) |
 | No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. None |
-| README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `20ab08b` |
-| Tests | Verified locally | `20ab08b`: Vitest `312/312`, local contract `65/65`, eval selftest `9/9` (`honest 50/50`), Chrome `73/73`, Firefox `73/73`, WebKit `70 passed, 3 skipped` |
+| README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `562f9f2` |
+| Tests | Verified locally | `562f9f2`: Vitest `340/340`, local contract `65/65`, eval selftest `9/9` (`honest 50/50`), Chrome `74/74`, Firefox `74/74`, WebKit `71 passed, 3 skipped` |
 | Many users at once | Verified locally | 24 Dec, by Antigravity on a laptop, not on Render: 50 users for 60 seconds, 55,516 requests, 0 errors, half within 49 ms and 95% within 85 ms. 20 confirmations at the same moment made one order. `tests/load/load.mjs` |
 | Accessibility | Verified locally | axe finds nothing serious on seven views at 375 and 1440 px. No screen reader was used |
 | Commits across the days | Partly verified | 22, 23, 24 and 25 December |
@@ -215,7 +227,7 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Voice | Partly verified | Cross-browser input (Web Speech API + `MediaRecorder` → `POST /api/voice/transcribe` fallback in Brave/Firefox) and `POST /api/voice/speak` female neural TTS with 1-retry on transient 5xx/network hiccups, immediate `503` on 429 quota (Gemini Free Tier 10 RPD limit on `gemini-2.5-flash-tts`), and smooth ranked female browser voice fallback are live (`20ab08b`, unauth `401` and clean `503 fallback: true` verified live) and covered by Vitest (`voice.test.ts`) and 3-engine Playwright tests. Real-microphone test still needed: [VOICE_TEST.md](VOICE_TEST.md) |
+| Voice | Partly verified | Cross-browser input (Web Speech API + `MediaRecorder` → `POST /api/voice/transcribe` fallback in Brave/Firefox) and `POST /api/voice/speak` female neural TTS with 64-entry LRU cache (`X-Voice-Cache: hit`/`miss`), shared `normalizeTextForSpeech` (`₹`/`Rs.` → rupees, `ORD-...` → `"your order"`, strips bullets/backticks/pipes/parenthetical IDs, 480-char sentence trim), 1-retry on transient 5xx/network hiccups, immediate `503` on 429 quota (Gemini Free Tier 10 RPD limit on `gemini-2.5-flash-tts`), and smooth ranked female browser voice fallback are live (`562f9f2`, unauth `401` verified live) and covered by Vitest (`voice.test.ts`) and 3-engine Playwright tests. Real-microphone test still needed: [VOICE_TEST.md](VOICE_TEST.md) |
 | Hinglish and Hindi | Verified in production | Hindi search live. 24 Dec, `d0e63cb`: three Hinglish messages answered in Hinglish, all inside the profile and the price |
 | Group orders | Verified in production | 24 Dec, two throwaway users: 401 without login, 404 for a wrong code, own menus, live updates, a friend cannot change the host's dish or close the group |
 | Time of day and weather | Verified in production | 24 Dec: Bengaluru 24°C, Delhi 20°C, Chennai 29°C. No invented weather when it is down: tested locally |
