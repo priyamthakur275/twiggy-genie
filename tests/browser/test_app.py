@@ -995,4 +995,10 @@ def test_tts_503_falls_back_cleanly_to_female_browser_voice_without_alert(person
     assert p.page.locator("[role=alert]").count() == 0
 
 
-
+def test_home_has_no_voice_switch_that_does_not_switch_voice(person):
+    """The old "Voice on" button on Home sent a question to Genie. The real switch is in the chat."""
+    p = person(1440)
+    p.go("home")
+    assert p.page.get_by_role("button", name="Voice on").count() == 0
+    p.go("genie")
+    assert p.page.get_by_role("button", name="Voice off").count() == 1

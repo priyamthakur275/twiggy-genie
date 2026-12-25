@@ -303,7 +303,7 @@ npm test
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **28 test files, 295 passed (295)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
+- `npm test`: **30 test files, 338 passed (338)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -398,7 +398,7 @@ Priyam built this alone with two AI tools: Antigravity for the first version and
 
 - Payments, restaurants, riders and deliveries are simulated.
 - The free Gemini quota is small. Order tracking, cart viewing, order summaries and the **Place order** button need no AI, and each address (40 AI messages per 10 minutes and 200 a day) and guest account (40 AI messages total) are capped so one visitor cannot use it up. When it runs out, Genie falls back to a plain search until the next day.
-- The AI can still make mistakes in wording. A grounding check warns when a reply mentions a catalogue dish name or `₹` amount that no tool result, user message, usual dish, budget or ₹2,000 limit supports, and the server's order rules still block unsafe orders.
+- The AI can still make mistakes in wording. A grounding check warns when a reply mentions a catalogue dish name or `₹` amount that no tool result, user message, usual dish, budget or ₹2,000 limit supports, a second check corrects a reply that says the cart was changed when no tool changed it, and the server's order rules still block unsafe orders.
 - The free server can sleep, so the first visit can take up to a minute.
 - There is no "Forgot password" flow or email verification, because both need an email service.
 - Voice works across Chrome, Edge, Safari, Brave, and Firefox (Web Speech API where supported, automatic `MediaRecorder` → `POST /api/voice/transcribe` fallback in Brave/Firefox, plus `POST /api/voice/speak` female neural TTS with ranked natural female browser voice fallback). It is tested across 3 browser engines with mocked audio, but **not proven yet** with a real microphone. Note that Gemini's free-tier TTS quota is capped at 10 requests/day; when exhausted, the server returns `503` and playback automatically uses the ranked female browser voice.

@@ -7,7 +7,7 @@ import { DishTile } from "./DishRow";
 import { Genie } from "./Genie";
 import { STATUS_TEXT } from "./OrderTrack";
 import { LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { allergenName, DIET_NAMES, LoadFailed, page, primaryButton, quietButton, Rail, rupees, useAgain, VoiceEqualizer } from "./ui";
+import { allergenName, DIET_NAMES, LoadFailed, page, primaryButton, quietButton, Rail, rupees, useAgain } from "./ui";
 
 /** Filters that a tap on the home page sets in the restaurant list. */
 export type BrowseStart = Partial<
@@ -109,20 +109,9 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
 
   return (
     <form role="search" onSubmit={submit} className="relative mt-4 max-w-2xl sm:mt-5">
-      <div className="mb-2 flex flex-nowrap items-center justify-between gap-2">
-        <div className="inline-flex shrink-0 gap-1 rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md">
-          {tab("ask", "Ask Genie", MessageSquare)}
-          {tab("search", "Search", Search)}
-        </div>
-        <button
-          type="button"
-          onClick={() => onAskGenie("What's popular and safe for me right now?")}
-          className="glass-pill inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold text-stone-100 hover:border-emerald-400/50 hover:bg-white/12"
-        >
-          <VoiceEqualizer active compact />
-          <span className="hidden min-[360px]:inline">Voice on</span>
-          <span className="min-[360px]:hidden">Voice</span>
-        </button>
+      <div className="mb-2 inline-flex gap-1 rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md">
+        {tab("ask", "Ask Genie", MessageSquare)}
+        {tab("search", "Search", Search)}
       </div>
       <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.09] p-1.5 shadow-[0_16px_44px_-12px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-xl focus-within:border-orange-400/70 focus-within:bg-white/[0.12]">
         <span aria-hidden="true" className="ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">

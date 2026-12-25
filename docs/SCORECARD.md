@@ -6,6 +6,12 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
+**Honest cart replies, 25 December** (the commit after `f1b4852`). Checked on a local production build, not yet on the live site when this was written:
+
+- `npm test`: 30 files, 338 passed. `tests/contract/`: 65 passed. Eval self-test: 9 of 9. Chrome browser tests: 74 passed. Firefox and WebKit were not run on this commit
+- The new check was run over 577 saved Genie replies in `eval_results.json` and `eval-runs/`: 0 false corrections
+- The 50-case AI eval was not re-run (remains `fecfb9d`)
+
 **`20ab08b`, 25 December.** Pre-freeze polish (6 surgical fixes: #4 TTS diagnosis + 1-retry on transient 5xx/network hiccups + smooth ranked female browser fallback, #8 human voice labels replacing `"Aoede"`, #9 `"Live order updates"` replacing `"LIVE TRACKING · SSE"`, #10 `"Checks passed"` + `"Checked against listed ingredients."` replacing `"Verified safe"`, #11 empty/sparse search recovery UI, #7 `README.md` & `docs/VOICE_TEST.md` cross-browser voice docs, refreshed `docs/images/{home,genie-beside-menu}.jpg`):
 
 - Bundle split (`vite build`): **zero `>500 kB` chunk warnings** — main entry `index-bCqSJnWv.js` `467.56 kB` (gzip `139.38 kB`), `icons` `29.48 kB`, `ConnectPanel` `18.17 kB`, `GroupPanel` `9.55 kB`, `OrdersPanel` `7.36 kB`, `ProfileDialog` `5.78 kB`, `react` `4.21 kB`, CSS `92.20 kB`

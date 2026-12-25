@@ -143,6 +143,11 @@ textarea {
   display: none;
 }
 
+/* Windows and Linux draw a light scrollbar on the dark chat otherwise */
+.dark-bar {
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
 /* Smooth hover lift & food photo zoom */
 @media (hover: hover) {
   .zoom {

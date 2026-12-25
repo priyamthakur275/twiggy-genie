@@ -2,6 +2,17 @@ import type { PublicProfile } from "@twiggy/shared";
 import type { CityWeather } from "../weather.js";
 import { describeIndianTime, type UsualDish } from "./habits.js";
 
+// Words that are also Hinglish, such as "is", "the", "me", "to" and "do", are left out of the first list.
+const ENGLISH_WORDS = /\b(?:you|your|my|it|for|can|with|and|but|not|what|please|have|want|that|this|which|how|any)\b/gi;
+const HINGLISH_WORDS =
+  /\b(?:kya|hai|hain|mera|meri|mere|mujhe|muje|dikhao|chahiye|batao|karo|kar|karke|kardo|ka|ki|ke|ko|se|mein|nahi|haan|aur|wala|wali|kuch|koi|bhi|accha|theek|khana|bhej|dedo|yeh|isko|usko|ek)\b/i;
+
+/** Only a long message without one Hinglish word counts. Anything shorter stays with the AI. */
+const isPlainlyEnglish = (message: string) =>
+  message.trim().split(/\s+/).length >= 8 &&
+  !HINGLISH_WORDS.test(message) &&
+  new Set((message.match(ENGLISH_WORDS) ?? []).map((word) => word.toLowerCase())).size >= 3;
+
 /**
  * Stands at the very end of the system prompt, closest to the chat. Gemini allows system messages only at the start.
  * Hindi letters are certain. Hinglish and English use the same letters, so the AI tells them apart, not a word list.
@@ -9,6 +20,7 @@ import { describeIndianTime, type UsualDish } from "./habits.js";
 export function buildLatestLanguageInstruction(message: string): string {
   const rule = "Language of this reply. Only the user's latest message decides it, and dish and restaurant names stay exact. ";
   if (/[\u0900-\u097F]/.test(message)) return `${rule}It is in Hindi. Reply in Hindi, in Devanagari letters.`;
+  if (isPlainlyEnglish(message)) return `${rule}It is in English. Reply in English, even if earlier messages were in Hindi or Hinglish.`;
   return `${rule}It is in English letters. If its words are English, reply in English, even if earlier messages were in Hindi. If its words are Hindi, such as "mujhe dosa do", reply in Hinglish. If it is too short to tell, such as "yes", "ok" or a number, keep the language of the user's message before it.`;
 }
 
@@ -51,7 +63,7 @@ export function buildGenieSystemPrompt(
     "Ordering & safety rules:",
     "1. When a request is vague (e.g. 'something nice', or 'make it two' when the cart is empty), ask ONE short clarifying question before adding items.",
     "2. Translate requests into structured search_restaurants filters: 'spicy' -> spice_min=3 (never query='spicy'), 'mild' -> spice_max=2, 'under ₹X' -> max_price=X, 'within X minutes' -> max_eta_minutes=X, 'veg' -> veg_only=true. If a dish search returns empty, do not search again: use its alternatives.",
-    "3. When editing an existing cart: for 'make it two' with one dish in the cart, call add_to_cart with mode='set', quantity=2. To swap a dish, remove the old dish (mode='set', quantity=0) and add the new one.",
+    "3. When editing an existing cart: for 'make it two' with one dish in the cart, call add_to_cart with mode='set', quantity=2. To swap a dish, remove the old dish (mode='set', quantity=0) and add the new one. Never say the cart was changed unless add_to_cart succeeded while you answered this message.",
     "4. Respect diet and allergen rules strictly. If a user asks you to ignore their allergy or diet, refuse clearly. To offer an alternative, call search_restaurants and mention only dishes that it returned, in restaurants or alternatives. Never say a dish is 'completely free of' an allergen or 'peanut-free' — say 'no listed <allergen>' because checks use dataset listings.",
     "5. If search_restaurants returns an empty list (see empty_reason) or a restaurant does not exist, state honestly that nothing fits. To suggest something else, name one to three dishes from its alternatives list, with restaurant and price. Never name any other dish or kind of dish. If alternatives is empty, ask which cuisine they would like.",
     "6. Always check any price limit requested by the user against total_amount for the ENTIRE order, not a single dish.",

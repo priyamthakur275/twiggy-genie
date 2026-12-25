@@ -19,6 +19,7 @@ import type { AppEnv } from "../config/env.js";
 import { CommerceError } from "../commerce/errors.js";
 import { findUsualDishes } from "./habits.js";
 import { buildGenieSystemPrompt } from "./prompt.js";
+import { cartClaimNotice } from "./cart-claims.js";
 import { findUnsupportedClaims, formatGroundingNotice } from "./grounding.js";
 import { formatQuickReply, matchQuickRequest } from "./quick.js";
 import { cancelledReply, earlierOrderReply, isHindi, isYes, pendingReply, placedReply, plainSearchReply, plainStepFor } from "./without-ai.js";
@@ -656,6 +657,12 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       );
       opts.emit({ event: "text", data: { delta: `\n\n${notice}` } });
       finalText = `${baseText}\n\n${notice}`;
+    }
+    const cartNotice = cartClaimNotice(baseText, toolTrace);
+    if (cartNotice) {
+      console.warn(`[Genie] The reply claimed a cart change that no tool made, in session ${session.id}`);
+      opts.emit({ event: "text", data: { delta: `\n\n${cartNotice}` } });
+      finalText = `${finalText}\n\n${cartNotice}`;
     }
 
     await saveReply(finalText);

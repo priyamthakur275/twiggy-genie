@@ -559,7 +559,7 @@ export function ChatPanel(props: ChatPanelProps) {
         onClickCapture={(e) => {
           if ((e.target as Element).closest("summary")) follow.current = false;
         }}
-        className={`flex-1 scroll-pt-4 overflow-y-auto px-4 pt-4 pb-5 sm:px-6 ${!beside && messages.length === 0 ? "obsidian-glow" : ""}`}
+        className={`dark-bar flex-1 scroll-pt-4 overflow-y-auto px-4 pt-4 pb-5 sm:px-6 ${!beside && messages.length === 0 ? "obsidian-glow" : ""}`}
       >
         {aiConfigured === false && (
           <div className="mb-4 rounded-xl border border-orange-400/30 bg-orange-950/40 px-3.5 py-2.5 text-sm text-orange-100">
