@@ -391,12 +391,48 @@ FAKE_SPEECH = """window.webkitSpeechRecognition = window.SpeechRecognition = cla
 @pytest.mark.parametrize("error,says", [("not-allowed", "The microphone is blocked"), ("audio-capture", "No microphone was found"), ("no-speech", "Nothing was heard"), ("network", "does not work in Brave")])
 def test_voice_problems_are_explained(person, error, says):
     p = person(375)
-    p.page.add_init_script(FAKE_SPEECH + f"window.__speechError = '{error}';")
+    # Test the clear SpeechRecognition error path when MediaRecorder fallback is unavailable.
+    p.page.add_init_script("window.MediaRecorder = undefined;" + FAKE_SPEECH + f"window.__speechError = '{error}';")
     p.page.reload()
     p.go("genie")
     p.page.get_by_role("button", name="Speak your order").click()
     p.page.wait_for_selector(f"text={says}")
     assert p.page.get_by_role("button", name="Speak your order").is_visible(), "the user can try again"
+
+
+def test_voice_network_error_falls_back_to_mediarecorder(person):
+    p = person(375)
+    mock_recorder = """
+    window.MediaRecorder = class {
+      constructor(stream, opts) { this.stream = stream; this.mimeType = opts?.mimeType || 'audio/webm'; this.state = 'inactive'; }
+      static isTypeSupported(t) { return t === 'audio/webm'; }
+      start() { this.state = 'recording'; window.__mrStarted = true; }
+      stop() {
+        this.state = 'inactive';
+        if (this.ondataavailable) this.ondataavailable({ data: new Blob(['fake-audio'], { type: 'audio/webm' }) });
+        if (this.onstop) this.onstop();
+      }
+    };
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+    });
+    """
+    p.page.add_init_script(FAKE_SPEECH + "window.__speechError = 'network';" + mock_recorder)
+    p.page.route("**/api/voice/transcribe*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"text": "Two idlis please"})))
+    p.genie_replies(
+        ("session", {"session_id": "00000000-0000-0000-0000-000000000009"}),
+        ("text", {"delta": "Found idlis for you."}),
+        ("done", {"message": "Found idlis for you.", "tool_calls": 0, "latency_ms": 1, "usage": []}),
+    )
+    p.page.reload()
+    p.go("genie")
+    p.page.get_by_role("button", name="Speak your order").click()
+    # Wait for FAKE_SPEECH's 50ms 'network' error to trigger the MediaRecorder fallback.
+    p.page.wait_for_function("window.__mrStarted === true")
+    p.page.get_by_role("button", name="Stop listening").click()
+    p.page.wait_for_selector("text=Two idlis please")
+    p.page.wait_for_selector("text=Found idlis for you.")
 
 
 def test_the_voice_language_is_kept_after_a_reload(person):

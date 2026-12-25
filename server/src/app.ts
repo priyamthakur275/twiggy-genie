@@ -16,6 +16,7 @@ import { CommerceError } from "./commerce/errors.js";
 import { buildCommerceConfig } from "./commerce/rules.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createChatRouter, type ChatRouterOptions } from "./routes/chat.js";
+import { createVoiceRouter } from "./routes/voice.js";
 import { createAgainRouter } from "./routes/again.js";
 import { createCommerceRouter } from "./routes/commerce.js";
 import { createGroupRouter } from "./routes/groups.js";
@@ -117,6 +118,7 @@ export function createApp(
   app.use("/api", createGroupRouter(db, commerceConfig));
   app.use("/api", createAgainRouter(db, commerceConfig));
   app.use("/api", createChatRouter(db, appEnv, chatOptions));
+  app.use("/api", createVoiceRouter(db, appEnv, chatOptions?.modelOverride));
 
   // 404 handler for unknown API routes
   app.use("/api", (_req, res) => {
@@ -170,6 +172,19 @@ export function createApp(
         res.status(403).json({
           error: "CORS_FORBIDDEN",
           message: "Request origin is not permitted.",
+        });
+        return;
+      }
+
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "type" in err &&
+        (err as { type?: string }).type === "entity.too.large"
+      ) {
+        res.status(413).json({
+          error: "PAYLOAD_TOO_LARGE",
+          message: "Request body is too large.",
         });
         return;
       }

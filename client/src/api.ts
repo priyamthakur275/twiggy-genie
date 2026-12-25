@@ -513,6 +513,29 @@ export const api = {
     apiFetch<ChatSessionSummary & { messages: ChatMessageItem[] }>(
       `/api/chat/sessions/${encodeURIComponent(id)}`
     ),
+
+  transcribeVoice: async (audio: Blob, lang: "en-IN" | "hi-IN"): Promise<{ text: string }> => {
+    const token = getStoredToken();
+    const mime = (audio.type || "audio/webm").split(";")[0]!.trim().toLowerCase();
+    const res = await fetch(`/api/voice/transcribe?lang=${encodeURIComponent(lang)}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": mime || "audio/webm",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: audio,
+    });
+    noteStatus(res.status);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new ApiError(
+        res.status,
+        String(data.error ?? "TRANSCRIBE_FAILED"),
+        String(data.message ?? `Could not transcribe audio (${res.status}).`)
+      );
+    }
+    return { text: String(data.text ?? "") };
+  },
 };
 
 /** Reads a server-sent event stream and calls `onEvent` for each event. */
