@@ -9,7 +9,13 @@ import { runMigrations } from "../src/db/migrate.js";
 import { seedDataset } from "../src/db/seed.js";
 import { cleanTextForSpeech, pcm16ToWav } from "../src/routes/voice.js";
 
-const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
+const testEnv = {
+  ...loadEnv(),
+  NODE_ENV: "test" as const,
+  AI_PROVIDER: "google" as const,
+  GOOGLE_GENERATIVE_AI_API_KEY: "ci-mock-tts-key",
+  EVAL_TOKEN_RATE_LIMIT_MAX: 10_000,
+};
 const usage = {
   inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
   outputTokens: { total: 5, text: 5, reasoning: undefined },
