@@ -7,20 +7,20 @@ import { GenieStrip } from "./GenieStrip";
 import type { BrowseStart } from "./HomePanel";
 import type { MenuStart } from "./MenuPanel";
 import { cardGrid, LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { allergenName, chip, DIET_NAMES, field, LoadFailed, PillSelect, useAgain } from "./ui";
+import { allergenName, chip, CUISINES, DIET_NAMES, field, LoadFailed, PillSelect, useAgain } from "./ui";
 
 const NO_FILTERS = { query: "", cuisine: "", diet: "", max_price: "", min_rating: "", max_eta_minutes: "", spice_min: "" };
 
 const SORTS: Record<string, [label: string, order: (a: RestaurantData, b: RestaurantData) => number]> = {
-  rating: ["Best rated first", (a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes],
-  time: ["Quickest first", (a, b) => a.eta_minutes - b.eta_minutes],
-  price: ["Cheapest first", (a, b) => a.min_dish_price - b.min_dish_price],
-  distance: ["Nearest first", (a, b) => a.distance_km - b.distance_km],
+  rating: ["Best rated", (a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes],
+  time: ["Quickest", (a, b) => a.eta_minutes - b.eta_minutes],
+  price: ["Cheapest", (a, b) => a.min_dish_price - b.min_dish_price],
+  distance: ["Nearest", (a, b) => a.distance_km - b.distance_km],
 };
 
 /** Stricter diets than your own. The server never lets a filter relax the saved diet. */
 const STRICTER: Record<PublicProfile["diet"], Array<[diet: string, label: string]>> = {
-  nonveg: [["veg", "Veg only"], ["eggetarian", "Veg and egg"], ["jain", "Jain only"]],
+  nonveg: [["veg", "Veg only"], ["eggetarian", "Veg + egg"], ["jain", "Jain only"]],
   eggetarian: [["veg", "Veg only"], ["jain", "Jain only"]],
   veg: [["jain", "Jain only"]],
   jain: [],
@@ -107,27 +107,28 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
       </div>
 
       <div className="mt-5">
-        <GenieStrip title="Too many choices? Tell me what you feel like." asks={asks} placeholder="Something crispy that arrives fast" onAsk={onAskGenie} />
+        <GenieStrip title="Tell me what you feel like eating." asks={asks} placeholder="Something crispy that arrives fast" onAsk={onAskGenie} />
       </div>
 
       <div className="mt-5">
         <CuisineRow selected={filters.cuisine} onPick={(c) => toggle("cuisine", c)} />
       </div>
 
-      <div role="group" aria-label="Filters" className="no-bar sticky top-16 z-10 -mx-4 mt-2 flex gap-2 overflow-x-auto border-b border-line bg-ivory px-4 py-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0">
+      <div role="group" aria-label="Filters" className="no-bar sticky top-16 z-10 -mx-4 mt-2 flex gap-2 overflow-x-auto border-b border-line bg-ivory px-4 py-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:gap-1.5 lg:px-0">
         <PillSelect label="Sort restaurants" value={sort} on={false} onChange={setSort} options={Object.entries(SORTS).map(([value, [label]]) => [value, label])} />
+        {pill("cuisine", "Any cuisine", CUISINES.map((c) => [c, c]))}
         <button type="button" aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)} className={chip(openOnly)}>
           Open now
         </button>
-        {pill("max_eta_minutes", "Any time", [["30", "Within 30 min"], ["45", "Within 45 min"], ["60", "Within 60 min"]])}
-        {pill("max_price", "Any price", [["150", "Up to ₹150"], ["250", "Up to ₹250"], ["400", "Up to ₹400"]])}
-        {pill("min_rating", "Any rating", [["4", "Rated 4+"], ["4.5", "Rated 4.5+"]])}
-        {pill("spice_min", "Any spice", [["2", "A little spicy"], ["3", "Spicy"], ["4", "Very spicy"]])}
         {STRICTER[profile.diet].map(([diet, label]) => (
           <button key={diet} type="button" aria-pressed={filters.diet === diet} onClick={() => toggle("diet", diet)} className={chip(filters.diet === diet)}>
             {label}
           </button>
         ))}
+        {pill("max_eta_minutes", "Any time", [["30", "Within 30 min"], ["45", "Within 45 min"], ["60", "Within 60 min"]])}
+        {pill("max_price", "Any price", [["150", "Up to ₹150"], ["250", "Up to ₹250"], ["400", "Up to ₹400"]])}
+        {pill("min_rating", "Any rating", [["4", "Rated 4+"], ["4.5", "Rated 4.5+"]])}
+        {pill("spice_min", "Any spice", [["2", "A little spicy"], ["3", "Spicy"], ["4", "Very spicy"]])}
         <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)} className={`${chip(savedOnly)} inline-flex items-center gap-1.5`}>
           <Heart aria-hidden="true" className="h-4 w-4" />
           Favourites

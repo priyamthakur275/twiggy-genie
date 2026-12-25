@@ -39,9 +39,10 @@ export function LeafTable({ served, onOpen }: { served: ServedDish[]; onOpen: (r
       </svg>
       <ul aria-label="Open now, best rated">
         {served.slice(0, PLACES.length).map((s, i) => {
+          // Below a computer's width the page cuts the leaf short, and the fourth plate would lose its name.
           const [left, top, width] = PLACES[i]!;
           return (
-            <li key={s.dish.dish_id} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${left}%`, top: `${top}%`, width: `${width}%` }}>
+            <li key={s.dish.dish_id} className={`absolute -translate-x-1/2 -translate-y-1/2 ${i === 3 ? "max-lg:hidden" : ""}`} style={{ left: `${left}%`, top: `${top}%`, width: `${width}%` }}>
               <button type="button" onClick={() => onOpen(s.restaurantId)} className="card block w-full rounded-full">
                 <span className="block rounded-full bg-[#e8eeeb] p-[5%] shadow-[0_10px_18px_rgb(7_54_36/0.45),inset_0_2px_3px_#fff,inset_0_-3px_5px_#93a69c]">
                   <span className="block overflow-hidden rounded-full">

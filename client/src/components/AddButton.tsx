@@ -35,7 +35,7 @@ export function AddButton({ dishName, inCart, busy, listName = "cart", onChange 
           change(1);
         }}
         aria-label={`Add ${dishName} to ${listName}`}
-        className="h-10 w-full rounded-lg border-2 border-leaf bg-white font-bold text-leaf hover:bg-leaf hover:text-white aria-disabled:cursor-default aria-disabled:border-line aria-disabled:text-soft aria-disabled:hover:bg-white"
+        className="h-10 w-full rounded-lg border-2 border-leaf bg-white font-bold transition-colors text-leaf hover:bg-leaf hover:text-white aria-disabled:cursor-default aria-disabled:border-line aria-disabled:text-soft aria-disabled:hover:bg-white"
       >
         Add
       </button>

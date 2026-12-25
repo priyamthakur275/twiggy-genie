@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { House, MessageSquare, Package, ReceiptText, Store } from "lucide-react";
+import { ChevronRight, House, MessageSquare, Package, ReceiptText, Store } from "lucide-react";
 import { isGuestEmail, type PublicProfile, type PublicUser } from "@twiggy/shared";
 import {
   api,
@@ -522,6 +522,7 @@ export function App() {
             className={`${withSlip ? (view === "cart" ? "order-first lg:order-none" : "hidden lg:block") : "hidden"} no-bar ${view === "cart" ? "" : "lg:sticky lg:top-21 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto"}`}
           >
             <CartPanel
+              roomy={view === "cart" && window.innerWidth >= 1024}
               cart={cart}
               onCartChanged={setCart}
               onOrderPlaced={async () => {
@@ -583,13 +584,17 @@ export function App() {
         <button
           type="button"
           onClick={() => go("cart")}
-          className="rise num fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-14 max-w-xl items-center justify-between gap-3 rounded-xl bg-turmeric px-4 text-left font-bold ring-1 ring-ink/15 lg:hidden"
+          className="rise num fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-15 max-w-xl items-center gap-3 rounded-xl bg-turmeric py-1.5 pr-2 pl-4 text-left font-bold shadow-[0_6px_18px_rgb(7_54_36/0.3)] ring-1 ring-ink/15 lg:hidden"
         >
-          <span className="min-w-0 truncate">
+          <ReceiptText aria-hidden="true" className="h-6 w-6 shrink-0" />
+          <span key={cart!.version} className="pop min-w-0 flex-1 truncate">
             {count} {count === 1 ? "item" : "items"}, {rupees(cart!.total_amount)}
             <span className="block truncate text-sm font-medium">{cart!.restaurant?.name}</span>
           </span>
-          <span className="shrink-0 underline underline-offset-4">View cart</span>
+          <span className="flex shrink-0 items-center gap-0.5 rounded-lg bg-ink py-2 pr-2 pl-3 text-turmeric">
+            View cart
+            <ChevronRight aria-hidden="true" className="h-5 w-5" />
+          </span>
         </button>
       )}
 

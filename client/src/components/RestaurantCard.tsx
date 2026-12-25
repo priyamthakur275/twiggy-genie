@@ -32,14 +32,13 @@ export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, cl
   const cover = names[Number(r.restaurant_id.slice(1)) % names.length] ?? CUISINE_DISH[r.cuisine] ?? "";
   return (
     <li className={`card relative ${className}`}>
-      <div className={`relative overflow-hidden rounded-2xl ${r.is_open ? "" : "opacity-70 grayscale"}`}>
+      <div className={`relative overflow-hidden rounded-2xl ${r.is_open ? "" : "opacity-60 grayscale"}`}>
         <DishPic name={cover} big restaurant={r.name} className="zoom aspect-[16/10] w-full" />
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-ink/85 to-transparent" />
-        <p className="num absolute bottom-2 left-3.5 text-lg font-bold text-white">
-          {r.is_open ? `From ${rupees(r.min_dish_price)}` : "Closed now"}
-        </p>
+        <p className="num absolute bottom-2 left-3.5 text-lg font-bold text-white">From {rupees(r.min_dish_price)}</p>
       </div>
-      <div className="mt-2.5 px-0.5">
+      {!r.is_open && <p className="absolute top-3 left-3 rounded-md bg-ink px-2.5 py-0.5 font-bold text-white">Closed now</p>}
+      <div className={`mt-2.5 px-0.5 ${r.is_open ? "" : "text-soft"}`}>
         <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-xl leading-tight font-bold after:absolute after:inset-0 after:rounded-2xl">
           {r.name}
         </button>

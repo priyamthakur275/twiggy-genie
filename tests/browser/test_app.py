@@ -140,8 +140,8 @@ def test_order_from_home_to_reorder(person):
     banner = p.page.locator("main button:has-text('Track')")
     assert p.api("/orders")["orders"][0]["restaurant_name"] in banner.inner_text()
     banner.click()
-    p.page.wait_for_selector(f"text={order}")
-    assert p.page.locator("li:has([role=status])", has_text=order).first.is_visible()
+    # Not just the number: the hidden message for screen readers has it too, before the page opens.
+    p.page.locator("li:has([role=status])", has_text=order).first.wait_for()
 
     p.go("home")
     assert p.page.locator("button[aria-label^='Reorder from']").count() == 1
@@ -693,3 +693,101 @@ def test_a_long_profile_does_not_widen_a_small_phone(person):
         for place in ("home", "menu=R085", "genie"):
             p.go(place)
             assert p.page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, (width, place)
+
+
+# --- The order summary, its timer and the buttons that must stay in reach ---
+
+
+def genie_summary(p, quantity):
+    """Fills the cart and asks Genie for the summary. The real server answers this without AI."""
+    dish = next(d for d in p.api("/restaurants/R085/menu")["dishes"] if d["name"].startswith("Masala Dosa"))
+    p.api("/cart/items", "POST", dish_id=dish["dish_id"], quantity=quantity)
+    p.page.reload()
+    p.go("genie")
+    p.page.fill("#chat-input", "show my order summary")
+    p.page.keyboard.press("Enter")
+    card = p.page.locator("section[aria-label='Order summary']")
+    card.wait_for()
+    p.page.wait_for_timeout(300)
+    return dish, card
+
+
+@pytest.mark.parametrize("width", [375, 1440])
+def test_genie_shows_the_whole_order_before_the_yes(person, width):
+    p = person(width, "veg", ("peanut",), "Bengaluru", 1500)
+    dish, card = genie_summary(p, 2)
+    cart = p.api("/cart")
+    text = card.inner_text()
+    for part in (cart["restaurant"]["name"], f"2 × {dish['name']}", f"₹{cart['total_amount']}", cart["delivery_address"], "safety checks passed"):
+        assert part in text, part
+    assert re.search(r"holds for (10:00|9:\d\d)", text), text
+    assert "ask you twice" not in text
+    assert p.api("/orders")["orders"] == [], "nothing is ordered before the yes"
+    yes = card.get_by_role("button", name=f"Yes, place order for ₹{cart['total_amount']}")
+    box = yes.bounding_box()
+    assert box["y"] > 64 and box["y"] + box["height"] < p.page.viewport_size["height"], "the yes is in view without scrolling"
+    yes.click()
+    track = p.page.locator("section[aria-label^='Order ORD-']")
+    track.wait_for()
+    p.page.wait_for_timeout(500)
+    orders = p.api("/orders")["orders"]
+    assert len(orders) == 1 and orders[0]["order_id"] in track.inner_text()
+    box = track.bounding_box()
+    chat = p.page.locator("form:has(#chat-input)").bounding_box()
+    assert box["y"] + box["height"] <= chat["y"], "the order that was just placed is not hidden below"
+
+
+def test_genie_does_not_pull_a_reader_back_down(person):
+    p = person(375, "veg", ("peanut",), "Bengaluru", 1500)
+    genie_summary(p, 2)
+    p.page.get_by_role("button", name="Yes, place order").click()
+    p.page.locator("section[aria-label^='Order ORD-']").wait_for()
+    p.page.wait_for_timeout(400)
+    top = "document.querySelector('section[aria-label=\"Chat with Genie\"] .overflow-y-auto').scrollTop"
+    p.page.mouse.move(180, 400)
+    p.page.mouse.wheel(0, -400)
+    p.page.wait_for_timeout(200)
+    here = p.page.evaluate(top)
+    p.page.set_viewport_size({"width": 375, "height": 700})
+    p.page.wait_for_timeout(300)
+    assert p.page.evaluate(top) <= here + 1, "the reader stays where they scrolled to"
+
+
+def test_a_big_order_needs_two_yeses_and_says_so_early(person):
+    p = person(375, "veg", (), "Bengaluru", 1500)
+    _, card = genie_summary(p, 9)
+    total = p.api("/cart")["total_amount"]
+    assert total > 2000
+    text = card.inner_text()
+    assert "We will ask you twice." in text and "above ₹2,000" in text and "over your usual ₹1,500" in text
+    card.get_by_role("button", name="Yes, place order").click()
+    p.page.wait_for_selector("text=Not ordered yet. Please confirm once more.")
+    assert p.api("/orders")["orders"] == [], "one yes is not enough above ₹2,000"
+    second = p.page.locator("section[aria-label='Order summary']")
+    assert "9 ×" in second.inner_text(), "the second question shows the order again"
+    second.get_by_role("button", name=f"Yes, I am sure. Pay ₹{total:,}").click()
+    p.page.locator("section[aria-label^='Order ORD-']").wait_for()
+    assert len(p.api("/orders")["orders"]) == 1
+
+
+@pytest.mark.parametrize("width", [360, 375, 768])
+def test_review_order_is_in_reach_on_a_phone(person, width):
+    p = person(width, "veg", ("peanut",), "Bengaluru")
+    for dish in p.api("/restaurants/R085/menu")["dishes"][:6]:
+        p.api("/cart/items", "POST", dish_id=dish["dish_id"], quantity=1)
+    p.page.reload()
+    p.go("cart")
+    box = p.page.locator("button:has-text('Review order'):visible").bounding_box()
+    genie = p.page.locator("nav[aria-label=Main]:visible button:has-text('Genie') span").first.bounding_box()
+    assert box["y"] + box["height"] <= genie["y"], "the button is above the bottom bar, without scrolling"
+
+
+def test_the_cuisine_filter_and_the_pictures_agree(person):
+    p = person(1440, "veg", (), "Bengaluru")
+    p.go("browse")
+    p.page.locator("ul[aria-label=Cuisines] button", has_text="Chinese").click()
+    assert p.page.get_by_label("Any cuisine").input_value() == "Chinese"
+    p.page.get_by_label("Any cuisine").select_option("Desserts")
+    p.page.wait_for_function("document.querySelectorAll('main li.card').length && [...document.querySelectorAll('main li.card')].every(c => c.innerText.includes('Desserts:'))")
+    assert p.page.locator("ul[aria-label=Cuisines] button[aria-pressed=true]").inner_text().strip() == "Desserts"
+

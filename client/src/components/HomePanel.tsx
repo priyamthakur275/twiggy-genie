@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Heart, MapPin, MessageSquare, Plug, Search } from "lucide-react";
+import { CloudRain, Heart, Leaf, MapPin, MessageSquare, Plug, Search, Sun, Wallet } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type CartData, type OrderData, type SearchData, type Weather } from "../api";
 import { CuisineRow } from "./CuisineRow";
@@ -9,7 +9,7 @@ import { DishTile } from "./DishRow";
 import { LeafTable, type ServedDish } from "./LeafTable";
 import { STATUS_TEXT } from "./OrderTrack";
 import { LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { allergenName, DIET_NAMES, LoadFailed, page, PhotoNote, primaryButton, quietButton, Rail, useAgain } from "./ui";
+import { allergenName, DIET_NAMES, LoadFailed, page, PhotoNote, primaryButton, quietButton, Rail, rupees, useAgain } from "./ui";
 
 /** Filters that a tap on the home page sets in the restaurant list. */
 export type BrowseStart = Partial<Record<"query" | "cuisine", string>>;
@@ -85,7 +85,7 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
   );
 
   return (
-    <form role="search" onSubmit={submit} className="relative mt-14 max-w-2xl sm:mt-10">
+    <form role="search" onSubmit={submit} className="relative mt-11 max-w-2xl sm:mt-9">
       {/* Genie looks over the box that talks to it. */}
       <Genie className="pointer-events-none absolute right-1 bottom-[3.55rem] h-22 w-20 sm:right-6 sm:h-28 sm:w-28" />
       {tab("ask", "Ask Genie", MessageSquare)}
@@ -210,28 +210,45 @@ export function HomePanel(props: HomePanelProps) {
   return (
     <div>
       <section aria-labelledby="home-title" className="overflow-hidden bg-leaf text-white">
-        <div className={`${page} grid items-center gap-x-6 pt-5 pb-8 lg:grid-cols-[1.12fr_1fr] lg:pt-6 lg:pb-9`}>
+        <div className={`${page} grid items-center gap-x-6 pt-4 pb-7 lg:grid-cols-[1.25fr_1fr] lg:pt-6 lg:pb-7`}>
           <div className="relative z-10 min-w-0">
-            <button type="button" onClick={props.onChangeAddress} className="flex min-h-11 max-w-full items-center gap-2 text-left text-white/85 hover:text-white lg:hidden">
-              <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
-              <span className="truncate">{profile.address.includes(profile.city) ? profile.address : `${profile.address}, ${profile.city}`}</span>
+            {/* What every search on this page already respects: where, what and how much. */}
+            <button type="button" onClick={props.onChangeAddress} className="num flex w-full items-start gap-4 rounded-xl bg-leaf-dark px-3.5 py-2 text-left text-[0.95rem] hover:brightness-125 sm:w-fit sm:max-w-full">
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5">
+              <span className="flex min-w-0 max-w-full items-center gap-1.5">
+                <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
+                <span className="truncate">{profile.address.includes(profile.city) ? profile.address : `${profile.address}, ${profile.city}`}</span>
+              </span>
+              <span className="flex min-w-0 max-w-full items-center gap-1.5">
+                <Leaf aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
+                <span className="truncate">
+                  {DIET_NAMES[profile.diet]}
+                  {profile.allergens.length > 0 && `, no ${profile.allergens.map(allergenName).join(", no ")}`}
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Wallet aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
+                Usually up to {rupees(profile.default_budget)}
+              </span>
+              </span>
               <span className="shrink-0 font-semibold underline underline-offset-4">Change</span>
             </button>
-            <h2 id="home-title" className="sign mt-3 [overflow-wrap:anywhere] text-[clamp(2.3rem,5.2vw,4.1rem)] text-turmeric lg:mt-0">
+            <h2 id="home-title" className="sign mt-4 [overflow-wrap:anywhere] text-[clamp(2.1rem,4.6vw,3.6rem)] text-turmeric">
               {isGuest ? `${question}?` : `${question}, ${firstName}?`}
             </h2>
-            <p className="num mt-3 text-lg text-white/85">
-              Every dish here fits you: {DIET_NAMES[profile.diet].toLowerCase()}
-              {profile.allergens.length > 0 && `, no ${profile.allergens.map(allergenName).join(", no ")}`}.
-              {weather && (
+            {/* One line from the start, so the page does not move when the weather arrives. */}
+            <p className="num mt-2 min-h-7 text-white/85 sm:text-lg">
+              {weather ? (
                 <>
-                  {" "}
-                  It is {weather.temperature_c}°C{weather.raining && " and raining"} in {profile.city} (
+                  {weather.raining ? <CloudRain aria-hidden="true" className="mr-1.5 inline h-5 w-5 align-[-0.2em] text-turmeric" /> : <Sun aria-hidden="true" className="mr-1.5 inline h-5 w-5 align-[-0.2em] text-turmeric" />}
+                  {weather.temperature_c}°C{weather.raining && ", raining"} in {profile.city} (
                   <a href={weather.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
                     {weather.source.name}
                   </a>
-                  ).
+                  )
                 </>
+              ) : (
+                "Every dish below fits you."
               )}
             </p>
             <AskBox onAskGenie={onAskGenie} onBrowse={onBrowse} />
@@ -245,13 +262,13 @@ export function HomePanel(props: HomePanelProps) {
               ))}
             </ul>
           </div>
-          <div className="-mr-10 mt-4 -mb-16 sm:mx-auto sm:mb-0 sm:w-[34rem] lg:mt-0 lg:-mr-16 lg:ml-0 lg:w-auto">
+          <div className="-mr-10 mt-3 -mb-20 sm:mx-auto sm:mt-0 sm:-mb-24 sm:w-[31rem] lg:my-0 lg:-mr-16 lg:ml-0 lg:w-auto">
             <LeafTable served={served} onOpen={onOpenMenu} />
           </div>
         </div>
       </section>
 
-      <div className={`${page} space-y-12 pt-7 pb-14`}>
+      <div className={`${page} space-y-10 pt-6 pb-14`}>
         {moving.length > 0 && (
           <button type="button" onClick={props.onSeeOrders} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-turmeric px-5 text-left text-lg font-semibold">
             <span>{moving.length === 1 ? `${moving[0]!.restaurant_name}: ${STATUS_TEXT[moving[0]!.status]}` : `You have ${moving.length} orders in progress`}</span>
@@ -269,25 +286,6 @@ export function HomePanel(props: HomePanelProps) {
             <CuisineRow counts={counts} onPick={(cuisine) => onBrowse({ cuisine })} />
           </section>
         )}
-
-        <section aria-labelledby="how-title" className="rounded-3xl bg-leaf-pale px-5 py-7 sm:px-9 sm:py-8">
-          <h3 id="how-title" className="sign text-2xl sm:text-[1.7rem]">
-            How Genie orders for you
-          </h3>
-          <ol className="mt-5 grid gap-5 sm:grid-cols-3 sm:gap-8">
-            {STEPS.map(([title, text], i) => (
-              <li key={title} className="flex gap-3.5">
-                <span aria-hidden="true" className="num sign flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-leaf text-lg text-turmeric">
-                  {i + 1}
-                </span>
-                <div>
-                  <h4 className="text-xl leading-tight font-bold">{title}</h4>
-                  <p className="mt-1 text-soft">{text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
 
         {past.length > 0 && (
           <Rail title="Order again">
@@ -340,6 +338,25 @@ export function HomePanel(props: HomePanelProps) {
             See all restaurants in {profile.city}
           </button>
         )}
+
+        <section aria-labelledby="how-title" className="rounded-3xl bg-leaf-pale px-5 py-7 sm:px-9 sm:py-8">
+          <h3 id="how-title" className="sign text-2xl sm:text-[1.7rem]">
+            How Genie orders for you
+          </h3>
+          <ol className="mt-5 grid gap-5 sm:grid-cols-3 sm:gap-8">
+            {STEPS.map(([title, text], i) => (
+              <li key={title} className="flex gap-3.5">
+                <span aria-hidden="true" className="num sign flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-leaf text-lg text-turmeric">
+                  {i + 1}
+                </span>
+                <div>
+                  <h4 className="text-xl leading-tight font-bold">{title}</h4>
+                  <p className="mt-1 text-soft">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
 
         <section aria-labelledby="connect-band" className="flex flex-col items-start justify-between gap-5 rounded-2xl bg-leaf-pale px-5 py-7 sm:px-9 sm:py-9 lg:flex-row lg:items-center">
           <Genie mood="happy" className="hidden h-32 w-32 sm:block" />

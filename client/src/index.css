@@ -89,6 +89,14 @@ textarea {
   }
 }
 
+/* A button gives a little when it is pressed. */
+:where(button:not(:disabled, [aria-disabled="true"])) {
+  transition: scale 0.12s ease-out;
+}
+:where(button:not(:disabled, [aria-disabled="true"])):active {
+  scale: 0.97;
+}
+
 /* Motion only shows a change: a number that went up, the cart bar arriving, a new line on the slip. */
 @keyframes pop {
   40% {

@@ -3,16 +3,24 @@ import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { api, ApiError, type McpToken } from "../api";
 import { chip, Notice, primaryButton, quietButton } from "./ui";
 
+const KINDS = {
+  reads: ["Only reads", "bg-steel text-ink"],
+  cart: ["Changes your cart", "bg-leaf-pale text-leaf"],
+  summary: ["Makes the summary", "bg-leaf-pale text-leaf"],
+  yes: ["Needs your yes", "bg-turmeric text-ink"],
+  order: ["Changes an order", "bg-leaf-pale text-leaf"],
+} as const;
+
 /** The eight tools of the server, in the order that people use them. */
-const TOOLS: Array<[name: string, does: string]> = [
-  ["search_restaurants", "Finds restaurants and dishes that fit your diet, allergies, price and time"],
-  ["get_menu", "Reads one menu, without the dishes that do not fit you"],
-  ["add_to_cart", "Puts a dish in your cart, or changes how many"],
-  ["view_cart", "Shows your cart and its total"],
-  ["preview_order", "Checks everything and shows the summary you say yes to"],
-  ["place_order", "Orders, and only after your yes"],
-  ["track_order", "Tells you where your order is"],
-  ["cancel_order", "Cancels an order while that is still possible"],
+const TOOLS: Array<[name: string, does: string, kind: keyof typeof KINDS]> = [
+  ["search_restaurants", "Finds restaurants and dishes that fit your diet, allergies, price and time", "reads"],
+  ["get_menu", "Reads one menu, without the dishes that do not fit you", "reads"],
+  ["add_to_cart", "Puts a dish in your cart, or changes how many", "cart"],
+  ["view_cart", "Shows your cart and its total", "reads"],
+  ["preview_order", "Checks everything and shows the summary you say yes to", "summary"],
+  ["place_order", "Orders, and only after your yes", "yes"],
+  ["track_order", "Tells you where your order is", "reads"],
+  ["cancel_order", "Cancels an order while that is still possible", "order"],
 ];
 
 const CLIENTS = ["Claude Desktop", "Cursor", "Another assistant"] as const;
@@ -97,6 +105,12 @@ export function ConnectPanel() {
       <p className="mt-3 max-w-[62ch] text-lg text-soft">
         Twiggy is an MCP server. Claude, Cursor and other assistants can use it with your account. They get the same menus, cart and safety checks as Genie.
       </p>
+
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-white px-4 py-3">
+        <span className="font-semibold">Address</span>
+        <code className="min-w-0 flex-1 break-all">{url}</code>
+        <span className="text-soft">Streamable HTTP, with your own token</span>
+      </div>
 
       <ol className="mt-8 space-y-9">
         <li className="flex gap-4">
@@ -189,17 +203,6 @@ export function ConnectPanel() {
         </li>
       </ol>
 
-      <h3 className="sign mt-12 text-2xl">What your assistant can do</h3>
-      <dl className="mt-3 grid gap-x-10 border-t border-line sm:grid-cols-2">
-        {TOOLS.map(([name, does]) => (
-          <div key={name} className="border-b border-line py-3.5">
-            <dt>
-              <code className="font-bold">{name}</code>
-            </dt>
-            <dd className="text-soft">{does}</dd>
-          </div>
-        ))}
-      </dl>
       {tokens.length > 0 && (
         <>
           <h3 className="sign mt-12 text-2xl">Your tokens</h3>
@@ -214,7 +217,7 @@ export function ConnectPanel() {
                   {t.expires_at && `, stops working on ${day(t.expires_at)}`}
                 </span>
               </span>
-              <button type="button" aria-label={`Cancel the token made on ${day(t.created_at)}`} onClick={() => void cancelToken(t.id)} className="min-h-11 shrink-0 font-semibold text-chilli underline underline-offset-4">
+              <button type="button" aria-label={`Cancel the token made on ${day(t.created_at)}`} onClick={() => void cancelToken(t.id)} className="min-h-11 shrink-0 rounded-lg border border-chilli/50 bg-white px-4 font-semibold text-chilli hover:border-chilli hover:bg-red-50">
                 Cancel
               </button>
             </li>
@@ -222,6 +225,19 @@ export function ConnectPanel() {
         </ul>
         </>
       )}
+      <h3 className="sign mt-12 text-2xl">What your assistant can do</h3>
+      <p className="mt-1 text-soft">Eight tools. The server checks each call, whatever the assistant says.</p>
+      <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+        {TOOLS.map(([name, does, kind]) => (
+          <div key={name} className="rounded-xl border border-line bg-white px-4 py-3.5">
+            <dt className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <code className="font-bold">{name}</code>
+              <span className={`rounded-md px-2 text-sm leading-6 font-semibold ${KINDS[kind][1]}`}>{KINDS[kind][0]}</span>
+            </dt>
+            <dd className="mt-1 text-soft">{does}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

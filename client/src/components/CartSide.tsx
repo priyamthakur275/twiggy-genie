@@ -80,7 +80,7 @@ export function CartSide(props: CartSideProps) {
           </button>
         </div>
       </section>
-      <GenieStrip title="Want to change something? Just say it." asks={props.asks} placeholder="Make the dosa two, and add a sweet" onAsk={props.onAskGenie} />
+      <GenieStrip title="Change something? Just say it." asks={props.asks} placeholder="Make the dosa two, and add a sweet" onAsk={props.onAskGenie} />
       {more.length > 0 && (
         <Rail title={`More from ${restaurant.name}`}>
           {more.map((d) => (

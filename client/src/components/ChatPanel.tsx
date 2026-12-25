@@ -9,13 +9,15 @@ import {
   type ChatSessionSummary,
   type DishData,
   type OrderData,
+  type PreviewData,
   type ToolTraceItem,
 } from "../api";
 import { useVoice, type VoiceLanguage } from "../useVoice";
 import { DishTile } from "./DishRow";
 import { Genie } from "./Genie";
+import { OrderSummary } from "./OrderSummary";
 import { OrderTrack } from "./OrderTrack";
-import { Notice, orderButton, quietButton, RichText, rupees } from "./ui";
+import { Notice, quietButton, RichText, rupees } from "./ui";
 
 interface ChatPanelProps {
   /** Beside another page, in a narrow panel that can be closed. */
@@ -88,7 +90,7 @@ const STEPS: Record<string, { doing: string; done: (r: Result) => string }> = {
 
 function Steps({ items }: { items: ToolTraceItem[] }) {
   return (
-    <ul className="space-y-0.5">
+    <ul className="@container flex flex-wrap gap-1.5">
       {items.map((t) => {
         const step = STEPS[t.name];
         const running = t.data === undefined && !t.is_error;
@@ -107,21 +109,27 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
                 : `Stopped: ${(t.data as Result | null)?.message ?? "this step was not allowed"}`
               : (step?.done((t.data as Result | null) ?? {}) ?? t.name);
         return (
-          <li key={t.id}>
+          <li key={t.id} className="max-w-full has-[details[open]]:w-full">
             <details className="group">
-              <summary className="flex min-h-7 cursor-pointer list-none items-start gap-2 text-[0.95rem] text-soft hover:text-ink">
+              <summary
+                className={`flex min-h-8 w-fit max-w-full cursor-pointer list-none items-start gap-2 rounded-2xl border px-3 py-1 text-[0.95rem] hover:border-leaf hover:text-ink [&::-webkit-details-marker]:hidden ${
+                  t.is_error && !noOrdersYet ? "border-chilli/40 bg-red-50 text-red-950" : "border-line bg-white text-soft"
+                }`}
+              >
                 {running ? (
-                  <span aria-hidden="true" className="working mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf" />
+                  <span aria-hidden="true" className="working mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-turmeric ring-2 ring-leaf" />
                 ) : t.is_error && !noOrdersYet ? (
                   <X aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-chilli" />
                 ) : (
                   <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
                 )}
                 <span className="min-w-0">{label}</span>
+                {/* The name of the MCP tool, where there is room. It is always in the details below. */}
+                <code className="mt-0.5 hidden shrink-0 text-[0.8rem] @lg:inline">{t.name}</code>
                 {t.ms !== undefined && <span className="num shrink-0">{t.ms < 100 ? "under 0.1" : (t.ms / 1000).toFixed(1)} s</span>}
                 <ChevronDown aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 group-open:rotate-180" />
               </summary>
-              <div className="my-1.5 ml-6 rounded-lg border border-line bg-steel p-3">
+              <div className="my-1.5 rounded-lg border border-line bg-steel p-3">
                 <p className="text-sm">
                   MCP tool <code className="font-semibold">{t.name}</code>
                 </p>
@@ -194,6 +202,11 @@ export function ChatPanel(props: ChatPanelProps) {
   const running = useRef<AbortController | null>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  /** The words and cards of this chat. They grow after a reply too, for example when an order appears. */
+  const written = useRef<HTMLDivElement>(null);
+  /** On while the reader is at the end. Off once they scroll up or open a step. */
+  const follow = useRef(true);
+  const lastScroll = useRef({ top: 0, height: 0 });
   const box = useRef<HTMLTextAreaElement>(null);
 
   const voice = useVoice((text, isFinal) => {
@@ -227,6 +240,18 @@ export function ChatPanel(props: ChatPanelProps) {
     const el = scroller.current;
     if (el && messages.length > 0) el.scrollTop = el.scrollHeight;
   }, [messages, sending, error]);
+
+  const hasMessages = messages.length > 0;
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !written.current) return;
+    const sizes = new ResizeObserver(() => {
+      if (follow.current) el.scrollTop = el.scrollHeight;
+    });
+    sizes.observe(written.current);
+    sizes.observe(el);
+    return () => sizes.disconnect();
+  }, [hasMessages]);
 
   function startNewChat() {
     setSessionId(null);
@@ -276,6 +301,7 @@ export function ChatPanel(props: ChatPanelProps) {
     const stop = new AbortController();
     running.current = stop;
     setSending(true);
+    follow.current = true;
     voice.stopSpeaking();
     setMessages((all) => [
       ...all,
@@ -329,6 +355,8 @@ export function ChatPanel(props: ChatPanelProps) {
     const dishes = foundDishes(trace);
     const placed = lastResult(trace, "place_order");
     const waiting = placed?.placed === false ? placed : placed ? null : lastResult(trace, "preview_order");
+    // The second yes comes in its own reply, and the cart still holds what it is about.
+    const summary = placed || !waiting?.items ? cart : (waiting as PreviewData);
     const orderId = placed?.placed ? placed.order_id : lastResult(trace, "track_order")?.order_id;
     const order = orders.find((o) => o.order_id === orderId);
     const idle = isLast && !sending && !outdated;
@@ -339,6 +367,13 @@ export function ChatPanel(props: ChatPanelProps) {
         {m.content ? (
           <div className="max-w-[44rem] text-lg">
             <RichText text={m.content} />
+            {isLast && sending && (
+              <span aria-hidden="true" className="working mt-2 flex gap-1">
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="h-2 w-2 rounded-full bg-leaf" />
+                ))}
+              </span>
+            )}
           </div>
         ) : (
           // A running step already says what is happening.
@@ -363,15 +398,14 @@ export function ChatPanel(props: ChatPanelProps) {
             ))}
           </ul>
         )}
-        {idle && waiting && (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={orderButton} onClick={() => void sendMessage("Yes, place this order.", false, waiting.confirmation_id)}>
-              {placed ? `Yes, I am sure. Pay ${rupees(waiting.total_amount)}` : `Yes, order for ${rupees(waiting.total_amount)}`}
-            </button>
-            <button type="button" className={quietButton} onClick={() => box.current?.focus()}>
-              Change something
-            </button>
-          </div>
+        {idle && waiting && summary && summary.items?.length > 0 && (
+          <OrderSummary
+            order={summary}
+            expiresAt={waiting.expires_at}
+            warnings={placed ? waiting.warnings : undefined}
+            onYes={() => void sendMessage("Yes, place this order.", false, waiting.confirmation_id)}
+            onChange={() => box.current?.focus()}
+          />
         )}
         {order && (
           <section aria-label={`Order ${order.order_id}`} className="max-w-2xl rounded-2xl border-2 border-leaf bg-white p-4 sm:p-5">
@@ -442,9 +476,24 @@ export function ChatPanel(props: ChatPanelProps) {
           )}
       </div>
 
-      <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-5 sm:px-7">
+      <div
+        ref={scroller}
+        onScroll={(e) => {
+          const { scrollTop: top, scrollHeight: height, clientHeight } = e.currentTarget;
+          // A new card also moves the end away. Only a reader moves the text back down.
+          if (height - top - clientHeight < 80) follow.current = true;
+          else if (top < lastScroll.current.top && height >= lastScroll.current.height) follow.current = false;
+          lastScroll.current = { top, height };
+        }}
+        onClickCapture={(e) => {
+          if ((e.target as Element).closest("summary")) follow.current = false;
+        }}
+        className="flex-1 overflow-y-auto px-4 py-5 sm:px-7"
+      >
         {aiConfigured === false && (
-          <Notice tone="info">Genie has no AI key on this server. You can still browse, fill your cart and order.</Notice>
+          <div className="mb-5">
+            <Notice tone="info">Genie has no AI key on this server. You can still browse, fill your cart and order.</Notice>
+          </div>
         )}
         {messages.length === 0 ? (
           <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-6">
@@ -471,7 +520,7 @@ export function ChatPanel(props: ChatPanelProps) {
             </ul>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div ref={written} className="space-y-6">
             {messages.map((m, i) =>
               m.role === "user" ? (
                 <p

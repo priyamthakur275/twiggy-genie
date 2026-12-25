@@ -129,20 +129,8 @@ export function OrdersPanel({
         </div>
       )}
 
-      {orders.length > 0 && (
-        <div className="mt-5">
-          <GenieStrip
-            mood={moving.length > 0 ? "happy" : "ready"}
-            title={moving.length > 0 ? "I am watching your order." : "Hungry again?"}
-            asks={asks}
-            placeholder={moving.length > 0 ? "Ask about your order" : "Order the same as last time"}
-            onAsk={onAskGenie}
-          />
-        </div>
-      )}
-
       {moving.length > 0 && (
-        <section aria-labelledby="moving-title" className="mt-6">
+        <section aria-labelledby="moving-title" className="mt-5">
           <h3 id="moving-title" className="sign text-2xl">
             In progress
           </h3>
@@ -161,7 +149,7 @@ export function OrdersPanel({
                     <Bill order={order} />
                   </div>
                   {order.cancellable && (
-                    <button type="button" onClick={() => openCancel(order)} className="min-h-10 shrink-0 font-semibold text-chilli underline underline-offset-4">
+                    <button type="button" onClick={() => openCancel(order)} className="min-h-11 shrink-0 rounded-lg border border-chilli/50 bg-white px-4 font-semibold text-chilli hover:border-chilli hover:bg-red-50">
                       Cancel order
                     </button>
                   )}
@@ -170,6 +158,18 @@ export function OrdersPanel({
             ))}
           </ul>
         </section>
+      )}
+
+      {orders.length > 0 && (
+        <div className="mt-6">
+          <GenieStrip
+            mood={moving.length > 0 ? "happy" : "ready"}
+            title={moving.length > 0 ? "I am watching your order." : "Hungry again?"}
+            asks={asks}
+            placeholder={moving.length > 0 ? "Ask about your order" : "Order the same as last time"}
+            onAsk={onAskGenie}
+          />
+        </div>
       )}
 
       {past.length > 0 && (

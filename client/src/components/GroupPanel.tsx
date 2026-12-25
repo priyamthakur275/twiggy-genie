@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Minus, Plus } from "lucide-react";
+import { Check, Copy, Minus, Plus, Share2 } from "lucide-react";
 import { api, ApiError, followGroup, type CartData, type GroupData, type MenuData } from "../api";
 import { DishRow } from "./DishRow";
 import { field, Notice, primaryButton, quietButton, rupees } from "./ui";
@@ -82,6 +82,14 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
     }
   }
 
+  async function share() {
+    try {
+      await navigator.share({ title: `Order with me from ${group!.restaurant.name}`, url: link });
+    } catch {
+      // Closed without sharing. The link and Copy are still there.
+    }
+  }
+
   return (
     <section aria-labelledby="group-title">
       <h2 id="group-title" className="sign text-3xl sm:text-[2.6rem]">
@@ -98,30 +106,49 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
       )}
 
       {group.is_host && open && (
-        <div className="mt-5">
-          <label htmlFor="group-link" className="font-semibold">
+        <div className="mt-5 rounded-2xl border border-line bg-white p-4 sm:p-5">
+          <label htmlFor="group-link" className="text-lg font-bold">
             Send this link to your friends
           </label>
-          <div className="mt-1 flex gap-2">
-            <input id="group-link" readOnly value={link} onFocus={(e) => e.target.select()} className={field} />
+          <div className="mt-2 flex flex-wrap gap-2 sm:flex-nowrap">
+            <input id="group-link" readOnly value={link} onFocus={(e) => e.target.select()} className={`${field} !w-auto min-w-40 flex-1`} />
             <button type="button" onClick={() => void copy()} className={`${primaryButton} shrink-0`}>
               {copied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
               {copied ? "Copied" : "Copy"}
             </button>
+            {"share" in navigator && (
+              <button type="button" onClick={() => void share()} className={`${quietButton} shrink-0`}>
+                <Share2 aria-hidden="true" className="h-4 w-4" />
+                Share
+              </button>
+            )}
           </div>
-          <p className="mt-1 text-[0.95rem] text-soft">
+          <p className="mt-2 text-[0.95rem] text-soft">
             Friends sign in first and see only first names and dishes. Your diet and allergy rules apply to every dish in this group, without showing your address, diet, or allergies to friends.
           </p>
         </div>
       )}
 
       <div className="slip mt-6 px-5 pt-4 pb-4" aria-live="polite">
-        <h3 className="sign text-xl">Who wants what</h3>
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="sign text-xl">Who wants what</h3>
+          {group.people.length > 0 && (
+            <p className="num text-[0.95rem]">
+              {group.people.length} {group.people.length === 1 ? "person" : "people"}
+            </p>
+          )}
+        </div>
         {group.people.length === 0 && <p className="mt-2">Nobody has added a dish yet.</p>}
         {group.people.map((person, i) => (
           <div key={i} className="slip-rule mt-3 pt-3">
-            <p className="font-bold">{person.is_me ? "You" : person.name}</p>
-            <ul>
+            <p className="flex items-center gap-2.5 font-bold">
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-leaf text-turmeric uppercase">
+                {person.name[0]}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{person.is_me ? "You" : person.name}</span>
+              {person.items.length > 1 && <span className="num font-semibold">{rupees(person.items.reduce((sum, i) => sum + i.line_total, 0))}</span>}
+            </p>
+            <ul className="mt-1">
               {person.items.map((item) => (
                 <li key={item.dish_id} className="num flex min-h-10 items-center gap-2">
                   <span className="min-w-0 flex-1">

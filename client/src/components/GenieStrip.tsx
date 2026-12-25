@@ -26,11 +26,11 @@ export function GenieStrip({ title, asks, placeholder, mood, about = (text) => t
   }
 
   return (
-    <section aria-label="Ask Genie about this page" className="flex items-end gap-2.5 rounded-2xl bg-leaf px-3.5 pt-4 text-white sm:gap-5 sm:px-6">
-      <Genie mood={mood} className="-mb-1 h-19 w-15 sm:h-32 sm:w-30" />
-      <div className="min-w-0 flex-1 pb-4 sm:pb-5">
-        <h3 className="text-lg leading-tight font-bold text-turmeric sm:text-xl">{title}</h3>
-        <form onSubmit={submit} className="mt-2.5 flex max-w-2xl items-center gap-1 rounded-xl bg-white p-1">
+    <section aria-label="Ask Genie about this page" className="flex items-end gap-2.5 rounded-2xl bg-leaf px-3 pt-3 text-white sm:gap-5 sm:px-6 sm:pt-4">
+      <Genie mood={mood} className="-mb-1 h-18 w-14 sm:h-28 sm:w-26" />
+      <div className="min-w-0 flex-1 pb-3 sm:pb-4">
+        <h3 className="text-base leading-tight font-bold text-turmeric sm:text-xl">{title}</h3>
+        <form onSubmit={submit} className="mt-2 flex max-w-2xl items-center gap-1 rounded-xl bg-white p-1">
           <input
             aria-label={title}
             value={text}
@@ -43,7 +43,7 @@ export function GenieStrip({ title, asks, placeholder, mood, about = (text) => t
             <ArrowUp aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
           </button>
         </form>
-        <ul aria-label="Things to ask Genie here" className="no-bar relative mt-2.5 flex gap-2 overflow-x-auto sm:flex-wrap">
+        <ul aria-label="Things to ask Genie here" className="no-bar relative mt-2 flex gap-2 overflow-x-auto lg:flex-wrap">
           {asks.map((ask) => (
             <li key={ask} className="shrink-0">
               <button type="button" onClick={() => onAsk(ask)} className="min-h-10 rounded-full border border-white/40 px-3.5 py-1 font-medium hover:border-turmeric hover:bg-leaf-dark">

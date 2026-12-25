@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ORDER_PENDING_TEXT, placeOrderProblem } from "@twiggy/shared";
-import { AlertTriangle, Check, Minus, Plus, Trash2 } from "lucide-react";
+import { MapPin, Minus, Plus, Trash2 } from "lucide-react";
 import {
   api,
   ApiError,
@@ -8,9 +8,12 @@ import {
   type PlaceOrderResponse,
   type PreviewData,
 } from "../api";
+import { BudgetBar, HeldFor, readableRupees, SafetyChecks, TwoYeses } from "./OrderCheck";
 import { Notice, orderButton, rupees, VegMark } from "./ui";
 
 interface CartPanelProps {
+  /** On the cart page of a computer there is room for every check. */
+  roomy: boolean;
   cart: CartData | null;
   onCartChanged: (cart: CartData) => void;
   onOrderPlaced: (orderId: string) => void;
@@ -19,16 +22,8 @@ interface CartPanelProps {
   onAnnounce: (msg: string) => void;
 }
 
-/** Plain wording for the checks that passed. The checks themselves run on the server. */
-const passedText = (cart: CartData): Record<string, string> => ({
-  diet: "Every dish fits your diet",
-  budget: `Within your usual ${rupees(cart.budget_limit)}`,
-  restaurant: `${cart.restaurant?.name} is open`,
-  eta: `Reaches you in about ${cart.eta_minutes} min`,
-  quantity: `${cart.item_count} ${cart.item_count === 1 ? "item" : "items"}, within the limit of 50 each`,
-});
-
 export function CartPanel({
+  roomy,
   cart,
   onCartChanged,
   onOrderPlaced,
@@ -163,8 +158,6 @@ export function CartPanel({
     );
   }
 
-  // The confirmation has its own line below, with the time it runs out.
-  const checks = (preview ?? cart).safety_receipt.checks.filter((c) => c.key !== "confirmation");
   const waiting = secondStep ?? preview;
   const stepper = "flex h-9 w-9 items-center justify-center rounded-md hover:bg-turmeric aria-disabled:opacity-50";
 
@@ -225,32 +218,29 @@ export function CartPanel({
         <span>Total</span>
         <strong className="sign text-3xl">{rupees(cart.total_amount)}</strong>
       </p>
-      <p className="mt-1 text-[0.95rem]">No delivery fee or tax added.</p>
+      <p className="text-[0.95rem]">No delivery fee or tax added.</p>
+      <BudgetBar order={cart} />
+      <p className="mt-2.5 flex gap-2">
+        <MapPin aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-leaf" />
+        <span className="min-w-0 break-words">{cart.delivery_address}</span>
+      </p>
 
-      <ul className="slip-rule mt-4 space-y-1 pt-3 text-[0.95rem]">
-        {checks.map((check) => (
-          <li key={check.key} className="flex gap-2">
-            {check.passed ? (
-              <Check aria-label="Passed" className="mt-0.5 h-4 w-4 shrink-0 text-veg" strokeWidth={3} />
-            ) : (
-              <AlertTriangle aria-label="Needs attention" className="mt-0.5 h-4 w-4 shrink-0 text-chilli" />
-            )}
-            <span>{check.passed ? (passedText(cart)[check.key] ?? check.detail) : check.detail}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="slip-rule mt-4 pt-3">
+        <SafetyChecks order={preview ?? cart} unfolded={roomy} />
+      </div>
 
       <p className="mt-2 text-[0.95rem] text-soft">
         Allergies are checked against what each restaurant lists. If an allergy is serious, ask the restaurant too.
       </p>
 
-      {/* On a short screen the slip scrolls, and this part stays in view. */}
-      <div className="mt-2 space-y-2 bg-slip pt-2 lg:sticky lg:bottom-0 lg:-mb-6 lg:pb-6">
+      {/* On a short screen the slip scrolls, and this part stays in view, above the bottom bar on a phone. */}
+      <div className="sticky bottom-[calc(5.9rem+env(safe-area-inset-bottom))] mt-2 space-y-2 bg-slip pt-2 lg:bottom-0 lg:-mb-6 lg:pb-6">
+        {!secondStep && <TwoYeses order={preview ?? cart} />}
         {error && <Notice tone="error">{error}</Notice>}
         {secondStep && (
-          <div role="alert" className="rounded-lg bg-white px-3 py-2">
+          <div role="alert" className="rounded-lg border-l-4 border-chilli bg-white px-3 py-2">
             <p className="font-bold">Not ordered yet. Please confirm once more.</p>
-            <p className="text-[0.95rem]">{secondStep.warnings.join(" ")}</p>
+            <p className="num text-[0.95rem]">{readableRupees(secondStep.warnings.join(" "))}</p>
           </div>
         )}
         {waiting ? (
@@ -262,10 +252,7 @@ export function CartPanel({
             onKeyDown={(e) => e.key === "Escape" && !busy && keepEditing()}
             className="space-y-2 outline-none"
           >
-            <p className="num text-[0.95rem] font-medium">
-              Checked and ready. This price holds until{" "}
-              {new Date(waiting.expires_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}.
-            </p>
+            <HeldFor until={waiting.expires_at} />
             <button type="button" disabled={busy} onClick={() => void handleConfirm(waiting.confirmation_id)} className={`${orderButton} w-full text-lg`}>
               {busy ? "Placing your order…" : `${secondStep ? "Yes, I am sure. Pay" : "Place order for"} ${rupees(waiting.total_amount)}`}
             </button>

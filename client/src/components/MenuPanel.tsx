@@ -91,7 +91,7 @@ export function MenuPanel(props: MenuPanelProps) {
         const top = seen.find((s) => s.isIntersecting);
         if (top) setSection(top.target.getAttribute("aria-label") ?? "");
       },
-      { rootMargin: "-190px 0px -65% 0px" }
+      { rootMargin: "-250px 0px -60% 0px" }
     );
     body.current?.querySelectorAll("section").forEach((s) => spy.observe(s));
     return () => spy.disconnect();
@@ -122,7 +122,7 @@ export function MenuPanel(props: MenuPanelProps) {
           // Its own key: a shared element would carry the loading animation over, and Chrome counts that as a jump.
           <div key="loading" role="status" className="working mt-2 space-y-4">
             <span className="sr-only">Opening the menu…</span>
-            <div className="h-52 rounded-2xl bg-steel" />
+            <div className="h-56 rounded-2xl bg-steel" />
             {[0, 1, 2].map((i) => (
               <div key={i} className="h-28 rounded-2xl bg-steel" />
             ))}
@@ -149,8 +149,9 @@ export function MenuPanel(props: MenuPanelProps) {
           ))}
         </div>
         <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-ink from-10% via-ink/70 via-50% to-transparent to-85%" />
-        <div className="relative px-5 pt-32 pb-5 sm:px-7 sm:pt-44 sm:pb-7">
-          <h2 id="menu-title" className="sign text-3xl text-turmeric sm:text-[2.8rem]">
+        <div className="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4 px-5 pt-24 pb-5 sm:px-7 sm:pt-28 sm:pb-6">
+          <div className="min-w-0">
+          <h2 id="menu-title" className="sign text-3xl text-turmeric sm:text-[2.6rem]">
             {restaurant.name}
           </h2>
           <p className="num mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -161,7 +162,8 @@ export function MenuPanel(props: MenuPanelProps) {
               <strong>{restaurant.is_open ? "Open now" : "Closed now"}</strong>, usual hours {restaurant.open_hours.replace("-", " to ")}
             </span>
           </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             {restaurant.is_open && (
               <button type="button" onClick={() => onStartGroup(restaurant.restaurant_id)} className={quietButton}>
                 <Users aria-hidden="true" className="h-4 w-4" />
@@ -174,7 +176,7 @@ export function MenuPanel(props: MenuPanelProps) {
       </div>
 
       {restaurant.is_open && (
-        <div className="mt-5">
+        <div className="mt-4">
           <GenieStrip
             title="Cannot decide? I know this menu."
             asks={asks}
@@ -185,14 +187,19 @@ export function MenuPanel(props: MenuPanelProps) {
         </div>
       )}
 
-      <div className="mt-5 space-y-2">
-        {!restaurant.is_open && <Notice tone="info">This restaurant is closed right now and cannot take orders.</Notice>}
-        <label className="relative block">
+      {!restaurant.is_open && (
+        <div className="mt-5">
+          <Notice tone="info">This restaurant is closed right now and cannot take orders.</Notice>
+        </div>
+      )}
+      {/* On a phone the search scrolls away and the sections stay. On a computer both stay. */}
+      <div className="mt-4 flex flex-col gap-2 bg-ivory lg:sticky lg:top-16 lg:z-10 lg:h-15 lg:flex-row lg:items-center">
+        <label className="relative block lg:w-60 lg:shrink-0">
           <span className="sr-only">Search this menu</span>
           <Search aria-hidden="true" className="absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-soft" />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} pl-11`} />
+          <input id="menu-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} scroll-mt-24 pl-11 lg:min-h-11`} />
         </label>
-        <div role="group" aria-label="Show only" className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <div role="group" aria-label="Show only" className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0.5">
           {DISH_FILTERS.filter(([label]) => label !== "Veg" || profile.diet === "nonveg" || profile.diet === "eggetarian").map(([label]) => {
             const on = filters.includes(label);
             return (
@@ -205,8 +212,20 @@ export function MenuPanel(props: MenuPanelProps) {
       </div>
 
       {names.length > 1 && (
-        <nav aria-label="Menu sections" className="sticky top-16 z-10 -mx-4 mt-3 border-b border-line bg-ivory sm:mx-0">
-          <ul ref={tabs} className="no-bar relative flex gap-1 overflow-x-auto px-4 sm:px-0">
+        <nav aria-label="Menu sections" className="sticky top-16 z-10 -mx-4 mt-2 flex border-b border-line bg-ivory sm:mx-0 lg:top-31 lg:mt-0">
+          <button
+            type="button"
+            aria-label="Go to the menu search"
+            onClick={() => {
+              const input = document.getElementById("menu-search");
+              input?.focus({ preventScroll: true });
+              input?.scrollIntoView({ block: "center" });
+            }}
+            className="flex w-13 shrink-0 items-center justify-center border-r border-line hover:bg-leaf-pale lg:hidden"
+          >
+            <Search aria-hidden="true" className="h-5 w-5" />
+          </button>
+          <ul ref={tabs} className="no-bar relative flex min-w-0 flex-1 gap-1 overflow-x-auto px-2 lg:px-0">
             {names.map((name) => {
               const here = (section || names[0]) === name;
               return (
@@ -259,9 +278,9 @@ export function MenuPanel(props: MenuPanelProps) {
               prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]
             );
           return (
-            <section key={name} aria-label={name} className="scroll-mt-34 pt-8 sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-7">
+            <section key={name} aria-label={name} className="scroll-mt-30 pt-7 sm:grid lg:scroll-mt-44 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-7">
               {/* Every size of a dish looks the same, so one good photo stands for the group. */}
-              <DishPic name={name} big restaurant={restaurant.name} className="mb-3 h-44 w-full rounded-2xl sm:sticky sm:top-34 sm:mb-0 sm:h-52" />
+              <DishPic name={name} big restaurant={restaurant.name} className="mb-3 h-44 w-full rounded-2xl sm:sticky sm:top-34 sm:mb-0 sm:h-52 lg:top-49" />
               <div className="min-w-0">
               <h3 className="sign text-2xl">
                 {name} <span className="num font-sans text-base font-normal text-soft">{group.length}</span>

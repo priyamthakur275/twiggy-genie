@@ -314,7 +314,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, and `axe-core` accessibility (no serious or critical violations on home, menu, cart, orders, Connect, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results: **58 passed** in Chrome. Before the last three tests were added, **55 passed** in Firefox, and **52 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
+Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, and `axe-core` accessibility (no serious or critical violations on home, menu, cart, orders, Connect, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results: **66 passed** in Chrome. Before the last 11 tests were added, **55 passed** in Firefox, and **52 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 
