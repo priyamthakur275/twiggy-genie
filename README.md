@@ -8,11 +8,11 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 
 **[Open the live site](https://twiggy-genie-l5l6.onrender.com)** and press **Try the demo** to get a private guest session with no sign-up. It runs on free hosting, so the first visit can take up to a minute to wake up. The MCP endpoint is `https://twiggy-genie-l5l6.onrender.com/mcp`.
 
-![The home page: a box to ask Genie or search menus, open dishes on a banana leaf, and food categories](docs/images/home.jpg)
+![The Twiggy Genie home page: frosted navbar with the custom cloche-pin logo, Ask Genie box, open dishes, and circular craving tiles](docs/images/home.jpg)
 
 Genie opens beside every page and knows which restaurant you are looking at:
 
-![A restaurant menu with Genie beside it, showing its steps, an order summary and the button to confirm](docs/images/genie-beside-menu.jpg)
+![A restaurant menu with the warm-charcoal Genie concierge beside it, showing a Verified safe Order Summary card, live countdown, and confirmation button](docs/images/genie-beside-menu.jpg)
 
 | Read this | For |
 |---|---|
@@ -66,7 +66,7 @@ There are no real payments, restaurants, riders or maps. Deliveries are simulate
 | Website extras | Live | Favourites, one-tap reorder, sorting, a link for every menu, and a **Connect** page that sets up other assistants. The dataset has no photos, so the 46 food photos are free ones from Wikimedia Commons, shown as examples, with [credits](client/public/photos.html) |
 | Genie on every page | Live | It opens beside menus, the cart and orders, gets the name of the open restaurant, and offers the next step |
 
-<img src="docs/images/menu-phone.jpg" width="300" alt="A restaurant menu on a phone, with dish pictures, menu sections and the cart bar">
+<img src="docs/images/menu-phone.jpg" width="300" alt="A restaurant menu on a phone: sticky search and diet pills, split dish cards with elevated white ADD buttons, and the floating cart bar">
 
 ---
 
