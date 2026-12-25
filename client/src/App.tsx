@@ -411,6 +411,8 @@ export function App() {
           { id: "connect", label: "Connect", active: view === "connect", badge: 0 },
         ]}
         onGo={(id) => (id === "browse" ? browse(null) : go(id as View))}
+        onSearch={(query) => browse({ query })}
+        onOpenGenie={openGenie}
         onOpenProfile={openProfile}
       />
 
@@ -550,10 +552,11 @@ export function App() {
           ref={launcher}
           type="button"
           onClick={openGenie}
-          className="group fixed right-6 bottom-6 z-20 hidden items-center gap-2.5 rounded-full bg-ink py-2 pr-5 pl-2.5 text-sm font-bold text-white shadow-[0_8px_28px_rgba(15,23,42,0.28)] ring-1 ring-white/10 hover:bg-slate-800 lg:flex"
+          className="group fixed right-6 bottom-6 z-20 hidden items-center gap-2.5 rounded-full bg-charcoal py-2.5 pr-5 pl-3.5 text-sm font-bold text-white shadow-[0_8px_28px_rgba(28,25,23,0.34)] ring-1 ring-white/10 hover:bg-stone-800 lg:flex"
         >
-          <Genie className="h-9 w-9" />
-          Ask Genie
+          <Genie bare className="h-5 w-5" />
+          <span>Ask Genie</span>
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />
         </button>
       )}
 
@@ -615,8 +618,8 @@ export function App() {
             }`}
           >
             {id === "genie" ? (
-              <span className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-ink shadow-md ring-4 ring-white">
-                <Genie className="h-9 w-9" />
+              <span className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-charcoal shadow-md ring-4 ring-white">
+                <Genie bare className="h-6 w-6" />
               </span>
             ) : (
               <Icon aria-hidden="true" className="h-5 w-5" />

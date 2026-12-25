@@ -16,7 +16,9 @@
   --color-cream: #f1f3f6; /* Subtle secondary band */
   --color-steel: #f1f3f6; /* Subtle chip & skeleton surface */
   --color-line: #e6e8ec; /* Hairline borders */
-  --color-ink: #0f172a; /* Deep Ink primary text */
+  --color-ink: #111827; /* Deep Ink primary text */
+  --color-charcoal: #1c1917; /* Warm charcoal concierge surface */
+  --color-bubble: #f6f7f9; /* Clean Genie reply bubble */
   --color-soft: #475569; /* Secondary text (7.0:1 on #F5F6F8, 7.58:1 on #FFFFFF) */
   --color-muted: #64748b; /* Muted metadata on white (4.76:1) */
   --color-veg: #0f7b3f; /* Veg indicator & ADD button (5.35:1 on #FFFFFF) */
@@ -98,21 +100,21 @@ textarea {
 /* Smooth hover elevation on restaurant and dish cards */
 @media (hover: hover) {
   .zoom {
-    transition: scale 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: scale 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .card-media {
-    transition: box-shadow 0.22s ease-out;
+    transition: box-shadow 0.24s ease-out;
   }
   .card:hover .card-media {
-    box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.18), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.16), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
   }
   .card:hover .zoom {
-    scale: 1.045;
+    scale: 1.03;
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .card {
-    transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease-out;
   }
   .card:hover {
     translate: 0 -2px;

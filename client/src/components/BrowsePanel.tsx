@@ -42,6 +42,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
     ...NO_FILTERS,
     query: start?.query ?? "",
     cuisine: start?.cuisine ?? "",
+    diet: start?.diet ?? "",
     min_rating: start?.min_rating ?? "",
     max_price: start?.max_price ?? "",
     max_eta_minutes: start?.max_eta_minutes ?? "",

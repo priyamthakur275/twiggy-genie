@@ -13,20 +13,26 @@ interface OrderSummaryProps {
   onChange: () => void;
 }
 
-/** Elevated white MNC Order Preview card with verified checks, countdown, and Flame Orange CTA. */
+/** Elevated white MNC Order Summary receipt card with emerald Verified safe bar, live countdown, and Flame Orange CTA. */
 export function OrderSummary({ order, expiresAt, warnings, onYes, onChange }: OrderSummaryProps) {
+  const verified = order.safety_receipt.eligible && !warnings;
   return (
     <section aria-label="Order summary" className="mnc-card max-w-xl overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="flex items-start justify-between gap-3 border-b border-line bg-ivory/70 px-4 py-3.5 sm:px-5">
+      <div className={`flex items-center justify-between gap-2 border-b px-4 py-2 text-xs font-bold sm:px-5 ${verified ? "border-emerald-200 bg-jain-bg text-jain" : "border-red-200 bg-red-50 text-red-900"}`}>
+        <span className="inline-flex items-center gap-1.5">
+          <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          {verified ? "Verified safe" : "Needs confirmation"}
+        </span>
+        <span className="num font-semibold">{order.item_count} {order.item_count === 1 ? "item" : "items"}</span>
+      </div>
+
+      <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-1 text-xs font-bold tracking-wide text-rating uppercase">
-            <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-            Order preview
-          </p>
+          <p className="text-[0.7rem] font-bold tracking-wider text-muted uppercase">Order preview</p>
           <h2 className="sign mt-0.5 truncate text-lg text-ink sm:text-xl">{order.restaurant?.name}</h2>
         </div>
         {order.eta_minutes !== null && (
-          <p className="num shrink-0 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-bold text-ink">
+          <p className="num shrink-0 rounded-full border border-line bg-ivory px-2.5 py-1 text-xs font-bold text-ink">
             About {order.eta_minutes} min
           </p>
         )}
@@ -70,11 +76,11 @@ export function OrderSummary({ order, expiresAt, warnings, onYes, onChange }: Or
             <TwoYeses order={order} />
           )}
           <HeldFor until={expiresAt} />
-          <div className="grid gap-2 pt-1 sm:grid-cols-[1fr_auto]">
-            <button type="button" className={`${orderButton} text-base`} onClick={onYes}>
+          <div className="grid gap-2 pt-1">
+            <button type="button" className={`${orderButton} w-full text-base`} onClick={onYes}>
               {warnings ? `Yes, I am sure. Pay ${rupees(order.total_amount)}` : `Yes, place order for ${rupees(order.total_amount)}`}
             </button>
-            <button type="button" className={`${quietButton} min-h-12 text-sm`} onClick={onChange}>
+            <button type="button" className={`${quietButton} min-h-11 w-full text-sm`} onClick={onChange}>
               Change something
             </button>
           </div>

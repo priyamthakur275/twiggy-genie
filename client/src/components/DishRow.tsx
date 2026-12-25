@@ -44,7 +44,7 @@ function Facts({ dish }: { dish: DishData }) {
   );
 }
 
-/** Classic Swiggy split layout: left details & micro-pills, right 128×112 photo with overlapping ADD pill. */
+/** Classic Swiggy split layout: left details & micro-pills, right 128×116 photo with overlapping white ADD pill. */
 export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listName, photo, onChange }: DishProps) {
   return (
     <li className="flex items-start justify-between gap-4 py-5">
@@ -59,7 +59,7 @@ export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listNa
         </div>
         <p className="mt-1.5 text-base leading-snug font-bold text-ink sm:text-lg">{dish.name}</p>
         {restaurantName && <p className="text-sm text-soft">{restaurantName}</p>}
-        <p className="num mt-1 text-base font-bold text-ink">{rupees(dish.price)}</p>
+        <p className="num mt-1 text-base font-extrabold text-ink">{rupees(dish.price)}</p>
         <div className="mt-2">
           <Facts dish={dish} />
         </div>
@@ -68,9 +68,9 @@ export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listNa
       {photo ? (
         <div className="relative w-32 shrink-0 pb-4">
           <div className="overflow-hidden rounded-xl border border-line bg-steel">
-            <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="h-28 w-32" />
+            <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="h-[116px] w-32" />
           </div>
-          <div className="absolute right-2.5 bottom-0 left-2.5">
+          <div className="absolute right-2 bottom-0 left-2">
             <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={onChange} />
           </div>
         </div>

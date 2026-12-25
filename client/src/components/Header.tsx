@@ -1,7 +1,8 @@
-import { MapPin, ShoppingBag } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { MapPin, Mic, Search, ShoppingBag } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import type { CartData } from "../api";
-import { Genie } from "./Genie";
+import { TwiggyLogo } from "./TwiggyLogo";
 import { allergenName, DIET_NAMES, page, rupees } from "./ui";
 
 interface HeaderProps {
@@ -10,38 +11,81 @@ interface HeaderProps {
   cart: CartData | null;
   links: Array<{ id: string; label: string; active: boolean; badge: number }>;
   onGo: (id: string) => void;
+  onSearch: (query: string) => void;
+  onOpenGenie: () => void;
   onOpenProfile: () => void;
 }
 
-export function Header({ name, profile, cart, links, onGo, onOpenProfile }: HeaderProps) {
+export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie, onOpenProfile }: HeaderProps) {
+  const [navQuery, setNavQuery] = useState("");
   const count = cart?.item_count ?? 0;
+
+  function handleSearchSubmit(e: FormEvent) {
+    e.preventDefault();
+    const q = navQuery.trim();
+    if (!q) return onGo("browse");
+    onSearch(q);
+    setNavQuery("");
+  }
+
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white/92 text-ink backdrop-blur-md">
+    <header className="sticky top-0 z-20 border-b border-line bg-white/[0.94] text-ink backdrop-blur-md">
       <div className={`${page} flex h-16 items-center gap-2 xl:gap-3`}>
         <h1 className="shrink-0">
-          <button type="button" onClick={() => onGo("home")} className="flex items-center gap-2 whitespace-nowrap rounded-lg py-1">
-            <Genie className="h-8 w-8 shrink-0" />
-            <span className="sign text-lg text-ink sm:text-xl">Twiggy Genie</span>
+          <button
+            type="button"
+            onClick={() => onGo("home")}
+            className="flex items-center rounded-lg py-1"
+          >
+            <TwiggyLogo />
           </button>
         </h1>
+
         <button
           type="button"
           onClick={onOpenProfile}
-          aria-label={`Delivering to ${profile.address}. Change`}
-          className="ml-2 hidden min-h-10 max-w-52 min-w-0 items-center gap-1.5 rounded-full border border-line bg-steel/70 px-3 text-left text-sm font-medium text-ink hover:border-ink/25 xl:flex"
+          title={profile.address}
+          aria-label={`Delivering to ${profile.city}, ${profile.address}. Change`}
+          className="ml-1 hidden min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-[#F6F7F9] px-3 text-left text-xs font-semibold text-ink hover:border-ink/25 xl:flex"
         >
           <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-leaf" />
-          <span className="truncate">{profile.address}</span>
+          <span className="whitespace-nowrap">{profile.city}</span>
         </button>
-        <nav aria-label="Main" className="ml-auto hidden h-full shrink-0 lg:flex">
+
+        {/* Center wide pill search bar (desktop XL+ so laptop 1024-1100px never overflows) */}
+        <form
+          role="search"
+          onSubmit={handleSearchSubmit}
+          className="mx-auto hidden min-w-0 max-w-md flex-1 items-center gap-1.5 rounded-full border border-line bg-[#F6F7F9] py-0.5 pr-1 pl-3.5 focus-within:border-leaf focus-within:bg-white focus-within:ring-2 focus-within:ring-leaf/15 xl:flex"
+        >
+          <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-soft" />
+          <input
+            type="search"
+            aria-label="Search dosa, biryani, or ask Genie"
+            value={navQuery}
+            onChange={(e) => setNavQuery(e.target.value)}
+            placeholder="Search dosa, biryani, or ask Genie…"
+            className="min-h-9 min-w-0 flex-1 bg-transparent text-sm text-ink !shadow-none !outline-none placeholder:text-soft"
+          />
+          <button
+            type="button"
+            onClick={onOpenGenie}
+            aria-label="Voice search or ask Genie"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-soft hover:bg-white hover:text-leaf"
+          >
+            <Mic aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </form>
+
+        <nav aria-label="Main" className="ml-auto hidden h-full shrink-0 lg:flex xl:ml-0">
           {links.map(({ id, label, active, badge }) => (
             <button
               key={id}
               type="button"
               aria-current={active ? "page" : undefined}
               onClick={() => onGo(id)}
-              className={`inline-flex shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 pt-0.5 text-[0.95rem] font-semibold xl:px-3.5 ${
-                active ? "border-leaf text-leaf" : "border-transparent text-soft hover:text-ink"
+              className={`inline-flex shrink-0 items-center whitespace-nowrap border-b-[2.5px] px-2.5 pt-0.5 text-[0.9rem] font-semibold ${
+                active ? "border-leaf text-ink" : "border-transparent text-soft hover:text-ink"
               }`}
             >
               {label}
@@ -53,11 +97,12 @@ export function Header({ name, profile, cart, links, onGo, onOpenProfile }: Head
             </button>
           ))}
         </nav>
+
         <button
           type="button"
           onClick={() => onGo("cart")}
           aria-label={count > 0 ? `Cart, ${count} ${count === 1 ? "item" : "items"}, ${rupees(cart!.total_amount)}` : "Cart, empty"}
-          className={`num ml-1 hidden min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-sm font-bold lg:inline-flex xl:ml-2 xl:px-3.5 ${
+          className={`num ml-1 hidden min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-bold lg:inline-flex ${
             count > 0
               ? "bg-leaf text-white shadow-sm hover:bg-leaf-dark"
               : "border border-line bg-white text-ink hover:bg-steel"
@@ -66,16 +111,17 @@ export function Header({ name, profile, cart, links, onGo, onOpenProfile }: Head
           <ShoppingBag aria-hidden="true" className="h-4 w-4 shrink-0" />
           {count > 0 ? (
             <span key={cart!.version} className="pop inline-block whitespace-nowrap">
-              {count} {count === 1 ? "item" : "items"}, {rupees(cart!.total_amount)}
+              {count} {count === 1 ? "item" : "items"} · {rupees(cart!.total_amount)}
             </span>
           ) : (
             "Cart"
           )}
         </button>
+
         <button
           type="button"
           onClick={onOpenProfile}
-          className="ml-auto flex min-h-11 min-w-0 items-center gap-2 rounded-xl py-1 pr-1 pl-2 text-right leading-tight hover:bg-steel lg:ml-1 lg:shrink-0"
+          className="ml-auto flex min-h-11 min-w-0 items-center gap-2 rounded-full py-1 pr-1 pl-2.5 text-right leading-tight hover:bg-steel lg:ml-1 lg:shrink-0"
         >
           <span className="sr-only">Change your food profile: </span>
           <span className="min-w-0 max-w-40">
@@ -86,7 +132,10 @@ export function Header({ name, profile, cart, links, onGo, onOpenProfile }: Head
               </span>
             )}
           </span>
-          <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-bold text-white uppercase">
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-charcoal text-sm font-bold text-white uppercase ring-2 ring-line"
+          >
             {name[0]}
           </span>
         </button>

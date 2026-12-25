@@ -333,9 +333,17 @@ export function ConnectPanel() {
             </div>
             <p className="mt-3 max-w-[62ch]">{WHERE[client]}</p>
             <p className="mt-1.5 max-w-[62ch] text-soft">{TRIED[client]}</p>
-            <pre tabIndex={0} aria-label={`Setup for ${client}`} className="mt-3 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-white">
-              {setupFor(client, url, shownToken)}
-            </pre>
+            <div className="mt-3 overflow-hidden rounded-xl border border-stone-800 bg-charcoal">
+              <div className="flex items-center justify-between border-b border-stone-800 bg-black/25 px-4 py-2 text-xs font-medium text-stone-400">
+                <span>{client === "Another assistant" ? "HTTP Streamable Config" : client === "Cursor" ? "~/.cursor/mcp.json" : "claude_desktop_config.json"}</span>
+                <span className="rounded bg-stone-800 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-stone-300 uppercase">
+                  {client === "Another assistant" ? "HTTP" : "JSON"}
+                </span>
+              </div>
+              <pre tabIndex={0} aria-label={`Setup for ${client}`} className="overflow-x-auto p-4 font-mono text-sm leading-relaxed text-stone-100">
+                {setupFor(client, url, shownToken)}
+              </pre>
+            </div>
             {token && !visible && (
               <p className="mt-2 text-[0.95rem] text-soft">
                 Token is hidden. Copy uses <code>{PLACEHOLDER_TOKEN}</code> unless you click Reveal token.
@@ -400,20 +408,20 @@ export function ConnectPanel() {
       <p className="mt-1 text-soft">Eight tools. The server checks each call, whatever the assistant says.</p>
       <dl className="mt-4 grid gap-3 sm:grid-cols-2">
         {TOOLS.map(([name, does, kind]) => (
-          <div key={name} className="rounded-xl border border-line bg-white px-4 py-3.5">
+          <div key={name} className="mnc-shadow-sm rounded-xl border border-line bg-white px-4 py-3.5 transition-colors hover:border-slate-300">
             <dt className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1.5">
-                <code className="font-bold">{name}</code>
+                <code className="rounded-md bg-[#F6F7F9] px-1.5 py-0.5 text-[0.85rem] font-bold text-ink">{name}</code>
                 {verifiedTools.has(name) && (
-                  <span className="inline-flex items-center gap-0.5 rounded bg-leaf-pale px-1.5 text-xs leading-5 font-semibold text-leaf">
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-jain-bg px-2 text-xs leading-5 font-bold text-jain">
                     <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
                     Live
                   </span>
                 )}
               </span>
-              <span className={`rounded-md px-2 text-sm leading-6 font-semibold ${KINDS[kind][1]}`}>{KINDS[kind][0]}</span>
+              <span className={`rounded-full px-2.5 text-xs leading-6 font-semibold ${KINDS[kind][1]}`}>{KINDS[kind][0]}</span>
             </dt>
-            <dd className="mt-1 text-soft">{does}</dd>
+            <dd className="mt-1.5 text-sm text-soft">{does}</dd>
           </div>
         ))}
       </dl>

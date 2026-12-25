@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Clock, CloudRain, Heart, Leaf, MapPin, MessageSquare, Plug, Search, Star, Sun, Tag, Wallet, Zap } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type CartData, type OrderData, type SearchData, type Weather } from "../api";
-import { CuisineRow } from "./CuisineRow";
 import { baseName, DishPic } from "./DishPic";
 import { DishTile } from "./DishRow";
 import { STATUS_TEXT } from "./OrderTrack";
@@ -11,7 +10,7 @@ import { allergenName, DIET_NAMES, LoadFailed, page, PhotoNote, primaryButton, q
 
 /** Filters that a tap on the home page sets in the restaurant list. */
 export type BrowseStart = Partial<
-  Record<"query" | "cuisine" | "min_rating" | "max_price" | "max_eta_minutes" | "sort", string>
+  Record<"query" | "cuisine" | "diet" | "min_rating" | "max_price" | "max_eta_minutes" | "sort", string>
 > & { open_only?: boolean };
 
 const QUICK_FILTERS: Array<{ label: string; start: BrowseStart; Icon: typeof Clock }> = [
@@ -19,6 +18,18 @@ const QUICK_FILTERS: Array<{ label: string; start: BrowseStart; Icon: typeof Clo
   { label: "Top rated 4.3+", start: { min_rating: "4.3" }, Icon: Star },
   { label: "Under ₹200", start: { max_price: "200" }, Icon: Tag },
   { label: "Fastest delivery", start: { sort: "time" }, Icon: Zap },
+];
+
+/** Signature Swiggy "What's on your mind?" craving tiles using verified Wikimedia photos. */
+const CRAVINGS: Array<{ label: string; photo: string; start: BrowseStart }> = [
+  { label: "Dosa", photo: "Masala Dosa", start: { query: "Dosa" } },
+  { label: "Biryani", photo: "Paneer Biryani", start: { cuisine: "Biryani" } },
+  { label: "Paneer", photo: "Paneer Butter Masala", start: { query: "Paneer" } },
+  { label: "Chaat", photo: "Sprouts Chaat", start: { query: "Chaat" } },
+  { label: "Sweets", photo: "Gulab Jamun", start: { cuisine: "Desserts" } },
+  { label: "Rolls", photo: "Chicken Kathi Roll", start: { query: "Roll" } },
+  { label: "North Indian", photo: "Dal Makhani", start: { cuisine: "North Indian" } },
+  { label: "South Indian", photo: "Idli Sambar", start: { cuisine: "South Indian" } },
 ];
 
 interface HomePanelProps {
@@ -183,8 +194,6 @@ export function HomePanel(props: HomePanelProps) {
   const open = all?.restaurants ?? [];
   const best = [...open].sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes);
   const fastest = [...open].sort((a, b) => a.eta_minutes - b.eta_minutes || b.rating - a.rating).slice(0, 8);
-  const counts: Record<string, number> = {};
-  for (const r of open) counts[r.cuisine] = (counts[r.cuisine] ?? 0) + 1;
 
   // Compact desktop showcase of real open dishes (distinct dish names).
   const featured = best
@@ -275,31 +284,13 @@ export function HomePanel(props: HomePanelProps) {
 
             <AskBox onAskGenie={onAskGenie} onBrowse={onBrowse} />
 
-            <ul
-              aria-label="Quick filters"
-              className="no-bar -mx-4 mt-3 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:max-w-2xl sm:flex-wrap sm:px-0"
-            >
-              {QUICK_FILTERS.map(({ label, start, Icon }) => (
-                <li key={label} className="shrink-0 snap-start">
-                  <button
-                    type="button"
-                    onClick={() => onBrowse(start)}
-                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-white px-3.5 text-sm font-semibold text-ink shadow-xs hover:border-leaf hover:bg-leaf-pale hover:text-leaf"
-                  >
-                    <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-leaf" />
-                    {label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-
             <ul aria-label="Things to ask Genie" className="mt-3 flex flex-wrap gap-2">
               {asks.map((ask) => (
                 <li key={ask}>
                   <button
                     type="button"
                     onClick={() => onAskGenie(ask)}
-                    className="min-h-10 rounded-full bg-steel px-3.5 py-1.5 text-left text-sm font-medium text-ink hover:bg-ink hover:text-white"
+                    className="min-h-10 rounded-full bg-steel px-3.5 py-1.5 text-left text-sm font-medium text-ink hover:bg-charcoal hover:text-white"
                   >
                     {ask}
                   </button>
@@ -350,12 +341,65 @@ export function HomePanel(props: HomePanelProps) {
         </div>
       </section>
 
-      <div className={`${page} space-y-10 pt-7 pb-14`}>
+      <div className={`${page} space-y-9 pt-6 pb-14`}>
+        {/* Signature Swiggy "What's on your mind?" circular real-photo strip + single-row filter pills */}
+        <div className="space-y-4">
+          <section aria-label="What's on your mind?">
+            <h3 className="sign mb-3 text-xl sm:text-2xl">What&apos;s on your mind?</h3>
+            <ul className="no-bar relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:-mx-1 sm:gap-4 sm:px-1">
+              {CRAVINGS.map(({ label, photo, start }) => (
+                <li key={label} className="flex shrink-0 snap-start justify-center lg:flex-1">
+                  <button
+                    type="button"
+                    onClick={() => onBrowse(start)}
+                    className="card flex w-22 flex-col items-center rounded-2xl px-1 pt-1 pb-2 text-center sm:w-28"
+                  >
+                    <span className="block overflow-hidden rounded-full border-2 border-white bg-steel shadow-sm">
+                      <DishPic name={photo} big className="zoom h-18 w-18 rounded-full sm:h-24 sm:w-24" />
+                    </span>
+                    <span className="mt-2 text-xs leading-tight font-bold text-ink sm:text-sm">{label}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div className="no-bar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            <ul aria-label="Quick filters" className="flex shrink-0 items-center gap-2">
+              {QUICK_FILTERS.map(({ label, start, Icon }) => (
+                <li key={label} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onBrowse(start)}
+                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-white px-3.5 text-sm font-semibold text-ink shadow-xs hover:border-ink hover:bg-ink hover:text-white"
+                  >
+                    <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-leaf" />
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              aria-pressed={profile.diet === "veg" || profile.diet === "jain"}
+              onClick={() => onBrowse({ diet: "veg" })}
+              className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold shadow-xs ${
+                profile.diet === "veg" || profile.diet === "jain"
+                  ? "border-ink bg-ink text-white"
+                  : "border-line bg-white text-ink hover:border-veg hover:bg-emerald-50 hover:text-veg"
+              }`}
+            >
+              <Leaf aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${profile.diet === "veg" || profile.diet === "jain" ? "text-emerald-300" : "text-veg"}`} />
+              Pure Veg
+            </button>
+          </div>
+        </div>
+
         {moving.length > 0 && (
           <button
             type="button"
             onClick={props.onSeeOrders}
-            className="mnc-card flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-ink px-5 text-left text-base font-semibold text-white hover:bg-ink/95"
+            className="mnc-card flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-charcoal px-5 text-left text-base font-semibold text-white hover:bg-stone-800"
           >
             <span className="flex items-center gap-2.5">
               <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-leaf" />
@@ -366,15 +410,8 @@ export function HomePanel(props: HomePanelProps) {
         )}
 
         {error && <LoadFailed message={error} onAgain={again} />}
-        {!all && !error && <LoadingCards count={8} />}
+        {!all && !error && <LoadingCards count={6} />}
         {all && open.length === 0 && <p className="text-base text-soft">{all.empty_reason}</p>}
-
-        {open.length > 0 && (
-          <section aria-label="Food categories">
-            <h3 className="sign mb-3 text-xl sm:text-2xl">What are you in the mood for?</h3>
-            <CuisineRow counts={counts} onPick={(cuisine) => onBrowse({ cuisine })} />
-          </section>
-        )}
 
         {past.length > 0 && (
           <Rail title="Order again">

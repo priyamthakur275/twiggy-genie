@@ -188,27 +188,30 @@ export function MenuPanel(props: MenuPanelProps) {
         </div>
       )}
 
-      {/* Sticky frosted white search and diet filter bar */}
-      <div className="mt-4 flex flex-col gap-2 border-b border-line bg-ivory/95 py-2 backdrop-blur-md lg:sticky lg:top-16 lg:z-10 lg:flex-row lg:items-center">
-        <label className="relative block lg:w-64 lg:shrink-0">
-          <span className="sr-only">Search this menu</span>
-          <Search aria-hidden="true" className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-soft" />
-          <input id="menu-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} scroll-mt-24 pl-10 lg:min-h-10`} />
-        </label>
-        <div role="group" aria-label="Show only" className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0.5">
-          {DISH_FILTERS.filter(([label]) => label !== "Veg" || profile.diet === "nonveg" || profile.diet === "eggetarian").map(([label]) => {
-            const on = filters.includes(label);
-            return (
-              <button key={label} type="button" aria-pressed={on} onClick={() => setFilters(on ? filters.filter((f) => f !== label) : [...filters, label])} className={chip(on)}>
-                {label}
-              </button>
-            );
-          })}
+      {/* Sticky frosted white search and diet filter bar on desktop and mobile */}
+      <div className="sticky top-16 z-10 -mx-4 mt-4 flex flex-col gap-2 border-b border-line bg-white/[0.94] px-4 py-2 backdrop-blur-md sm:mx-0 sm:rounded-t-xl sm:px-3 lg:flex-row lg:items-center">
+        <p className="truncate text-sm font-extrabold text-ink lg:hidden">{restaurant.name}</p>
+        <div className="flex flex-col gap-2 lg:flex-1 lg:flex-row lg:items-center">
+          <label className="relative block lg:w-64 lg:shrink-0">
+            <span className="sr-only">Search this menu</span>
+            <Search aria-hidden="true" className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-soft" />
+            <input id="menu-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} scroll-mt-24 min-h-10 pl-10`} />
+          </label>
+          <div role="group" aria-label="Show only" className="no-bar flex gap-2 overflow-x-auto py-0.5">
+            {DISH_FILTERS.filter(([label]) => label !== "Veg" || profile.diet === "nonveg" || profile.diet === "eggetarian").map(([label]) => {
+              const on = filters.includes(label);
+              return (
+                <button key={label} type="button" aria-pressed={on} onClick={() => setFilters(on ? filters.filter((f) => f !== label) : [...filters, label])} className={chip(on)}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
       {names.length > 1 && (
-        <nav aria-label="Menu sections" className="sticky top-16 z-10 -mx-4 flex border-b border-line bg-white/95 backdrop-blur-md sm:mx-0 sm:rounded-b-xl lg:top-[7.5rem]">
+        <nav aria-label="Menu sections" className="-mx-4 flex border-b border-line bg-white/95 backdrop-blur-md sm:mx-0 sm:rounded-b-xl lg:sticky lg:top-[7.5rem] lg:z-10">
           <button
             type="button"
             aria-label="Go to the menu search"

@@ -26,12 +26,17 @@ export function GenieStrip({ title, asks, placeholder, mood, about = (text) => t
   }
 
   return (
-    <section aria-label="Ask Genie about this page" className="mnc-shadow-sm flex items-start gap-3 rounded-2xl bg-ink p-4 text-white sm:gap-4 sm:p-5">
-      <Genie mood={mood} className="mt-0.5 h-10 w-10 sm:h-11 sm:w-11" />
+    <section aria-label="Ask Genie about this page" className="mnc-shadow-sm flex items-start gap-3 rounded-2xl bg-charcoal p-4 text-white sm:gap-4 sm:p-5">
+      <span aria-hidden="true" className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 sm:h-11 sm:w-11">
+        <Genie bare className="h-5 w-5" />
+      </span>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-bold text-white sm:text-base">{title}</h3>
-          <span className="text-xs font-medium text-slate-400">Live MCP Agent</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[0.68rem] font-semibold text-stone-200">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            Live
+          </span>
         </div>
         <form onSubmit={submit} className="mt-2.5 flex max-w-2xl items-center gap-1 rounded-xl bg-white p-1">
           <input

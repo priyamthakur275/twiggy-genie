@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { Check, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { api, ApiError, type AuthResponse } from "../api";
-import { Genie } from "./Genie";
 import { ProfileFields, type FoodProfile } from "./ProfileFields";
+import { TwiggyLogo } from "./TwiggyLogo";
 import { field, Notice, primaryButton, VegMark } from "./ui";
 
 const NEW_PROFILE: FoodProfile = { city: "Bengaluru", address: "", diet: "veg", allergens: [], budget: "500" };
@@ -103,18 +103,26 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
 
   return (
     <main className="grid min-h-dvh bg-ivory lg:grid-cols-[1.15fr_1fr]">
-      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-ink px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
-        <div className="flex items-center gap-2.5">
-          <Genie className="h-9 w-9" />
-          <p className="sign text-xl text-white">Twiggy Genie</p>
-        </div>
+      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-charcoal px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
+        <TwiggyLogo tone="dark" />
         <div>
           <h1 className="sign max-w-[13ch] text-[clamp(2.4rem,5.4vw,4.25rem)] text-white">
             Say what you feel like eating.
           </h1>
-          <p className="mt-4 max-w-[46ch] text-base text-slate-300 sm:text-lg">
-            Genie checks your diet, allergies, and budget in backend code—and only places an order after your explicit yes.
-          </p>
+          <ul className="mt-5 max-w-[46ch] space-y-2.5 text-sm text-stone-300 sm:text-base">
+            {[
+              "Diet, allergies, and budget verified in backend code",
+              "Real dataset dishes across 8 Indian cities with live tracking",
+              "Nothing is placed until you review the bill and say yes",
+            ].map((point) => (
+              <li key={point} className="flex items-start gap-2.5">
+                <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-leaf/25 text-orange-300">
+                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                </span>
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
           <div className="mt-6 max-w-sm lg:hidden">{demoButton}</div>
         </div>
         <Example />

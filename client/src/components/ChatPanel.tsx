@@ -112,22 +112,26 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
           <li key={t.id} className="max-w-full has-[details[open]]:w-full">
             <details className="group">
               <summary
-                className={`flex min-h-8 w-fit max-w-full cursor-pointer list-none items-start gap-2 rounded-2xl border px-3 py-1 text-[0.95rem] hover:border-leaf hover:text-ink [&::-webkit-details-marker]:hidden ${
+                className={`flex min-h-8 w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium shadow-2xs hover:border-leaf hover:text-ink [&::-webkit-details-marker]:hidden sm:text-[0.85rem] ${
                   t.is_error && !noOrdersYet ? "border-chilli/40 bg-red-50 text-red-950" : "border-line bg-white text-soft"
                 }`}
               >
                 {running ? (
-                  <span aria-hidden="true" className="working mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf ring-2 ring-leaf-pale" />
+                  <span aria-hidden="true" className="working h-2 w-2 shrink-0 rounded-full bg-leaf ring-2 ring-leaf-pale" />
                 ) : t.is_error && !noOrdersYet ? (
-                  <X aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-chilli" />
+                  <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-chilli" />
                 ) : (
-                  <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-rating" strokeWidth={2.75} />
                 )}
-                <span className="min-w-0">{label}</span>
+                <span className="min-w-0 truncate">{label}</span>
                 {/* The name of the MCP tool, where there is room. It is always in the details below. */}
-                <code className="mt-0.5 hidden shrink-0 text-[0.8rem] @lg:inline">{t.name}</code>
-                {t.ms !== undefined && <span className="num shrink-0">{t.ms < 100 ? "under 0.1" : (t.ms / 1000).toFixed(1)} s</span>}
-                <ChevronDown aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 group-open:rotate-180" />
+                <code className="hidden shrink-0 rounded bg-steel px-1.5 py-0.5 text-[0.72rem] text-ink @lg:inline">{t.name}</code>
+                {t.ms !== undefined && (
+                  <span className="num shrink-0 rounded bg-steel px-1.5 py-0.5 text-[0.72rem] font-semibold text-soft">
+                    {t.ms < 100 ? "under 0.1" : (t.ms / 1000).toFixed(1)} s
+                  </span>
+                )}
+                <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 group-open:rotate-180" />
               </summary>
               <div className="my-1.5 rounded-lg border border-line bg-steel p-3">
                 <p className="text-sm">
@@ -391,7 +395,7 @@ export function ChatPanel(props: ChatPanelProps) {
       <article key={m.id} aria-label="Genie" className="space-y-3">
         {trace.length > 0 && <Steps items={trace} />}
         {bubbleText ? (
-          <div className="max-w-[44rem] rounded-2xl rounded-tl-sm border border-line bg-ivory/80 px-4 py-3 text-base leading-relaxed text-ink">
+          <div className="max-w-[44rem] rounded-2xl rounded-tl-sm border border-line bg-bubble px-4 py-3 text-base leading-relaxed text-ink">
             <RichText text={bubbleText} />
             {isLast && sending && (
               <span aria-hidden="true" className="working mt-2 flex gap-1">
@@ -457,21 +461,24 @@ export function ChatPanel(props: ChatPanelProps) {
   const offers = messages.length === 0 || sending || error || waitsForYes ? [] : next.length > 0 ? next : beside ? notAsked.slice(0, 3) : [];
 
   const iconButton =
-    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white";
+    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white";
 
   return (
     <section
       aria-label="Chat with Genie"
       className={`flex flex-col overflow-hidden bg-white ${beside ? "h-full" : "mnc-card h-[calc(100dvh-8.75rem)] min-h-[26rem] lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-line"}`}
     >
-      {/* Sleek #0F172A slate header */}
-      <div className="flex items-center gap-2.5 bg-ink px-3.5 py-2.5 text-white sm:px-5">
-        <Genie className="h-8 w-8 shrink-0" />
+      {/* Sleek warm-charcoal (#1C1917) Genie concierge header */}
+      <div className="flex items-center gap-3 bg-charcoal px-4 py-3 text-white sm:px-5">
+        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+          <Genie bare className="h-5 w-5" />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-bold text-white">Twiggy Genie</p>
-            <span className="hidden rounded-full bg-slate-800 px-2 py-0.5 text-[0.65rem] font-semibold text-orange-300 sm:inline">
-              Live MCP Agent
+            <p className="truncate text-sm font-extrabold tracking-tight text-white">Genie</p>
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[0.68rem] font-semibold text-stone-200">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Live
             </span>
           </div>
           <select
@@ -479,7 +486,7 @@ export function ChatPanel(props: ChatPanelProps) {
             value={sessionId ?? ""}
             disabled={sending}
             onChange={(e) => (e.target.value ? void openSession(e.target.value) : startNewChat())}
-            className="w-full max-w-xs truncate bg-transparent text-xs font-medium text-slate-300 focus:text-white"
+            className="w-full max-w-xs truncate bg-transparent text-xs font-medium text-stone-300 focus:text-white"
           >
             <option value="" className="bg-white text-ink">New chat</option>
             {sessions.map((s) => (
@@ -529,21 +536,21 @@ export function ChatPanel(props: ChatPanelProps) {
           </div>
         )}
         {messages.length === 0 ? (
-          <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-6">
-            <Genie className={beside ? "mb-3 h-12 w-12" : "mb-3 h-12 w-12 sm:h-14 sm:w-14"} />
-            <h2 className={`sign max-w-[18ch] text-ink ${beside ? "text-2xl" : "text-[clamp(1.75rem,4vw,2.6rem)]"}`}>
+          <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-start py-2 sm:justify-center sm:py-6">
+            <Genie className={beside ? "mb-2.5 h-11 w-11" : "mb-2.5 h-10 w-10 sm:mb-3 sm:h-14 sm:w-14"} />
+            <h2 className={`sign max-w-[18ch] text-ink ${beside ? "text-2xl" : "text-[clamp(1.6rem,4vw,2.6rem)]"}`}>
               {isGuest ? "What do you feel like eating?" : `${firstName}, what do you feel like eating?`}
             </h2>
-            <p className="mt-2 max-w-[52ch] text-base text-soft">
+            <p className="mt-1.5 max-w-[52ch] text-sm text-soft sm:mt-2 sm:text-base">
               Ask in English, Hindi, or Hinglish. Diet, allergies, and budget are verified in code, and nothing is ordered until you say yes.
             </p>
-            <ul className={`grid gap-2.5 ${beside ? "mt-5" : "mt-6 sm:grid-cols-2"}`}>
+            <ul className={`grid gap-2 sm:gap-2.5 ${beside ? "mt-4" : "mt-4 sm:mt-6 sm:grid-cols-2"}`}>
               {(beside ? pageAsks : startersFor(orders, new Date().getHours())).map((text) => (
                 <li key={text}>
                   <button
                     type="button"
                     onClick={() => void sendMessage(text)}
-                    className="flex h-full min-h-13 w-full items-center justify-between gap-3 rounded-xl border border-line bg-ivory px-4 py-3 text-left text-sm leading-snug font-semibold text-ink hover:border-leaf hover:bg-leaf-pale hover:text-leaf sm:text-base"
+                    className="flex h-full min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-ivory px-3.5 py-2.5 text-left text-sm leading-snug font-semibold text-ink hover:border-leaf hover:bg-leaf-pale hover:text-leaf sm:min-h-13 sm:px-4 sm:py-3 sm:text-base"
                   >
                     {text}
                     <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 text-leaf" />
@@ -558,7 +565,7 @@ export function ChatPanel(props: ChatPanelProps) {
               m.role === "user" ? (
                 <p
                   key={m.id}
-                  className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-white sm:text-base"
+                  className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-charcoal px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-white sm:text-base"
                 >
                   {m.content}
                 </p>

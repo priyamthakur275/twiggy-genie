@@ -1,24 +1,54 @@
 export type GenieMood = "ready" | "thinking" | "happy" | "sorry";
 
-/** Sleek geometric Twiggy Genie brand emblem (replaces legacy cartoon mascot). */
-export function Genie({ mood = "ready", className = "h-10 w-10" }: { mood?: GenieMood; className?: string }) {
-  const bg =
-    mood === "sorry"
-      ? "#0F172A"
-      : mood === "happy"
-        ? "#166534"
-        : mood === "thinking"
-          ? "#0F172A"
-          : "#C83E0A";
-  const accent = mood === "thinking" ? "#FDBA74" : "#FFFFFF";
+/** Sleek minimal monochrome dining-cloche (service bell) SVG for Genie concierge. */
+export function ClocheIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 40 40" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <rect width="40" height="40" rx="11" fill={bg} />
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
+      <path d="M12 5.2v1.6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="12" cy="4.4" r="1.2" fill="currentColor" />
       <path
-        d="M20 8.5 23.4 16.6 31.5 20 23.4 23.4 20 31.5 16.6 23.4 8.5 20 16.6 16.6Z"
-        fill={accent}
+        d="M4.6 15.8a7.4 7.4 0 0 1 14.8 0"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <circle cx="29.5" cy="10.5" r="2.2" fill={accent} opacity="0.7" />
+      <path d="M3 18.2h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/**
+ * Genie concierge icon: minimal monochrome dining-cloche (service bell).
+ * Set `bare` to render the icon directly on dark surfaces without an extra badge box.
+ */
+export function Genie({
+  mood = "ready",
+  bare = false,
+  className = "h-10 w-10",
+}: {
+  mood?: GenieMood;
+  bare?: boolean;
+  className?: string;
+}) {
+  if (bare) return <ClocheIcon className={`text-white ${className}`} />;
+
+  const bg =
+    mood === "happy"
+      ? "#166534"
+      : mood === "sorry"
+        ? "#334155"
+        : mood === "thinking"
+          ? "#1C1917"
+          : "#1C1917";
+  const ring = mood === "thinking" ? "ring-2 ring-leaf/60" : "";
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center rounded-xl text-white ${ring} ${className}`}
+      style={{ backgroundColor: bg }}
+    >
+      <ClocheIcon className="h-[58%] w-[58%]" />
+    </span>
   );
 }
