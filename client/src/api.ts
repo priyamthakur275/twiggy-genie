@@ -536,6 +536,28 @@ export const api = {
     }
     return { text: String(data.text ?? "") };
   },
+
+  speakVoice: async (
+    text: string,
+    lang: "en-IN" | "hi-IN",
+    signal?: AbortSignal
+  ): Promise<Blob> => {
+    const token = getStoredToken();
+    const res = await fetch("/api/voice/speak", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ text, lang }),
+      signal,
+    });
+    noteStatus(res.status);
+    if (!res.ok) {
+      throw new ApiError(res.status, "TTS_UNAVAILABLE", "Neural voice is temporarily unavailable.");
+    }
+    return res.blob();
+  },
 };
 
 /** Reads a server-sent event stream and calls `onEvent` for each event. */

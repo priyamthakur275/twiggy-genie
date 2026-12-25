@@ -701,18 +701,30 @@ export function ChatPanel(props: ChatPanelProps) {
               </label>
             )}
             {voice.canSpeak && (
-              <button
-                type="button"
-                aria-pressed={readAloud}
-                onClick={() => {
-                  if (readAloud) voice.stopSpeaking();
-                  setReadAloud(!readAloud);
-                }}
-                className="inline-flex min-h-8 items-center gap-1.5 hover:text-ink"
-              >
-                {readAloud ? <Volume2 aria-hidden="true" className="h-4 w-4" /> : <VolumeX aria-hidden="true" className="h-4 w-4" />}
-                {readAloud ? "Reading replies aloud" : "Read replies aloud"}
-              </button>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <button
+                  type="button"
+                  aria-pressed={readAloud}
+                  onClick={() => {
+                    if (readAloud) voice.stopSpeaking();
+                    setReadAloud(!readAloud);
+                  }}
+                  className="inline-flex min-h-8 items-center gap-1.5 hover:text-ink"
+                >
+                  {readAloud ? <Volume2 aria-hidden="true" className="h-4 w-4 text-leaf" /> : <VolumeX aria-hidden="true" className="h-4 w-4" />}
+                  {readAloud ? "Reading replies aloud" : "Read replies aloud"}
+                </button>
+                {voice.speaking && (
+                  <button
+                    type="button"
+                    onClick={() => voice.stopSpeaking()}
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-leaf/40 bg-leaf-pale px-2.5 text-xs font-bold text-leaf hover:bg-leaf hover:text-white"
+                  >
+                    <Square aria-hidden="true" className="h-3 w-3 fill-current" />
+                    Stop speaking
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}

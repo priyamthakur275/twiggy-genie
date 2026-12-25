@@ -1,12 +1,13 @@
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { getActiveDataDir, loadEnv } from "../src/config/env.js";
 import { createDbConnection, type DbConnection } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedDataset } from "../src/db/seed.js";
+import { cleanTextForSpeech, pcm16ToWav } from "../src/routes/voice.js";
 
 const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
 const usage = {
@@ -130,4 +131,144 @@ it("maps quota and provider errors safely without leaking secrets", async () => 
   expect(res.status).toBe(429);
   expect(res.body.error).toBe("MODEL_QUOTA_EXCEEDED");
   expect(JSON.stringify(res.body)).not.toContain("AIzaSECRETKEY123");
+});
+
+it("cleans markdown, URLs, emojis, and formats ₹ prices naturally for speech", () => {
+  expect(
+    cleanTextForSpeech("**Masala Dosa** costs ₹272! See https://example.com 😋 ORD-12345\n- Crisp & hot", "en-IN")
+  ).toBe("Masala Dosa costs 272 rupees! See. Crisp & hot");
+  expect(cleanTextForSpeech("आपका ऑर्डर ₹1,250 का है।", "hi-IN")).toBe("आपका ऑर्डर 1250 रुपये का है।");
+});
+
+it("requires authentication on POST /api/voice/speak", async () => {
+  const res = await request(app).post("/api/voice/speak").send({ text: "Hello" });
+  expect(res.status).toBe(401);
+});
+
+it("rejects empty or too-long text on POST /api/voice/speak with 400", async () => {
+  const emptyRes = await request(app)
+    .post("/api/voice/speak")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ text: "   ", lang: "en-IN" });
+  expect(emptyRes.status).toBe(400);
+  expect(emptyRes.body.error).toBe("VALIDATION_ERROR");
+
+  const symbolsOnly = await request(app)
+    .post("/api/voice/speak")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ text: "*** https://example.com 😋 ***", lang: "en-IN" });
+  expect(symbolsOnly.status).toBe(400);
+
+  const tooLong = await request(app)
+    .post("/api/voice/speak")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ text: "a".repeat(501), lang: "en-IN" });
+  expect(tooLong.status).toBe(400);
+  expect(tooLong.body.error).toBe("VALIDATION_ERROR");
+});
+
+it("synthesizes WAV audio cleanly with voice Aoede on POST /api/voice/speak", async () => {
+  const fakeWav = Buffer.from("RIFFfakewavdata");
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: "audio/wav",
+                    data: fakeWav.toString("base64"),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    )
+  );
+  try {
+    const res = await request(app)
+      .post("/api/voice/speak")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "**Namaste!** Dosa is ₹272.", lang: "en-IN" })
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (c: Buffer) => chunks.push(c));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("audio/wav");
+    expect(res.headers["x-voice-provider"]).toBe("gemini-tts");
+    expect(Buffer.isBuffer(res.body) && res.body.equals(fakeWav)).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const sentBody = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
+    expect(sentBody.contents[0].parts[0].text).toBe("Namaste! Dosa is 272 rupees.");
+    expect(sentBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Aoede");
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
+it("wraps raw PCM16 responses in a valid RIFF/WAVE header", async () => {
+  const rawPcm = Buffer.alloc(4800, 0);
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: "audio/l16; rate=24000; channels=1",
+                    data: rawPcm.toString("base64"),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    )
+  );
+  try {
+    const res = await request(app)
+      .post("/api/voice/speak")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "Hello", lang: "en-IN" })
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (c: Buffer) => chunks.push(c));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("audio/wav");
+    expect(res.body.subarray(0, 4).toString("ascii")).toBe("RIFF");
+    expect(res.body.subarray(8, 12).toString("ascii")).toBe("WAVE");
+    expect(res.body.length).toBe(pcm16ToWav(rawPcm, 24000, 1).length);
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
+it("returns 503 cleanly when Gemini TTS errors or times out without leaking secrets", async () => {
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("AIzaSECRETKEY999 timeout"));
+  try {
+    const res = await request(app)
+      .post("/api/voice/speak")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "Hello from Genie", lang: "en-IN" });
+    expect(res.status).toBe(503);
+    expect(res.body.error).toBe("TTS_UNAVAILABLE");
+    expect(JSON.stringify(res.body)).not.toContain("AIzaSECRETKEY999");
+  } finally {
+    fetchSpy.mockRestore();
+  }
 });

@@ -12,6 +12,10 @@ import { visitorKey } from "../middleware/visitor.js";
 import { classifyModelError, resolveLanguageModel } from "../agent/provider.js";
 
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024; // 2 MB
+const MAX_SPEAK_CHARS = 500;
+const TTS_TIMEOUT_MS = 6_000;
+const TTS_MODEL = "gemini-3.8-flash-lite-tts";
+const TTS_VOICE = "Aoede"; // Warm, natural female prebuilt Gemini voice
 const GUEST_MAX_AI_MESSAGES = 40;
 const CHAT_AI_TURN_EVENT = "CHAT_AI_TURN";
 
@@ -29,6 +33,11 @@ const ALLOWED_AUDIO_MIMES = new Set([
 
 const LangSchema = z.enum(["en-IN", "hi-IN"]).default("en-IN");
 
+const SpeakBodySchema = z.object({
+  text: z.string().trim().min(1, "Text is required.").max(MAX_SPEAK_CHARS, `Text must be ${MAX_SPEAK_CHARS} characters or fewer.`),
+  lang: z.enum(["en-IN", "hi-IN"]).optional().default("en-IN"),
+});
+
 function baseMimeType(contentType: string | undefined): string {
   return (contentType ?? "").split(";")[0]!.trim().toLowerCase();
 }
@@ -38,6 +47,60 @@ function normalizeMime(mime: string): string {
   if (mime === "audio/mp3") return "audio/mpeg";
   if (mime === "audio/x-m4a") return "audio/mp4";
   return mime;
+}
+
+/** Strips markdown, URLs, emojis, order codes, and converts ₹ prices into natural spoken form. */
+export function cleanTextForSpeech(text: string, lang: "en-IN" | "hi-IN"): string {
+  const isHindi = lang === "hi-IN" || /[\u0900-\u097F]/.test(text);
+  return text
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*`#_~>]+/g, "")
+    .replace(/ORD-\w+/g, "")
+    .replace(/₹\s?([\d,]+(?:\.\d{1,2})?)/g, (_match, amount: string) => {
+      const clean = amount.replace(/,/g, "");
+      return isHindi ? `${clean} रुपये` : `${clean} rupees`;
+    })
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/^\s*(?:\d+\.|[-•*])\s*/gm, "")
+    .replace(/\n+/g, ". ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+\./g, ".")
+    .replace(/\.\s*\./g, ".")
+    .trim();
+}
+
+/** Wraps raw 16-bit signed little-endian PCM bytes into a playable RIFF/WAVE buffer. */
+export function pcm16ToWav(pcm: Buffer, sampleRate = 24_000, channels = 1): Buffer {
+  const bitsPerSample = 16;
+  const byteRate = (sampleRate * channels * bitsPerSample) / 8;
+  const blockAlign = (channels * bitsPerSample) / 8;
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16); // PCM chunk size
+  header.writeUInt16LE(1, 20); // AudioFormat = PCM
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+function parsePcmParams(mimeType: string): { sampleRate: number; channels: number } {
+  const rateMatch = mimeType.match(/rate=(\d+)/i);
+  const chanMatch = mimeType.match(/channels=(\d+)/i);
+  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24_000;
+  const channels = chanMatch ? Number(chanMatch[1]) : 1;
+  return {
+    sampleRate: Number.isFinite(sampleRate) && sampleRate >= 8000 ? sampleRate : 24_000,
+    channels: Number.isFinite(channels) && channels >= 1 && channels <= 2 ? channels : 1,
+  };
 }
 
 /** Shares the guest 40-turn AI quota with /api/chat so voice cannot bypass the cap. */
@@ -238,6 +301,132 @@ export function createVoiceRouter(
         res.status(httpStatusForModelError(classified.code)).json({
           error: classified.code,
           message: classified.message,
+        });
+      }
+    }
+  );
+
+  /**
+   * POST /api/voice/speak
+   * Synthesizes a warm, natural female voice (Gemini native TTS, voice "Aoede")
+   * for English, Hindi, or Hinglish text (max 500 chars). Returns 503 cleanly on
+   * missing key, timeout (6s), quota, or provider error so the client falls back
+   * immediately to ranked female Web Speech API.
+   */
+  router.post(
+    "/voice/speak",
+    requireAuth,
+    userLimiter,
+    ipAiLimiter,
+    dailyAiLimiter,
+    async (req, res) => {
+      const parsed = SpeakBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message ?? "Provide text (1–500 characters) and optional lang (en-IN or hi-IN).",
+        });
+        return;
+      }
+
+      const cleaned = cleanTextForSpeech(parsed.data.text, parsed.data.lang);
+      if (!cleaned) {
+        res.status(400).json({
+          error: "VALIDATION_ERROR",
+          message: "No speakable text found after cleaning formatting.",
+        });
+        return;
+      }
+
+      const apiKey = appEnv.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
+      if (!apiKey || appEnv.AI_PROVIDER !== "google") {
+        res.status(503).json({
+          error: "TTS_UNAVAILABLE",
+          message: "Neural voice is not configured on this server.",
+        });
+        return;
+      }
+
+      try {
+        const upstream = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: cleaned }] }],
+              generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: TTS_VOICE },
+                  },
+                },
+              },
+            }),
+            signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
+          }
+        );
+
+        if (!upstream.ok) {
+          res.status(503).json({
+            error: "TTS_UNAVAILABLE",
+            message: "Neural voice is temporarily unavailable.",
+          });
+          return;
+        }
+
+        const payload = (await upstream.json()) as {
+          candidates?: Array<{
+            content?: {
+              parts?: Array<{
+                inlineData?: { data?: string; mimeType?: string };
+              }>;
+            };
+          }>;
+        };
+
+        const inline = payload.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        if (!inline?.data) {
+          res.status(503).json({
+            error: "TTS_UNAVAILABLE",
+            message: "Neural voice returned no audio.",
+          });
+          return;
+        }
+
+        const rawBytes = Buffer.from(inline.data, "base64");
+        if (rawBytes.length === 0) {
+          res.status(503).json({
+            error: "TTS_UNAVAILABLE",
+            message: "Neural voice returned empty audio.",
+          });
+          return;
+        }
+
+        const mime = (inline.mimeType ?? "audio/wav").toLowerCase();
+        let outBuffer: Buffer;
+        let outMime: string;
+        if (mime.includes("mpeg") || mime.includes("mp3")) {
+          outBuffer = rawBytes;
+          outMime = "audio/mpeg";
+        } else if (mime.includes("wav")) {
+          outBuffer = rawBytes;
+          outMime = "audio/wav";
+        } else {
+          const { sampleRate, channels } = parsePcmParams(mime);
+          outBuffer = pcm16ToWav(rawBytes, sampleRate, channels);
+          outMime = "audio/wav";
+        }
+
+        res.setHeader("Content-Type", outMime);
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Voice-Provider", "gemini-tts");
+        res.status(200).send(outBuffer);
+      } catch {
+        res.status(503).json({
+          error: "TTS_UNAVAILABLE",
+          message: "Neural voice is temporarily unavailable.",
         });
       }
     }
