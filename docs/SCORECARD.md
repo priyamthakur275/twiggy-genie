@@ -1,10 +1,20 @@
 # Scorecard: every official requirement
 
-Checked on 24 December 2026, by Claude. The live site, https://twiggy-genie-l5l6.onrender.com, was updated three times that day: `d0e63cb`, `63343d3` and `eae5473`.
+Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `bb8a56b`, serving `assets/index-RXRh1-L4.js`). Earlier live checks on 24 December covered `d0e63cb`, `63343d3`, and `eae5473`.
 
-Most live checks, and the 50-case eval, were made earlier that day on `fecfb9d`. Other commits are named in their row. The whole contract suite last ran on the live link at `f2a258c`.
+Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at both `dd7ee5a` (baseline) and `bb8a56b` (current).
 
 ### Checks after each release
+
+**`bb8a56b`, 25 December.** Baseline on `dd7ee5a` passed Chrome `66/66`, Firefox `66/66`, WebKit `63 passed, 3 skipped`, and live contract `65/65` (`77.49s`). After adding the Home quick-filter strip, concise Genie preview bubble, safe Connect copy controls, live `/mcp` verifier, and micro-interactions (`2c0272d`, `bb8a56b`):
+
+- Local checks: `npm run typecheck`, `npm run build`, Vitest `28 files / 295 passed`, local contract `65/65` (`4.23s`), `tests/evals/selftest_evals.py` (`honest 50/50`, all 8 broken agents caught)
+- Cross-browser Playwright (`tests/browser/` including `axe-core` at 375 px & 1440 px and 4 new tests): Chrome `70 passed` (`123.03s`), Firefox `70 passed` (`183.83s`), WebKit `67 passed, 3 skipped` (`117.27s`; the 3 documented macOS WebKit skips)
+- GitHub Actions CI run `51753354341`: green (`2m52s`). Render serves `assets/index-RXRh1-L4.js`
+- Live `/api/health`: `status: "ok"`, `database: "connected"`, `120` restaurants, `3,000` dishes, `ai_configured: true`
+- Live contract suite (`tests/contract/`): `65 passed` (`79.08s`)
+- Fresh incognito Chrome check on Desktop (`1440 px`) and Mobile (`375 px`): Home quick-filter strip (`375 px` horizontal scroll container, `0` page overflow), `#browse` filter activation (`Under ₹200`), menu & cart add, zero-AI Genie `"show my order summary"` (concise bubble above structured `OrderSummary` card), Cart, Connect `"Copy MCP URL"`, `"Copy Claude Desktop config"` (safe `<YOUR_TOKEN>` placeholder), and live `"Verify /mcp endpoint"` (`8 of 8 tools verified`, `8` `Live` badges), `0` page errors, `0` horizontal overflow on all checked views
+- The 50-case AI eval was not re-run (remains `fecfb9d`).
 
 **`d0e63cb`, 4:22 PM.** Made on the live site, with two throwaway accounts and the shared demo account. No order was placed.
 
@@ -54,13 +64,13 @@ This table gives no points, because only the judges can.
 | Quantities | Verified in production | 24 Dec: 0, -1, 1.5, 51 and 1,000 refused, and the cart did not change |
 | Closed restaurants cannot take orders | Verified in production | Contract suite, 65 of 65 on the live link (`f2a258c`) |
 | PLACED to DELIVERED by a simulator | Verified in production | `ORD-E9A9DE58A7`, and `ORD-72E17BAB84` is DELIVERED |
-| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 24 Dec |
+| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 25 Dec (`bb8a56b`) |
 
 ## 3. MCP server (20 points)
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Eight exact tool names, typed input and output (M3) | Verified in production | 24 Dec: `tools/list` returns all eight with both schemas |
+| Eight exact tool names, typed input and output (M3) | Verified in production | 25 Dec, `bb8a56b`: live contract `65/65` and Connect page `"Verify /mcp endpoint"` confirmed `8 of 8 tools verified` |
 | Works from a real client | Verified in production | All eight tools from Claude Desktop. 23 Dec: `ORD-72E17BAB84`. 24 Dec: `ORD-D9D54F5D76` placed, tracked and cancelled. See [the record](../docs/MCP_DEMO_EVIDENCE.md). Three screenshots are missing |
 | No order without a valid confirmation | Verified in production | 24 Dec, from Claude: an invented ID gave `CONFIRMATION_INVALID` |
 
@@ -94,13 +104,13 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Public repository, live link, CI | Verified in production | CI green on `eae5473` |
+| Public repository, live link, CI | Verified in production | CI green on `bb8a56b` (run `51753354341`); stale branch `rebuild/clean-room` deleted |
 | No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. None |
 | README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `eae5473` |
-| Tests | Verified locally | See the README for the counts |
+| Tests | Verified locally | `bb8a56b`: Vitest `295/295`, local contract `65/65`, eval selftest `50/50`, Chrome `70/70`, Firefox `70/70`, WebKit `67 passed, 3 skipped` |
 | Many users at once | Verified locally | 24 Dec, by Antigravity on a laptop, not on Render: 50 users for 60 seconds, 55,516 requests, 0 errors, half within 49 ms and 95% within 85 ms. 20 confirmations at the same moment made one order. `tests/load/load.mjs` |
 | Accessibility | Verified locally | axe finds nothing serious on seven views at 375 and 1440 px. No screen reader was used |
-| Commits across the days | Partly verified | 22, 23 and 24 December. More on 25 and 26 if there is real work |
+| Commits across the days | Partly verified | 22, 23, 24 and 25 December |
 
 ## 8. Good to have
 
