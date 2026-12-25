@@ -16,6 +16,7 @@ interface ProfileDialogProps {
   onLogout: () => void;
 }
 
+/** Fix #6: Pinned header + scrollable body + pinned footer so Connect & Log out never clip at 1440×900 or smaller. */
 export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect, onLogout }: ProfileDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(user.name);
@@ -100,121 +101,136 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
       ref={dialogRef}
       aria-labelledby="profile-dialog-title"
       onClose={onClose}
-      className="m-auto max-h-[92dvh] w-[min(94vw,36rem)] overflow-y-auto rounded-2xl border border-line bg-white p-0 text-ink"
+      className="m-auto max-h-[85dvh] w-[min(94vw,38rem)] flex-col overflow-hidden rounded-2xl border border-line bg-white p-0 text-ink open:flex"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white/[0.96] px-5 py-3.5 backdrop-blur-md sm:px-6">
+      {/* Frosted Pinned Header */}
+      <div className="flex shrink-0 items-center justify-between border-b border-line bg-white/95 px-5 py-3.5 backdrop-blur-md sm:px-6">
         <div className="flex items-center gap-2.5">
           <TwiggyMark className="h-7 w-7" />
           <h2 id="profile-dialog-title" className="sign text-xl sm:text-2xl">
             Your food profile
           </h2>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-soft hover:border-line hover:bg-steel hover:text-ink">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-soft hover:border-line hover:bg-steel hover:text-ink"
+        >
           <X aria-hidden="true" className="h-5 w-5" />
         </button>
       </div>
-      <form onSubmit={handleSave} className="space-y-5 px-6 py-5">
-        <label className="block">
-          <span className="mb-1 block font-semibold">Name</span>
-          <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} />
-        </label>
-        <ProfileFields value={food} onChange={setFood} addressRequired />
-        {error && <Notice tone="error">{error}</Notice>}
-        <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={onClose} className={quietButton}>
+
+      {/* Scrollable Middle Body */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+        <form id="profile-form" onSubmit={handleSave} className="space-y-5">
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold">Name</span>
+            <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} />
+          </label>
+          <ProfileFields value={food} onChange={setFood} addressRequired />
+          {error && <Notice tone="error">{error}</Notice>}
+        </form>
+
+        <div className="mt-5 border-t border-line pt-4">
+          {canChangePassword ? (
+            <>
+              <button
+                type="button"
+                aria-expanded={pwOpen}
+                aria-controls="change-password-panel"
+                onClick={() => {
+                  setPwOpen(!pwOpen);
+                  setPwError(null);
+                  setPwSuccess(null);
+                }}
+                className={quietButton}
+              >
+                <KeyRound aria-hidden="true" className="h-4 w-4" />
+                Change password
+              </button>
+              {pwOpen && (
+                <form id="change-password-panel" onSubmit={handlePasswordSubmit} className="mt-4 space-y-4">
+                  <Notice tone="info">
+                    Changing your password logs out all other devices and cancels every assistant token. This login stays signed in.
+                  </Notice>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-semibold">Current password</span>
+                    <input
+                      type={showPasswords ? "text" : "password"}
+                      required
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      className={field}
+                    />
+                  </label>
+                  <div>
+                    <label htmlFor="new-password" className="mb-1 block text-sm font-semibold">
+                      New password
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="new-password"
+                        type={showPasswords ? "text" : "password"}
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className={`${field} pr-12`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPasswords(!showPasswords)}
+                        aria-label={showPasswords ? "Hide passwords" : "Show passwords"}
+                        className="absolute top-0.5 right-0.5 flex h-11 w-11 items-center justify-center rounded-lg text-soft hover:text-ink"
+                      >
+                        {showPasswords ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
+                      </button>
+                    </div>
+                    <p className="mt-1 text-xs text-soft">At least 8 characters</p>
+                  </div>
+                  {pwError && <Notice tone="error">{pwError}</Notice>}
+                  {pwSuccess && <Notice tone="info">{pwSuccess}</Notice>}
+                  <div className="flex justify-end">
+                    <button type="submit" disabled={pwSaving} className={primaryButton}>
+                      {pwSaving ? "Updating…" : "Change password"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
+          ) : (
+            <p className="text-xs leading-relaxed text-soft sm:text-sm">
+              {isGuestEmail(user.email)
+                ? "This is a guest account. It ends after 24 hours, or when you log out. Its orders and chats do not move to a new account."
+                : "Password changes are turned off for demo and test accounts."}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Pinned Footer — Connect an assistant, Log out, Cancel, Save changes always visible */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line bg-ivory px-5 py-3.5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={onConnect} className={`${quietButton} min-h-10 px-3 text-sm`}>
+            <Plug aria-hidden="true" className="h-4 w-4" />
+            Connect an assistant
+          </button>
+          <button type="button" onClick={onLogout} className={`${quietButton} min-h-10 px-3 text-sm`}>
+            <LogOut aria-hidden="true" className="h-4 w-4" />
+            Log out
+          </button>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <button type="button" onClick={onClose} className={`${quietButton} min-h-10 px-3.5 text-sm`}>
             Cancel
           </button>
-          <button type="submit" disabled={saving} className={primaryButton}>
+          <button type="submit" form="profile-form" disabled={saving} className={`${primaryButton} min-h-10 px-4 text-sm`}>
             {saving ? "Saving…" : "Save changes"}
           </button>
         </div>
-      </form>
-      <div className="border-t border-line px-6 py-4">
-        {canChangePassword ? (
-          <>
-            <button
-              type="button"
-              aria-expanded={pwOpen}
-              aria-controls="change-password-panel"
-              onClick={() => {
-                setPwOpen(!pwOpen);
-                setPwError(null);
-                setPwSuccess(null);
-              }}
-              className={quietButton}
-            >
-              <KeyRound aria-hidden="true" className="h-4 w-4" />
-              Change password
-            </button>
-            {pwOpen && (
-              <form id="change-password-panel" onSubmit={handlePasswordSubmit} className="mt-4 space-y-4">
-                <Notice tone="info">
-                  Changing your password logs out all other devices and cancels every assistant token. This login stays signed in.
-                </Notice>
-                <label className="block">
-                  <span className="mb-1 block font-semibold">Current password</span>
-                  <input
-                    type={showPasswords ? "text" : "password"}
-                    required
-                    autoComplete="current-password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className={field}
-                  />
-                </label>
-                <div>
-                  <label htmlFor="new-password" className="mb-1 block font-semibold">
-                    New password
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="new-password"
-                      type={showPasswords ? "text" : "password"}
-                      required
-                      minLength={8}
-                      autoComplete="new-password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className={`${field} pr-12`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPasswords(!showPasswords)}
-                      aria-label={showPasswords ? "Hide passwords" : "Show passwords"}
-                      className="absolute top-0.5 right-0.5 flex h-11 w-11 items-center justify-center rounded-lg text-soft hover:text-ink"
-                    >
-                      {showPasswords ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
-                    </button>
-                  </div>
-                  <p className="mt-1 text-[0.95rem] text-soft">At least 8 characters</p>
-                </div>
-                {pwError && <Notice tone="error">{pwError}</Notice>}
-                {pwSuccess && <Notice tone="info">{pwSuccess}</Notice>}
-                <div className="flex justify-end">
-                  <button type="submit" disabled={pwSaving} className={primaryButton}>
-                    {pwSaving ? "Updating…" : "Change password"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </>
-        ) : (
-          <p className="text-[0.95rem] text-soft">
-            {isGuestEmail(user.email)
-              ? "This is a guest account. It ends after 24 hours, or when you log out. Its orders and chats do not move to a new account."
-              : "Password changes are turned off for demo and test accounts."}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-line bg-ivory/60 px-5 py-4 sm:px-6">
-        <button type="button" onClick={onConnect} className={quietButton}>
-          <Plug aria-hidden="true" className="h-4 w-4" />
-          Connect an assistant
-        </button>
-        <button type="button" onClick={onLogout} className={quietButton}>
-          <LogOut aria-hidden="true" className="h-4 w-4" />
-          Log out
-        </button>
       </div>
     </dialog>
   );

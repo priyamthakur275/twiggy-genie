@@ -228,7 +228,7 @@ export function CartPanel({
         Allergies are checked against listed ingredients. If an allergy is severe, confirm with the restaurant too.
       </p>
 
-      <div className="sticky bottom-[calc(5.9rem+env(safe-area-inset-bottom))] mt-3 space-y-2 rounded-b-2xl bg-white pt-2 lg:bottom-0 lg:-mb-5 lg:pb-5">
+      <div className="sticky bottom-[calc(6.75rem+env(safe-area-inset-bottom))] mt-3 space-y-2 rounded-b-2xl bg-white pt-2 lg:bottom-0 lg:-mb-5 lg:pb-5">
         {!secondStep && <TwoYeses order={preview ?? cart} />}
         {error && <Notice tone="error">{error}</Notice>}
         {secondStep && (

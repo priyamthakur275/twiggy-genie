@@ -6,7 +6,7 @@ import { baseName, DishPic } from "./DishPic";
 import { DishRow } from "./DishRow";
 import { GenieStrip } from "./GenieStrip";
 import { FavouriteButton } from "./RestaurantCard";
-import { chip, field, LoadFailed, Notice, PhotoNote, quietButton, Rating, useAgain } from "./ui";
+import { chip, field, LoadFailed, Notice, PhotoNote, Rating, useAgain } from "./ui";
 
 const DISH_FILTERS: Array<[label: string, fits: (d: DishData) => boolean]> = [
   ["Rated 4+", (d) => d.rating >= 4],
@@ -99,25 +99,38 @@ export function MenuPanel(props: MenuPanelProps) {
     if (row && tab) row.scrollTo({ left: tab.offsetLeft - row.clientWidth / 2 + tab.clientWidth / 2, behavior: "smooth" });
   }, [section]);
 
-  const back = (
-    <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-soft underline-offset-4 hover:text-ink hover:underline">
-      <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-      All restaurants
-    </button>
-  );
-
   if (!menu) {
     return (
       <section aria-label="Menu">
-        {back}
         {error ? (
-          <div className="mt-3">
-            <LoadFailed message={error} onAgain={again} />
-          </div>
+          <>
+            <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-soft underline-offset-4 hover:text-ink hover:underline">
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+              All restaurants
+            </button>
+            <div className="mt-3">
+              <LoadFailed message={error} onAgain={again} />
+            </div>
+          </>
         ) : (
-          <div key="loading" role="status" className="working mt-2 space-y-4">
+          <div key="loading" role="status" className="working space-y-4">
             <span className="sr-only">Opening the menu…</span>
-            <div className="shimmer h-52 rounded-2xl" />
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+              <div className="relative h-[15.5rem] rounded-2xl bg-steel p-4 sm:col-span-2 sm:h-[18rem] sm:p-5">
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/85 px-3 text-xs font-bold text-ink shadow-sm backdrop-blur-md hover:bg-white sm:text-sm"
+                >
+                  <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                  All restaurants
+                </button>
+              </div>
+              <div className="hidden h-[18rem] flex-col gap-1.5 sm:flex">
+                <div className="shimmer min-h-0 flex-1 rounded-2xl" />
+                <div className="shimmer min-h-0 flex-1 rounded-2xl" />
+              </div>
+            </div>
             {[0, 1, 2].map((i) => (
               <div key={i} className="shimmer h-28 rounded-2xl" />
             ))}
@@ -128,7 +141,10 @@ export function MenuPanel(props: MenuPanelProps) {
   }
 
   const { restaurant } = menu;
-  const pictures = [...new Set(all.map((d) => baseName(d.name)))].slice(0, 3);
+  const rawPics = [...new Set(all.map((d) => baseName(d.name)))];
+  const mainPic = rawPics[0] ?? "";
+  const sideTop = rawPics[1] ?? mainPic;
+  const sideBottom = rawPics[2] ?? mainPic;
   const setBoth = () => {
     setQuery("");
     setFilters([]);
@@ -136,36 +152,77 @@ export function MenuPanel(props: MenuPanelProps) {
 
   return (
     <section aria-labelledby="menu-title">
-      {back}
-      <div className="mnc-card relative mt-1 overflow-hidden rounded-2xl bg-ink text-white">
-        <div aria-hidden="true" className={`absolute inset-0 flex ${restaurant.is_open ? "" : "grayscale"}`}>
-          {pictures.map((name) => (
-            <DishPic key={name} name={name} big now restaurant={restaurant.name} className="h-full min-w-0 flex-1" />
-          ))}
-        </div>
-        <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/85 via-black/55 to-black/15" />
-        <div className="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4 px-5 pt-22 pb-5 sm:px-7 sm:pt-26 sm:pb-6">
-          <div className="min-w-0">
-            <h2 id="menu-title" className="sign text-2xl text-white sm:text-[2.3rem]">
-              {restaurant.name}
-            </h2>
-            <p className="num mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/95">
-              <strong className="font-semibold">{restaurant.cuisine}</strong>
-              <Rating value={restaurant.rating} />
-              <span>{restaurant.distance_km} km away</span>
-              <span>
-                <strong className="font-semibold">{restaurant.is_open ? "Open now" : "Closed now"}</strong> · {restaurant.open_hours.replace("-", " to ")}
-              </span>
-            </p>
+      {/* Asymmetric 3-photo Bento Hero with 6px (gap-1.5) crisp gutters and floating frosted pills */}
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+        <div className="relative h-[15.5rem] overflow-hidden rounded-2xl bg-obsidian text-white sm:col-span-2 sm:h-[18rem]">
+          <div aria-hidden="true" className={`absolute inset-0 ${restaurant.is_open ? "" : "grayscale"}`}>
+            <DishPic name={mainPic} big now restaurant={restaurant.name} className="h-full w-full" />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {restaurant.is_open && (
-              <button type="button" onClick={() => onStartGroup(restaurant.restaurant_id)} className={quietButton}>
-                <Users aria-hidden="true" className="h-4 w-4" />
-                Order with friends
+          <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/90 via-black/45 to-black/25" />
+
+          <div className="relative flex h-full flex-col justify-between p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/85 px-3 text-xs font-bold text-ink shadow-sm backdrop-blur-md hover:bg-white sm:text-sm"
+              >
+                <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                All restaurants
               </button>
-            )}
-            <FavouriteButton name={restaurant.name} saved={favourites.includes(restaurant.restaurant_id)} onToggle={() => onToggleFavourite(restaurant.restaurant_id)} />
+              <div className="sm:hidden">
+                <FavouriteButton
+                  name={restaurant.name}
+                  saved={favourites.includes(restaurant.restaurant_id)}
+                  onToggle={() => onToggleFavourite(restaurant.restaurant_id)}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-end justify-between gap-3 pt-10">
+              <div className="min-w-0">
+                <h2 id="menu-title" className="sign text-2xl text-white sm:text-[2.25rem]">
+                  {restaurant.name}
+                </h2>
+                <p className="num mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-white/95 sm:text-sm">
+                  <strong className="font-semibold">{restaurant.cuisine}</strong>
+                  <Rating value={restaurant.rating} />
+                  <span>{restaurant.distance_km} km</span>
+                  <span>
+                    <strong className="font-semibold">{restaurant.is_open ? "Open now" : "Closed now"}</strong> · {restaurant.open_hours.replace("-", " to ")}
+                  </span>
+                </p>
+              </div>
+              {restaurant.is_open && (
+                <button
+                  type="button"
+                  onClick={() => onStartGroup(restaurant.restaurant_id)}
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-white/90 px-3.5 text-xs font-bold text-ink shadow-sm backdrop-blur-md hover:bg-white sm:text-sm"
+                >
+                  <Users aria-hidden="true" className="h-3.5 w-3.5 text-leaf" />
+                  Order with friends
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="hidden h-[18rem] flex-col gap-1.5 sm:flex">
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-steel">
+            <div aria-hidden="true" className={`h-full w-full ${restaurant.is_open ? "" : "grayscale"}`}>
+              <DishPic name={sideTop} big now restaurant={restaurant.name} className="h-full w-full" />
+            </div>
+            <FavouriteButton
+              name={restaurant.name}
+              saved={favourites.includes(restaurant.restaurant_id)}
+              onToggle={() => onToggleFavourite(restaurant.restaurant_id)}
+              className="absolute top-3 right-3"
+            />
+          </div>
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-steel">
+            <div aria-hidden="true" className={`h-full w-full ${restaurant.is_open ? "" : "grayscale"}`}>
+              <DishPic name={sideBottom} big restaurant={restaurant.name} className="h-full w-full" />
+            </div>
           </div>
         </div>
       </div>
@@ -188,8 +245,8 @@ export function MenuPanel(props: MenuPanelProps) {
         </div>
       )}
 
-      {/* Sticky frosted white search and diet filter bar on desktop and mobile */}
-      <div className="sticky top-16 z-20 -mx-4 mt-4 flex flex-col gap-2 border-b border-line bg-white px-4 py-2.5 shadow-2xs sm:mx-0 sm:rounded-t-xl sm:px-3 lg:z-10 lg:flex-row lg:items-center">
+      {/* Sticky frosted white search and Veg/Jain filter bar */}
+      <div className="sticky top-16 z-20 -mx-4 mt-4 flex flex-col gap-2 border-b border-line bg-white/95 px-4 py-2.5 shadow-2xs backdrop-blur-md sm:mx-0 sm:rounded-t-xl sm:px-3 lg:z-10 lg:flex-row lg:items-center">
         <p className="truncate text-sm font-extrabold text-ink lg:hidden">{restaurant.name}</p>
         <div className="flex flex-col gap-2 lg:flex-1 lg:flex-row lg:items-center">
           <label className="relative block lg:w-64 lg:shrink-0">
@@ -282,7 +339,7 @@ export function MenuPanel(props: MenuPanelProps) {
             <section
               key={name}
               aria-label={name}
-              className="mnc-shadow-sm scroll-mt-30 rounded-2xl border border-line bg-white px-4 pt-5 pb-3 sm:px-6 lg:scroll-mt-48"
+              className="mnc-card scroll-mt-30 rounded-2xl border border-line bg-white px-4 pt-5 pb-3 sm:px-6 lg:scroll-mt-48"
             >
               <div className="flex items-center justify-between gap-3">
                 <h3 className="sign text-lg sm:text-xl">

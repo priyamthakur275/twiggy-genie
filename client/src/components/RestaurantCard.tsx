@@ -10,7 +10,7 @@ export function FavouriteButton({ name, saved, onToggle, className = "" }: { nam
       aria-pressed={saved}
       aria-label={`Save ${name} as a favourite`}
       onClick={onToggle}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/70 bg-white/85 text-ink shadow-sm backdrop-blur-md hover:bg-white ${className}`}
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/75 bg-white/88 text-ink shadow-sm backdrop-blur-md hover:bg-white ${className}`}
     >
       <Heart aria-hidden="true" className={`h-4 w-4 ${saved ? "pop fill-chilli text-chilli" : "text-ink"}`} />
     </button>
@@ -25,13 +25,13 @@ interface RestaurantCardProps {
   className?: string;
 }
 
-/** Swiggy × Zomato flagship restaurant card: 16:10 photo, emerald rating pill, vignette price tag, crisp white body. */
+/** Obsidian × Alabaster flagship restaurant card: 16:10 photo, emerald rating pill, vignette price tag, crisp white body. */
 export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, className = "" }: RestaurantCardProps) {
   const names = [...new Set(r.matching_dishes.map((d) => baseName(d.name)))];
   // Kitchens of one cuisine cook the same dishes, so each card starts from another one.
   const cover = names[Number(r.restaurant_id.slice(1)) % names.length] ?? CUISINE_DISH[r.cuisine] ?? "";
   return (
-    <li className={`card card-media relative flex flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-xs ${className}`}>
+    <li className={`card card-media mnc-card relative flex flex-col overflow-hidden rounded-2xl border border-black/[0.06] bg-white ${className}`}>
       <div className={`relative overflow-hidden bg-steel ${r.is_open ? "" : "opacity-65 grayscale"}`}>
         <DishPic name={cover} big restaurant={r.name} className="zoom aspect-[16/10] w-full" />
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/80 via-black/30 to-transparent" />
@@ -49,7 +49,7 @@ export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, cl
           <span>{r.eta_minutes} mins</span>
         </span>
       ) : (
-        <p className="absolute top-2.5 left-2.5 rounded-full bg-charcoal/90 px-2.5 py-1 text-xs leading-none font-bold text-white shadow-sm backdrop-blur-xs">
+        <p className="absolute top-2.5 left-2.5 rounded-full bg-obsidian/90 px-2.5 py-1 text-xs leading-none font-bold text-white shadow-sm backdrop-blur-xs">
           Closed now
         </p>
       )}
@@ -60,7 +60,7 @@ export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, cl
         <button
           type="button"
           onClick={onOpen}
-          className="block max-w-full truncate text-left text-xl leading-snug font-bold text-ink after:absolute after:inset-0 after:rounded-2xl"
+          className="block max-w-full truncate text-left text-xl leading-snug font-bold tracking-[-0.015em] text-ink after:absolute after:inset-0 after:rounded-2xl"
         >
           {r.name}
         </button>
@@ -98,5 +98,5 @@ export function LoadingCards({ count }: { count: number }) {
   );
 }
 
-/** Clean 3-column Swiggy × Zomato grid on desktop. */
+/** Clean 3-column flagship grid on desktop. */
 export const cardGrid = "grid grid-cols-1 gap-x-5 gap-y-6 @xl:grid-cols-2 @4xl:grid-cols-3";

@@ -13,8 +13,8 @@ import { classifyModelError, resolveLanguageModel } from "../agent/provider.js";
 
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024; // 2 MB
 const MAX_SPEAK_CHARS = 500;
-const TTS_TIMEOUT_MS = 6_000;
-const TTS_MODEL = "gemini-3.8-flash-lite-tts";
+const TTS_TIMEOUT_MS = 15_000;
+const TTS_MODEL = "gemini-2.5-flash-preview-tts";
 const TTS_VOICE = "Aoede"; // Warm, natural female prebuilt Gemini voice
 const GUEST_MAX_AI_MESSAGES = 40;
 const CHAT_AI_TURN_EVENT = "CHAT_AI_TURN";
@@ -34,9 +34,16 @@ const ALLOWED_AUDIO_MIMES = new Set([
 const LangSchema = z.enum(["en-IN", "hi-IN"]).default("en-IN");
 
 const SpeakBodySchema = z.object({
-  text: z.string().trim().min(1, "Text is required.").max(MAX_SPEAK_CHARS, `Text must be ${MAX_SPEAK_CHARS} characters or fewer.`),
+  text: z.string().trim().min(1, "Text is required.").max(4000, "Text is too long."),
   lang: z.enum(["en-IN", "hi-IN"]).optional().default("en-IN"),
 });
+
+function capSpeakText(text: string, maxChars = MAX_SPEAK_CHARS): string {
+  if (text.length <= maxChars) return text;
+  const sliced = text.slice(0, maxChars);
+  const lastBreak = Math.max(sliced.lastIndexOf(". "), sliced.lastIndexOf(" "));
+  return (lastBreak > 120 ? sliced.slice(0, lastBreak) : sliced).trim();
+}
 
 function baseMimeType(contentType: string | undefined): string {
   return (contentType ?? "").split(";")[0]!.trim().toLowerCase();
@@ -329,7 +336,7 @@ export function createVoiceRouter(
         return;
       }
 
-      const cleaned = cleanTextForSpeech(parsed.data.text, parsed.data.lang);
+      const cleaned = capSpeakText(cleanTextForSpeech(parsed.data.text, parsed.data.lang), MAX_SPEAK_CHARS);
       if (!cleaned) {
         res.status(400).json({
           error: "VALIDATION_ERROR",
@@ -338,10 +345,14 @@ export function createVoiceRouter(
         return;
       }
 
-      const apiKey = appEnv.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
+      const apiKey =
+        appEnv.GOOGLE_GENERATIVE_AI_API_KEY?.trim() ||
+        process.env.GEMINI_API_KEY?.trim() ||
+        "";
       if (!apiKey || appEnv.AI_PROVIDER !== "google") {
         res.status(503).json({
           error: "TTS_UNAVAILABLE",
+          fallback: true,
           message: "Neural voice is not configured on this server.",
         });
         return;
@@ -371,6 +382,7 @@ export function createVoiceRouter(
         if (!upstream.ok) {
           res.status(503).json({
             error: "TTS_UNAVAILABLE",
+            fallback: true,
             message: "Neural voice is temporarily unavailable.",
           });
           return;
@@ -390,6 +402,7 @@ export function createVoiceRouter(
         if (!inline?.data) {
           res.status(503).json({
             error: "TTS_UNAVAILABLE",
+            fallback: true,
             message: "Neural voice returned no audio.",
           });
           return;
@@ -399,6 +412,7 @@ export function createVoiceRouter(
         if (rawBytes.length === 0) {
           res.status(503).json({
             error: "TTS_UNAVAILABLE",
+            fallback: true,
             message: "Neural voice returned empty audio.",
           });
           return;
@@ -426,6 +440,7 @@ export function createVoiceRouter(
       } catch {
         res.status(503).json({
           error: "TTS_UNAVAILABLE",
+          fallback: true,
           message: "Neural voice is temporarily unavailable.",
         });
       }

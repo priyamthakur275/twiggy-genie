@@ -91,8 +91,6 @@ export function App() {
   /** Genie beside the page that is open. */
   const [genieOpen, setGenieOpen] = useState(false);
   const [menuName, setMenuName] = useState("");
-  /** The top of the home page already has a box for Genie, so the button waits until that is gone. */
-  const [farDown, setFarDown] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileMounted, setProfileMounted] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -164,7 +162,6 @@ export function App() {
     };
     const onScroll = () => {
       scrolls.current.set(placeOnScreen.current, window.scrollY);
-      setFarDown(window.scrollY > 480);
     };
     window.history.scrollRestoration = "manual";
     window.addEventListener("hashchange", onHash);
@@ -413,7 +410,7 @@ export function App() {
   };
 
   return (
-    <div className={`flex min-h-dvh flex-col ${cartBar ? "pb-[calc(10rem+env(safe-area-inset-bottom))]" : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]"} lg:pb-0`}>
+    <div className={`flex min-h-dvh flex-col ${cartBar ? "pb-[calc(11.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"} lg:pb-0`}>
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -446,7 +443,7 @@ export function App() {
         </p>
       )}
 
-      <main ref={mainPart} tabIndex={-1} className={`flex-1 !shadow-none !outline-none ${beside ? "lg:pr-[27rem]" : ""}`}>
+      <main ref={mainPart} tabIndex={-1} className={`flex-1 !shadow-none !outline-none ${beside ? "lg:pr-[28.5rem]" : ""}`}>
         {view === "home" && (
           <HomePanel
             {...dishProps}
@@ -473,7 +470,13 @@ export function App() {
               role={beside ? "complementary" : undefined}
               aria-label={beside ? "Genie" : undefined}
               onKeyDown={(e) => beside && e.key === "Escape" && closeGenie()}
-              className={view === "genie" ? "block" : beside ? "beside fixed inset-x-0 top-16 bottom-0 z-30 border-line bg-white shadow-2xl lg:left-auto lg:z-10 lg:w-[27rem] lg:border-l" : "hidden"}
+              className={
+                view === "genie"
+                  ? "block"
+                  : beside
+                    ? "beside fixed inset-x-0 top-16 bottom-0 z-30 overflow-hidden bg-dock shadow-2xl lg:top-20 lg:right-4 lg:bottom-4 lg:left-auto lg:z-10 lg:w-[27rem] lg:rounded-2xl lg:border lg:border-white/10 lg:shadow-[0_24px_60px_rgba(20,17,15,0.45)]"
+                    : "hidden"
+              }
             >
               <ChatPanel
                 {...dishProps}
@@ -581,16 +584,17 @@ export function App() {
         </div>
       </main>
 
-      {view !== "genie" && view !== "cart" && !beside && (view !== "home" || farDown) && (
+      {/* Fix #7: Never show duplicate floating Ask Genie pill on Home (inline hero bar visible) or when dock is open */}
+      {!["home", "genie", "cart", "connect", "group"].includes(view) && !beside && (
         <button
           ref={launcher}
           type="button"
           onClick={openGenie}
-          className="group fixed right-6 bottom-6 z-20 hidden items-center gap-2.5 rounded-full bg-charcoal py-2.5 pr-5 pl-3.5 text-sm font-bold text-white shadow-[0_8px_28px_rgba(28,25,23,0.34)] ring-1 ring-white/10 hover:bg-stone-800 lg:flex"
+          className="group fixed right-6 bottom-6 z-20 hidden items-center gap-2.5 rounded-full bg-obsidian py-2.5 pr-5 pl-3.5 text-sm font-bold text-white shadow-[0_12px_32px_rgba(20,17,15,0.38)] ring-1 ring-inset ring-white/12 hover:bg-stone-900 lg:flex"
         >
           <Genie bare className="h-5 w-5" />
           <span>Ask Genie</span>
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />
+          <span aria-hidden="true" className="pulse-live h-2 w-2 rounded-full bg-emerald-400" />
         </button>
       )}
 
@@ -640,19 +644,22 @@ export function App() {
         </button>
       )}
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-3 bottom-[calc(0.65rem+env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-md grid-cols-5 rounded-full border border-black/10 bg-white/95 px-1.5 shadow-[0_12px_32px_rgba(20,17,15,0.18)] backdrop-blur-md lg:hidden"
+      >
         {PHONE_ORDER.map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
             aria-current={tab === id ? "page" : undefined}
             onClick={() => (id === "browse" ? browse(null) : go(id))}
-            className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
-              tab === id ? "text-leaf shadow-[inset_0_3px_0_var(--color-leaf)]" : "text-soft"
+            className={`relative flex min-h-15 flex-col items-center justify-center gap-0.5 rounded-full text-[0.7rem] font-semibold ${
+              tab === id ? "text-leaf" : "text-soft"
             }`}
           >
             {id === "genie" ? (
-              <span className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-charcoal shadow-md ring-4 ring-white">
+              <span className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-obsidian shadow-[0_8px_22px_rgba(20,17,15,0.4)] ring-2 ring-leaf/80 outline-4 outline-white">
                 <Genie bare className="h-6 w-6" />
               </span>
             ) : (
@@ -660,7 +667,7 @@ export function App() {
             )}
             {label}
             {badge(id) > 0 && (
-              <span key={badge(id)} className="badge-pop num absolute top-1.5 left-1/2 ml-2 min-w-5 rounded-full bg-leaf px-1 text-center text-[0.7rem] leading-5 font-bold text-white">
+              <span key={badge(id)} className="badge-pop num absolute top-1 left-1/2 ml-2 min-w-5 rounded-full bg-leaf px-1 text-center text-[0.68rem] leading-5 font-bold text-white">
                 {badge(id)}
               </span>
             )}

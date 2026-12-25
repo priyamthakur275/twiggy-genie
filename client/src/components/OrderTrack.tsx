@@ -61,7 +61,7 @@ export function OrderTrack({ order }: { order: OrderData }) {
                   aria-hidden="true"
                   className={`relative z-10 mx-auto flex h-9 w-9 items-center justify-center rounded-full sm:h-10 sm:w-10 ${
                     current
-                      ? "pop bg-leaf text-white ring-4 ring-leaf-pale"
+                      ? "pop pulse-live bg-leaf text-white ring-4 ring-leaf-pale"
                       : done
                         ? "bg-rating text-white"
                         : "bg-steel text-soft"

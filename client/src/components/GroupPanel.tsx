@@ -119,91 +119,115 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
         </p>
       )}
 
+      {/* Obsidian #161412 Host Share Card with live emerald pulse dot */}
       {group.is_host && open && (
-        <div className="mnc-card mt-5 overflow-hidden rounded-2xl border border-line bg-white">
-          <div className="flex items-center justify-between gap-2 bg-charcoal px-4 py-2.5 text-white sm:px-5">
-            <span className="inline-flex items-center gap-2 text-xs font-bold tracking-wide uppercase">
-              <Users aria-hidden="true" className="h-3.5 w-3.5 text-orange-300" />
+        <div className="obsidian-surface mt-5 overflow-hidden rounded-2xl p-5 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-xs font-bold tracking-wide text-orange-300 uppercase">
+              <Users aria-hidden="true" className="h-3.5 w-3.5" />
               Host share link
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[0.68rem] font-semibold text-stone-200">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Live sync
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[0.68rem] font-semibold text-emerald-300">
+              <span aria-hidden="true" className="pulse-live h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Live sync · {group.people.length} {group.people.length === 1 ? "person" : "people"}
             </span>
           </div>
-          <div className="p-4 sm:p-5">
-            <label htmlFor="group-link" className="text-sm font-bold text-ink sm:text-base">
-              Send this link to your friends
-            </label>
-            <div className="mt-2.5 flex flex-wrap gap-2 sm:flex-nowrap">
-              <input id="group-link" readOnly value={link} onFocus={(e) => e.target.select()} className={`${field} !w-auto min-w-0 flex-1 bg-[#F6F7F9] font-mono text-sm`} />
+          <label htmlFor="group-link" className="mt-3 block text-sm font-bold text-white sm:text-base">
+            Send this link to your friends
+          </label>
+          <div className="mt-2.5 flex flex-wrap gap-2 sm:flex-nowrap">
+            <input
+              id="group-link"
+              readOnly
+              value={link}
+              onFocus={(e) => e.target.select()}
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 font-mono text-sm text-stone-100 !outline-none focus:border-orange-400/70"
+            />
+            <button
+              type="button"
+              onClick={() => void copy()}
+              className={`${
+                copied
+                  ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-rating px-4 font-semibold text-white shadow-sm"
+                  : primaryButton
+              } shrink-0`}
+            >
+              {copied ? <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.75} /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+              {copied ? "Copied" : "Copy Invite Link"}
+            </button>
+            {"share" in navigator && (
               <button
                 type="button"
-                onClick={() => void copy()}
-                className={`${copied ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-rating px-4 font-semibold text-white shadow-sm" : primaryButton} shrink-0`}
+                onClick={() => void share()}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-4 font-semibold text-white hover:bg-white/15"
               >
-                {copied ? <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.75} /> : <Copy aria-hidden="true" className="h-4 w-4" />}
-                {copied ? "Copied" : "Copy"}
+                <Share2 aria-hidden="true" className="h-4 w-4" />
+                Share
               </button>
-              {"share" in navigator && (
-                <button type="button" onClick={() => void share()} className={`${quietButton} shrink-0`}>
-                  <Share2 aria-hidden="true" className="h-4 w-4" />
-                  Share
-                </button>
-              )}
-            </div>
-            <p role="status" className="mt-2 text-xs text-soft">
-              {copied ? "Link copied — paste it into WhatsApp or chat so friends can add their dishes." : "Friends sign in first and see only first names and dishes. Your diet and allergy rules apply to every dish in this group, without exposing your address, diet, or allergies."}
-            </p>
+            )}
           </div>
+          <p role="status" className="mt-2 text-xs text-stone-300">
+            {copied
+              ? "Link copied — paste it into WhatsApp or chat so friends can add their dishes."
+              : "Friends sign in first and see only first names and dishes. Your diet and allergy rules apply to every dish without exposing your address, diet, or allergies."}
+          </p>
         </div>
       )}
 
-      <div className="slip mt-6 px-5 pt-5" aria-live="polite">
+      {/* Clean participant cart cards */}
+      <div className="mt-6 space-y-4" aria-live="polite">
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="sign text-lg">Who wants what</h3>
-          {group.people.length > 0 && (
-            <p className="num text-xs font-semibold text-soft">
-              {group.people.length} {group.people.length === 1 ? "person" : "people"}
-            </p>
-          )}
+          <h3 className="sign text-lg sm:text-xl">Who wants what</h3>
+          <p className="num text-sm font-semibold text-ink">
+            Total <strong className="sign ml-1 text-xl">{rupees(group.total_amount)}</strong>
+          </p>
         </div>
-        {group.people.length === 0 && <p className="mt-2 text-sm text-soft">Nobody has added a dish yet.</p>}
-        {group.people.map((person, i) => (
-          <div key={i} className="mt-3 border-t border-line pt-3">
-            <p className="flex items-center gap-2.5 text-sm font-bold">
-              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white uppercase">
-                {person.name[0]}
-              </span>
-              <span className="min-w-0 flex-1 truncate">{person.is_me ? "You" : person.name}</span>
-              {person.items.length > 1 && <span className="num font-semibold">{rupees(person.items.reduce((sum, x) => sum + x.line_total, 0))}</span>}
-            </p>
-            <ul className="mt-1.5 space-y-1">
-              {person.items.map((item) => (
-                <li key={item.dish_id} className="num flex min-h-9 items-center gap-2 text-sm">
-                  <span className="min-w-0 flex-1">
-                    {item.quantity} × {item.name}
-                  </span>
-                  {person.is_me && open && (
-                    <>
-                      <button type="button" disabled={busy} aria-label={`One less ${item.name}`} onClick={() => void change(item.dish_id, item.quantity - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white hover:bg-steel disabled:opacity-50">
-                        <Minus aria-hidden="true" className="h-3.5 w-3.5" />
-                      </button>
-                      <button type="button" disabled={busy} aria-label={`One more ${item.name}`} onClick={() => void change(item.dish_id, item.quantity + 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white hover:bg-steel disabled:opacity-50">
-                        <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                      </button>
-                    </>
-                  )}
-                  <span className="font-bold">{rupees(item.line_total)}</span>
-                </li>
-              ))}
-            </ul>
+
+        {group.people.length === 0 ? (
+          <div className="mnc-shadow-sm rounded-2xl border border-line bg-white p-5 text-sm text-soft">
+            Nobody has added a dish yet.
           </div>
-        ))}
-        <p className="num mt-3 flex items-baseline justify-between border-t border-line pt-3">
-          <span className="text-sm font-semibold">Total</span>
-          <strong className="sign text-2xl">{rupees(group.total_amount)}</strong>
-        </p>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {group.people.map((person, i) => (
+              <div key={i} className="mnc-card flex flex-col rounded-2xl border border-line bg-white p-4 sm:p-5">
+                <p className="flex items-center gap-2.5 text-sm font-bold text-ink">
+                  <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-obsidian text-xs font-bold text-white uppercase">
+                    {person.name[0]}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{person.is_me ? "You" : person.name}</span>
+                  <span className="rounded-full bg-jain-bg px-2 py-0.5 text-[0.68rem] font-bold text-jain">
+                    {person.items.length} {person.items.length === 1 ? "item" : "items"}
+                  </span>
+                </p>
+                <ul className="mt-3 flex-1 divide-y divide-dashed divide-line border-t border-line">
+                  {person.items.map((item) => (
+                    <li key={item.dish_id} className="num flex min-h-10 items-center gap-2 py-2 text-sm">
+                      <span className="min-w-0 flex-1">
+                        {item.quantity} × {item.name}
+                      </span>
+                      {person.is_me && open && (
+                        <>
+                          <button type="button" disabled={busy} aria-label={`One less ${item.name}`} onClick={() => void change(item.dish_id, item.quantity - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white hover:bg-steel disabled:opacity-50">
+                            <Minus aria-hidden="true" className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" disabled={busy} aria-label={`One more ${item.name}`} onClick={() => void change(item.dish_id, item.quantity + 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white hover:bg-steel disabled:opacity-50">
+                            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                      <span className="font-bold">{rupees(item.line_total)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="num mt-2 flex items-baseline justify-between border-t border-line pt-2.5 text-sm">
+                  <span className="text-soft">Subtotal</span>
+                  <strong className="font-extrabold text-ink">{rupees(person.items.reduce((sum, x) => sum + x.line_total, 0))}</strong>
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -220,7 +244,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
         </div>
       )}
       {group.can_finish && (
-        <div className="mt-4">
+        <div className="mt-5">
           <button type="button" disabled={busy || group.people.length === 0} onClick={() => void finish()} className={`${primaryButton} w-full sm:w-auto`}>
             Close and move to my cart
           </button>
@@ -232,10 +256,10 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
       {!group.is_host && !open && <p className="mt-4 text-sm font-medium">{group.host_name} reviews and places the order.</p>}
 
       {open && menu && (
-        <div className="mt-8 rounded-2xl border border-line bg-white p-4 shadow-xs sm:p-6">
+        <div className="mnc-card mt-8 rounded-2xl border border-line bg-white p-4 sm:p-6">
           <h3 className="sign text-xl">Add your dishes</h3>
           {menu.filtered_out_count > 0 && (
-            <p className="mt-1 text-xs text-soft">{menu.filtered_out_count} dishes are hidden because they do not fit your food rules or the host's.</p>
+            <p className="mt-1 text-xs text-soft">{menu.filtered_out_count} dishes are hidden because they do not fit your food rules or the host&apos;s.</p>
           )}
           <input type="search" aria-label="Search this menu" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} mt-3`} />
           <ul className="mt-3 divide-y divide-line border-t border-line">

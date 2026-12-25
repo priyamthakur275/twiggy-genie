@@ -151,7 +151,7 @@ it("requires authentication on POST /api/voice/speak", async () => {
   expect(res.status).toBe(401);
 });
 
-it("rejects empty or too-long text on POST /api/voice/speak with 400", async () => {
+it("rejects empty or symbols-only text on POST /api/voice/speak with 400", async () => {
   const emptyRes = await request(app)
     .post("/api/voice/speak")
     .set("Authorization", `Bearer ${token}`)
@@ -164,13 +164,56 @@ it("rejects empty or too-long text on POST /api/voice/speak with 400", async () 
     .set("Authorization", `Bearer ${token}`)
     .send({ text: "*** https://example.com 😋 ***", lang: "en-IN" });
   expect(symbolsOnly.status).toBe(400);
+});
 
-  const tooLong = await request(app)
-    .post("/api/voice/speak")
-    .set("Authorization", `Bearer ${token}`)
-    .send({ text: "a".repeat(501), lang: "en-IN" });
-  expect(tooLong.status).toBe(400);
-  expect(tooLong.body.error).toBe("VALIDATION_ERROR");
+it("strips markdown and caps speech text at 500 chars before calling gemini-2.5-flash-preview-tts", async () => {
+  const fakeWav = Buffer.from("RIFFfakewavdata");
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: "audio/wav",
+                    data: fakeWav.toString("base64"),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    )
+  );
+  try {
+    const longText = `**Intro** https://example.com 😋 ` + "crispy dosa ".repeat(80);
+    const res = await request(app)
+      .post("/api/voice/speak")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: longText, lang: "en-IN" })
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (c: Buffer) => chunks.push(c));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    const sentUrl = String(fetchSpy.mock.calls[0]?.[0]);
+    expect(sentUrl).toContain("gemini-2.5-flash-preview-tts");
+    const sentBody = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
+    const spokenText = String(sentBody.contents[0].parts[0].text);
+    expect(spokenText.length).toBeLessThanOrEqual(500);
+    expect(spokenText).not.toContain("**");
+    expect(spokenText).not.toContain("https://");
+    expect(sentBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Aoede");
+  } finally {
+    fetchSpy.mockRestore();
+  }
 });
 
 it("synthesizes WAV audio cleanly with voice Aoede on POST /api/voice/speak", async () => {
@@ -256,15 +299,20 @@ it("wraps raw PCM16 responses in a valid RIFF/WAVE header", async () => {
       });
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("audio/wav");
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.headers["x-voice-provider"]).toBe("gemini-tts");
     expect(res.body.subarray(0, 4).toString("ascii")).toBe("RIFF");
     expect(res.body.subarray(8, 12).toString("ascii")).toBe("WAVE");
+    expect(res.body.subarray(12, 16).toString("ascii")).toBe("fmt ");
+    expect(res.body.subarray(36, 40).toString("ascii")).toBe("data");
+    expect(res.body.length).toBe(44 + rawPcm.length);
     expect(res.body.length).toBe(pcm16ToWav(rawPcm, 24000, 1).length);
   } finally {
     fetchSpy.mockRestore();
   }
 });
 
-it("returns 503 cleanly when Gemini TTS errors or times out without leaking secrets", async () => {
+it("returns 503 with fallback:true cleanly when Gemini TTS errors or times out without leaking secrets", async () => {
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("AIzaSECRETKEY999 timeout"));
   try {
     const res = await request(app)
@@ -273,6 +321,7 @@ it("returns 503 cleanly when Gemini TTS errors or times out without leaking secr
       .send({ text: "Hello from Genie", lang: "en-IN" });
     expect(res.status).toBe(503);
     expect(res.body.error).toBe("TTS_UNAVAILABLE");
+    expect(res.body.fallback).toBe(true);
     expect(JSON.stringify(res.body)).not.toContain("AIzaSECRETKEY999");
   } finally {
     fetchSpy.mockRestore();

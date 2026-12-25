@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Activity, AlertTriangle, Check, Copy, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Activity, AlertTriangle, Check, Copy, Eye, EyeOff, KeyRound, LoaderCircle, ShieldCheck } from "lucide-react";
 import { api, ApiError, type McpToken, type McpVerifyResult } from "../api";
 import { chip, Notice, primaryButton, quietButton } from "./ui";
 
@@ -7,7 +7,7 @@ const KINDS = {
   reads: ["Read-only", "bg-steel text-soft"],
   cart: ["Cart write", "bg-leaf-pale text-leaf"],
   summary: ["Preview", "bg-blue-50 text-blue-800"],
-  yes: ["Requires yes", "bg-ink text-white"],
+  yes: ["Requires yes", "bg-obsidian text-white"],
   order: ["Order write", "bg-leaf-pale text-leaf"],
 } as const;
 
@@ -25,12 +25,11 @@ const TOOLS: Array<[name: string, does: string, kind: keyof typeof KINDS]> = [
 
 const EXPECTED_TOOLS = TOOLS.map(([name]) => name);
 const PLACEHOLDER_TOKEN = "<YOUR_TOKEN>";
-const CLIENTS = ["Claude Desktop", "Cursor", "Another assistant"] as const;
+const CLIENTS = ["Claude Desktop", "Cursor", "Custom"] as const;
 const EXPIRY_OPTIONS = [1, 7, 30] as const;
 
 function copyLabelFor(client: (typeof CLIENTS)[number], withRealToken: boolean) {
-  const base =
-    client === "Another assistant" ? "Copy setup details" : `Copy ${client} config`;
+  const base = client === "Custom" ? "Copy setup details" : `Copy ${client} config`;
   return withRealToken ? `${base} (with token)` : base;
 }
 
@@ -76,17 +75,51 @@ function setupFor(client: (typeof CLIENTS)[number], url: string, token: string) 
 const WHERE: Record<(typeof CLIENTS)[number], string> = {
   "Claude Desktop": "Open Settings, then Developer, then Edit Config. Paste this, save the file, and restart Claude Desktop. It needs Node.js.",
   Cursor: "Paste this into the file ~/.cursor/mcp.json and restart Cursor.",
-  "Another assistant": "Use these details in any assistant that supports MCP over Streamable HTTP.",
+  Custom: "Use these details in any assistant that supports MCP over Streamable HTTP.",
 };
 
 /** Only what really happened. Update a line here only after a real try. */
 const TRIED: Record<(typeof CLIENTS)[number], string> = {
   "Claude Desktop": "Tested: a complete order was placed from Claude Desktop on 23 December 2026.",
   Cursor: "Not tested yet: this follows the format in Cursor's documentation, but nobody has ordered from Cursor.",
-  "Another assistant": "Tested with the official Python MCP client. Other assistants have not been tried.",
+  Custom: "Tested with the official Python MCP client. Other assistants have not been tried.",
 };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+/** Lightweight JSON syntax tinting (zero external highlighter deps, safe React spans). */
+function JsonHighlight({ code }: { code: string }) {
+  return (
+    <>
+      {code.split("\n").map((line, i) => {
+        const keyVal = line.match(/^(\s*)("[^"]+")(\s*:\s*)(.*)$/);
+        if (!keyVal) {
+          const strOnly = line.match(/^(\s*)("[^"]+")(,?)$/);
+          if (strOnly) {
+            return (
+              <div key={i}>
+                {strOnly[1]}
+                <span className="text-amber-300">{strOnly[2]}</span>
+                {strOnly[3]}
+              </div>
+            );
+          }
+          return <div key={i} className="text-stone-300">{line}</div>;
+        }
+        const [, indent, key, colon, rest] = keyVal;
+        const isString = /^"/.test(rest ?? "");
+        return (
+          <div key={i}>
+            {indent}
+            <span className="text-sky-300">{key}</span>
+            <span className="text-stone-400">{colon}</span>
+            <span className={isString ? "text-emerald-300" : "text-stone-200"}>{rest}</span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
 export function ConnectPanel() {
   const [client, setClient] = useState<(typeof CLIENTS)[number]>("Claude Desktop");
@@ -127,12 +160,10 @@ export function ConnectPanel() {
 
   const url = `${window.location.origin}/mcp`;
   const useRealToken = Boolean(token && visible);
-  // Always keep a safe <YOUR_TOKEN> placeholder unless the user explicitly clicks Reveal token.
   const shownToken = useRealToken ? token! : PLACEHOLDER_TOKEN;
 
   function announceCopy(target: "url" | "config", ok: boolean) {
     const base = ok ? "Copied" : "Copy failed";
-    // Append a no-break space when repeating so VoiceOver re-announces the status.
     const message = base === lastAnnounced.current ? `${base}\u00A0` : base;
     lastAnnounced.current = message;
     if (target === "url") {
@@ -200,95 +231,209 @@ export function ConnectPanel() {
   const verifiedTools = new Set(verification?.ok ? verification.tools : []);
   const missingTools = verification?.ok ? EXPECTED_TOOLS.filter((t) => !verifiedTools.has(t)) : [];
   const allVerified = Boolean(verification?.ok && missingTools.length === 0 && verification.tools.length === EXPECTED_TOOLS.length);
+  const setupCode = setupFor(client, url, shownToken);
 
-  const step = "num flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink text-sm font-extrabold text-white";
   return (
-    <section aria-labelledby="connect-title" className="mx-auto max-w-5xl">
-      <p className="text-xs font-bold tracking-wider text-leaf uppercase">Developer Docs · Streamable HTTP MCP</p>
+    <section aria-labelledby="connect-title" className="mx-auto max-w-6xl">
+      <p className="micro-label text-leaf">Developer Docs · Streamable HTTP MCP</p>
       <h2 id="connect-title" className="sign mt-1.5 max-w-[22ch] text-2xl sm:text-[2.4rem]">
         Order from your own assistant
       </h2>
-      <p className="mt-2.5 max-w-[62ch] text-base text-soft">
+      <p className="mt-2.5 max-w-[64ch] text-base text-soft">
         Twiggy exposes a stateless MCP server over Streamable HTTP. Claude Desktop, Cursor, and custom agents share the exact same menus, cart, and server-side safety guardrails as Genie.
       </p>
 
-      <div className="mnc-shadow-sm mt-5 space-y-3 rounded-2xl border border-line bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="font-semibold">MCP URL</span>
-          <code id="mcp-endpoint-url" className="min-w-0 flex-1 break-all font-medium">
-            {url}
-          </code>
-          <span className="text-[0.95rem] text-soft">Streamable HTTP, bearer token auth</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => void copyUrl()} className={quietButton}>
-            {urlCopied === "copied" ? <Check aria-hidden="true" className="h-4 w-4 text-veg" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
-            Copy MCP URL
-          </button>
-          <span role="status" className={`min-w-0 text-[0.95rem] font-semibold ${urlCopied === "failed" ? "text-chilli" : "text-veg"}`}>
-            {urlNotice}
-          </span>
-          <button
-            type="button"
-            onClick={() => void verifyEndpoint()}
-            disabled={verifying}
-            className={`${primaryButton} sm:ml-auto`}
-          >
-            {verifying ? (
-              <LoaderCircle aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
-            ) : (
-              <Activity aria-hidden="true" className="h-4 w-4" />
-            )}
-            {verifying ? "Checking /mcp…" : "Verify /mcp endpoint"}
-          </button>
-        </div>
-        {verification && (
-          <div
-            role={verification.ok && missingTools.length === 0 ? "status" : "alert"}
-            className={`rounded-xl border-l-4 px-3.5 py-2.5 text-[0.95rem] ${
-              allVerified
-                ? "border-veg bg-leaf-pale/60 text-ink"
-                : "border-chilli bg-red-50 text-red-950"
-            }`}
-          >
-            {allVerified ? (
-              <p className="num flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
-                <span className="inline-flex items-center gap-1.5 text-veg">
-                  <Check aria-hidden="true" className="h-4 w-4" strokeWidth={3} />
-                  /mcp reachable — {verification.tools.length} of {EXPECTED_TOOLS.length} tools verified
-                </span>
-                <span className="font-normal text-soft">HTTP {verification.status} in {verification.latency_ms} ms</span>
-              </p>
-            ) : verification.ok ? (
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-                <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-chilli" />
-                Found {verification.tools.length} tools; missing: {missingTools.join(", ")}.
-              </p>
-            ) : (
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-                <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-chilli" />
-                {verification.error ?? "Could not verify /mcp endpoint."}
-              </p>
-            )}
+      {/* Vercel × Linear 2-column Bento */}
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
+        {/* Left: Obsidian #121110 Terminal Card */}
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-terminal text-stone-100 shadow-[0_20px_50px_-12px_rgba(20,17,15,0.45)] ring-1 ring-inset ring-white/[0.06]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span aria-hidden="true" className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-red-500/85" />
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400/85" />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/85" />
+              </span>
+              <span className="micro-label text-stone-300">Live MCP Endpoint</span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[0.68rem] font-semibold text-emerald-300">
+              <span aria-hidden="true" className="pulse-live h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Streamable HTTP
+            </span>
           </div>
-        )}
-      </div>
 
-      <ol className="mt-8 space-y-9">
-        <li className="flex gap-4">
-          <span aria-hidden="true" className={step}>1</span>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-xl leading-10 font-bold">Create a token</h3>
-            <p className="max-w-[62ch] text-soft">It works like a password for your account. Anyone who has it can order as you, so do not share it.</p>
+          <div className="space-y-4 p-4 sm:p-5">
+            {/* Fix #4: Single-line horizontally scrollable URL — NEVER wraps mid-word on 320px/375px */}
+            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5">
+              <div
+                tabIndex={0}
+                aria-label="MCP endpoint URL"
+                className="no-bar min-w-0 flex-1 overflow-x-auto rounded"
+              >
+                <code id="mcp-endpoint-url" className="block whitespace-nowrap font-mono text-xs font-medium text-emerald-300 sm:text-sm">
+                  {url}
+                </code>
+              </div>
+              <button
+                type="button"
+                onClick={() => void copyUrl()}
+                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-white hover:bg-white/15"
+              >
+                {urlCopied === "copied" ? <Check aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" /> : <Copy aria-hidden="true" className="h-3.5 w-3.5" />}
+                Copy MCP URL
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void verifyEndpoint()}
+                disabled={verifying}
+                className={primaryButton}
+              >
+                {verifying ? (
+                  <LoaderCircle aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+                ) : (
+                  <Activity aria-hidden="true" className="h-4 w-4" />
+                )}
+                {verifying ? "Checking /mcp…" : "Verify /mcp endpoint"}
+              </button>
+              <span role="status" className={`min-w-0 text-sm font-semibold ${urlCopied === "failed" ? "text-red-300" : "text-emerald-300"}`}>
+                {urlNotice}
+              </span>
+            </div>
+
+            {verification && (
+              <div
+                role={verification.ok && missingTools.length === 0 ? "status" : "alert"}
+                className={`rounded-xl border px-3.5 py-2.5 text-sm ${
+                  allVerified
+                    ? "border-emerald-400/35 bg-emerald-950/45 text-emerald-100"
+                    : "border-red-400/35 bg-red-950/50 text-red-100"
+                }`}
+              >
+                {allVerified ? (
+                  <p className="num flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                    <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                      <Check aria-hidden="true" className="h-4 w-4" strokeWidth={3} />
+                      /mcp reachable — {verification.tools.length} of {EXPECTED_TOOLS.length} tools verified
+                    </span>
+                    <span className="font-mono text-xs text-stone-300">HTTP {verification.status} · {verification.latency_ms} ms</span>
+                  </p>
+                ) : verification.ok ? (
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                    <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-red-300" />
+                    Found {verification.tools.length} tools; missing: {missingTools.join(", ")}.
+                  </p>
+                ) : (
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                    <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-red-300" />
+                    {verification.error ?? "Could not verify /mcp endpoint."}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Segmented client tabs */}
+            <div className="border-t border-white/10 pt-4">
+              <div role="group" aria-label="Your assistant" className="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1">
+                {CLIENTS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={client === name}
+                    onClick={() => {
+                      setClient(name);
+                      setConfigCopied("idle");
+                      setConfigNotice("");
+                    }}
+                    className={`min-h-9 rounded-lg px-3 text-xs font-semibold sm:text-sm ${
+                      client === name
+                        ? "bg-white text-obsidian shadow-xs"
+                        : "text-stone-300 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+
+              <p className="mt-3 text-sm text-stone-200">{WHERE[client]}</p>
+              <p className="mt-1 text-xs text-stone-300/90">{TRIED[client]}</p>
+
+              <div className="mt-3 overflow-hidden rounded-xl border border-white/10 bg-black/40">
+                <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2 text-xs font-medium text-stone-300">
+                  <span className="font-mono">
+                    {client === "Custom" ? "HTTP Streamable Config" : client === "Cursor" ? "~/.cursor/mcp.json" : "claude_desktop_config.json"}
+                  </span>
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-stone-200 uppercase">
+                    {client === "Custom" ? "HTTP" : "JSON"}
+                  </span>
+                </div>
+                <pre tabIndex={0} aria-label={`Setup for ${client}`} className="overflow-x-auto p-4 font-mono text-xs leading-relaxed sm:text-sm">
+                  {client === "Custom" ? <span className="text-emerald-200">{setupCode}</span> : <JsonHighlight code={setupCode} />}
+                </pre>
+              </div>
+
+              {token && !visible && (
+                <p className="mt-2 text-xs text-stone-300">
+                  Token is hidden. Copy uses <code className="text-amber-300">{PLACEHOLDER_TOKEN}</code> unless you click Reveal token.
+                </p>
+              )}
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void copyConfig()}
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-sm font-semibold text-white hover:bg-white/15"
+                >
+                  {configCopied === "copied" ? <Check aria-hidden="true" className="h-4 w-4 text-emerald-400" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+                  {copyLabelFor(client, useRealToken)}
+                </button>
+                {token && (
+                  <button
+                    type="button"
+                    aria-pressed={visible}
+                    onClick={() => setVisible(!visible)}
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-transparent px-3.5 text-sm font-semibold text-stone-200 hover:bg-white/10 hover:text-white"
+                  >
+                    {visible ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
+                    {visible ? "Hide token" : "Reveal token"}
+                  </button>
+                )}
+                <span role="status" className={`min-w-0 text-sm font-semibold ${configCopied === "failed" ? "text-red-300" : "text-emerald-300"}`}>
+                  {configNotice}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Pure-White Personal Bearer Token Vault */}
+        <div className="min-w-0 space-y-5">
+          <div className="mnc-card rounded-2xl border border-line bg-white p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-leaf-pale text-leaf">
+                <KeyRound aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="micro-label text-muted">Bearer Token Vault</p>
+                <h3 className="sign mt-0.5 text-xl text-ink">Create a token</h3>
+              </div>
+            </div>
+            <p className="mt-3 text-sm text-soft">
+              It works like a password for your account. Anyone who has it can order as you, so do not share it.
+            </p>
+
             {token ? (
-              <p className="mt-3 flex items-center gap-2 font-semibold text-veg">
-                <Check aria-hidden="true" className="h-5 w-5" strokeWidth={3} />
-                Your token is in the setup below. It is shown only now, so copy it before you leave this page.
+              <p className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-jain-bg px-3.5 py-2.5 text-sm font-semibold text-jain">
+                <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={3} />
+                Your token is in the setup on the left. It is shown only once, so copy it before you leave this page.
               </p>
             ) : (
-              <div className="mt-3 space-y-3">
+              <div className="mt-4 space-y-3">
                 <div>
-                  <p className="mb-1.5 text-[0.95rem] font-semibold">How long should it work?</p>
+                  <p className="mb-1.5 text-sm font-semibold text-ink">How long should it work?</p>
                   <div role="group" aria-label="How long should it work?" className="flex flex-wrap gap-2">
                     {EXPIRY_OPTIONS.map((option) => (
                       <button
@@ -303,128 +448,107 @@ export function ConnectPanel() {
                     ))}
                   </div>
                 </div>
-                <button type="button" onClick={() => void createToken()} className={primaryButton}>
+                <button type="button" onClick={() => void createToken()} className={`${primaryButton} w-full sm:w-auto`}>
                   Create a token
                 </button>
               </div>
             )}
-          </div>
-        </li>
-        <li className="flex gap-4">
-          <span aria-hidden="true" className={step}>2</span>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-xl leading-10 font-bold">Add Twiggy to your assistant</h3>
-            <div role="group" aria-label="Your assistant" className="mt-1 flex flex-wrap gap-2">
-              {CLIENTS.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={client === name}
-                  onClick={() => {
-                    setClient(name);
-                    setConfigCopied("idle");
-                    setConfigNotice("");
-                  }}
-                  className={chip(client === name)}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-            <p className="mt-3 max-w-[62ch]">{WHERE[client]}</p>
-            <p className="mt-1.5 max-w-[62ch] text-soft">{TRIED[client]}</p>
-            <div className="mt-3 overflow-hidden rounded-xl border border-stone-800 bg-charcoal">
-              <div className="flex items-center justify-between border-b border-stone-800 bg-black/25 px-4 py-2 text-xs font-medium text-stone-400">
-                <span>{client === "Another assistant" ? "HTTP Streamable Config" : client === "Cursor" ? "~/.cursor/mcp.json" : "claude_desktop_config.json"}</span>
-                <span className="rounded bg-stone-800 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-stone-300 uppercase">
-                  {client === "Another assistant" ? "HTTP" : "JSON"}
-                </span>
-              </div>
-              <pre tabIndex={0} aria-label={`Setup for ${client}`} className="overflow-x-auto p-4 font-mono text-sm leading-relaxed text-stone-100">
-                {setupFor(client, url, shownToken)}
-              </pre>
-            </div>
-            {token && !visible && (
-              <p className="mt-2 text-[0.95rem] text-soft">
-                Token is hidden. Copy uses <code>{PLACEHOLDER_TOKEN}</code> unless you click Reveal token.
-              </p>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => void copyConfig()} className={quietButton}>
-                {configCopied === "copied" ? <Check aria-hidden="true" className="h-4 w-4 text-veg" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
-                {copyLabelFor(client, useRealToken)}
-              </button>
-              <span role="status" className={`min-w-0 text-[0.95rem] font-semibold ${configCopied === "failed" ? "text-chilli" : "text-veg"}`}>
-                {configNotice}
-              </span>
-              {token && (
-                <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)} className={quietButton}>
-                  {visible ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
-                  {visible ? "Hide token" : "Reveal token"}
-                </button>
-              )}
-            </div>
+
             {error && (
-              <div className="mt-3">
+              <div className="mt-4">
                 <Notice tone="error">{error}</Notice>
               </div>
             )}
+
+            {tokens.length > 0 && (
+              <div className="mt-6 border-t border-line pt-5">
+                <h4 className="text-sm font-bold text-ink">Your tokens</h4>
+                <p className="mt-0.5 text-xs text-soft">Cancel one, and the assistant that has it loses access at once.</p>
+                <ul aria-label="Your tokens" className="mt-3 divide-y divide-line rounded-xl border border-line bg-ivory/60 px-3.5">
+                  {tokens.map((t) => (
+                    <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-ink">Made on {day(t.created_at)}</span>
+                        <span className="num text-xs text-soft">
+                          {t.last_used_at ? `Last used ${day(t.last_used_at)}` : "Not used yet"}
+                          {t.expires_at && ` · expires ${day(t.expires_at)}`}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Cancel the token made on ${day(t.created_at)}`}
+                        onClick={() => void cancelToken(t.id)}
+                        className="min-h-10 shrink-0 rounded-lg border border-chilli/40 bg-white px-3 text-sm font-semibold text-chilli hover:border-chilli hover:bg-red-50"
+                      >
+                        Cancel
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
-        </li>
-        <li className="flex gap-4">
-          <span aria-hidden="true" className={step}>3</span>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-xl leading-10 font-bold">Ask for food</h3>
-            <p className="max-w-[62ch]">
-              For example: “Using Twiggy, find me a dosa under ₹300 and show me the order summary.” Nothing is ordered until you say yes, and the order shows up here too.
+
+          <div className="mnc-shadow-sm rounded-2xl border border-line bg-white p-5">
+            <p className="flex items-center gap-2 text-sm font-bold text-ink">
+              <ShieldCheck aria-hidden="true" className="h-4 w-4 text-rating" />
+              Try asking your assistant
+            </p>
+            <p className="mt-2 rounded-xl border border-line bg-ivory px-3.5 py-2.5 text-sm text-ink">
+              “Using Twiggy, find me a dosa under ₹300 and show me the order summary.”
+            </p>
+            <p className="mt-2 text-xs text-soft">
+              Nothing is ordered until you say yes, and the order shows up here too.
             </p>
           </div>
-        </li>
-      </ol>
+        </div>
+      </div>
 
-      {tokens.length > 0 && (
-        <>
-          <h3 className="sign mt-12 text-2xl">Your tokens</h3>
-          <p className="mt-1 text-soft">Cancel one, and the assistant that has it loses access at once.</p>
-        <ul aria-label="Your tokens" className="mt-3 divide-y divide-line rounded-xl border border-line bg-white px-4">
-          {tokens.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-4 py-2">
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">Made on {day(t.created_at)}</span>
-                <span className="text-[0.95rem] text-soft">
-                  {t.last_used_at ? `Last used on ${day(t.last_used_at)}` : "Not used yet"}
-                  {t.expires_at && `, stops working on ${day(t.expires_at)}`}
-                </span>
-              </span>
-              <button type="button" aria-label={`Cancel the token made on ${day(t.created_at)}`} onClick={() => void cancelToken(t.id)} className="min-h-11 shrink-0 rounded-lg border border-chilli/50 bg-white px-4 font-semibold text-chilli hover:border-chilli hover:bg-red-50">
-                Cancel
-              </button>
-            </li>
-          ))}
-        </ul>
-        </>
-      )}
-      <h3 className="sign mt-12 text-2xl">What your assistant can do</h3>
-      <p className="mt-1 text-soft">Eight tools. The server checks each call, whatever the assistant says.</p>
-      <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-        {TOOLS.map(([name, does, kind]) => (
-          <div key={name} className="mnc-shadow-sm rounded-xl border border-line bg-white px-4 py-3.5 transition-colors hover:border-slate-300">
-            <dt className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <span className="inline-flex items-center gap-1.5">
-                <code className="rounded-md bg-[#F6F7F9] px-1.5 py-0.5 text-[0.85rem] font-bold text-ink">{name}</code>
-                {verifiedTools.has(name) && (
-                  <span className="inline-flex items-center gap-0.5 rounded-full bg-jain-bg px-2 text-xs leading-5 font-bold text-jain">
-                    <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
-                    Live
-                  </span>
-                )}
-              </span>
-              <span className={`rounded-full px-2.5 text-xs leading-6 font-semibold ${KINDS[kind][1]}`}>{KINDS[kind][0]}</span>
-            </dt>
-            <dd className="mt-1.5 text-sm text-soft">{does}</dd>
+      {/* 8 of 8 MCP Tools Live 2×4 Bento Matrix */}
+      <div className="mt-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 className="sign text-2xl">8 MCP Tools</h3>
+            <p className="mt-1 text-sm text-soft">The server checks every call, whatever the assistant says.</p>
           </div>
-        ))}
-      </dl>
+          {allVerified && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-jain-bg px-3 py-1 text-xs font-bold text-jain">
+              <span aria-hidden="true" className="pulse-live h-2 w-2 rounded-full bg-emerald-500" />
+              8 of 8 MCP Tools Live
+            </span>
+          )}
+        </div>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {TOOLS.map(([name, does, kind]) => {
+            const isLive = verifiedTools.has(name);
+            return (
+              <div key={name} className="mnc-shadow-sm flex flex-col rounded-2xl border border-line bg-white p-4 transition-colors hover:border-stone-300">
+                <dt className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className={`h-2 w-2 shrink-0 rounded-full ${isLive ? "bg-emerald-500" : "bg-stone-300"}`}
+                    />
+                    <code className="rounded-md bg-steel px-1.5 py-0.5 font-mono text-xs font-bold text-ink">{name}</code>
+                  </span>
+                  {isLive && (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-jain-bg px-2 text-[0.68rem] leading-5 font-bold text-jain">
+                      <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
+                      Live
+                    </span>
+                  )}
+                </dt>
+                <dd className="mt-2 flex flex-1 flex-col justify-between gap-2.5 text-xs leading-relaxed text-soft">
+                  <span>{does}</span>
+                  <span className={`w-fit rounded-full px-2.5 text-[0.68rem] leading-5 font-semibold ${KINDS[kind][1]}`}>
+                    {KINDS[kind][0]}
+                  </span>
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </div>
     </section>
   );
 }

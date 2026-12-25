@@ -3,7 +3,7 @@ import { MapPin, Mic, Search, ShoppingBag } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import type { CartData } from "../api";
 import { TwiggyLogo } from "./TwiggyLogo";
-import { allergenName, DIET_NAMES, page, rupees } from "./ui";
+import { allergenName, DIET_NAMES, rupees } from "./ui";
 
 interface HeaderProps {
   name: string;
@@ -29,8 +29,8 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white/[0.94] text-ink backdrop-blur-md">
-      <div className={`${page} flex h-16 items-center gap-2 xl:gap-3`}>
+    <header className="sticky top-0 z-20 border-b border-line bg-white/95 text-ink backdrop-blur-md">
+      <div className="mx-auto flex h-16 w-full max-w-[88rem] items-center gap-2 px-4 sm:px-6 lg:px-8 xl:gap-3">
         <h1 className="shrink-0">
           <button
             type="button"
@@ -46,25 +46,25 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
           onClick={onOpenProfile}
           title={profile.address}
           aria-label={`Delivering to ${profile.city}, ${profile.address}. Change`}
-          className="ml-1 hidden min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-[#F6F7F9] px-3 text-left text-xs font-semibold text-ink hover:border-ink/25 xl:flex"
+          className="ml-1 hidden min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-steel px-3 text-left text-xs font-semibold text-ink hover:border-ink/25 xl:flex"
         >
           <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-leaf" />
           <span className="whitespace-nowrap">{profile.city}</span>
         </button>
 
-        {/* Center wide pill search bar (desktop XL+ so laptop 1024-1100px never overflows) */}
+        {/* Center wide non-clipping search input (desktop XL+ so 1024-1100px laptop nav stays crisp) */}
         <form
           role="search"
           onSubmit={handleSearchSubmit}
-          className="mx-auto hidden min-w-0 max-w-md flex-1 items-center gap-1.5 rounded-full border border-line bg-[#F6F7F9] py-0.5 pr-1 pl-3.5 focus-within:border-leaf focus-within:bg-white focus-within:ring-2 focus-within:ring-leaf/15 xl:flex"
+          className="mx-auto hidden min-w-0 max-w-lg flex-1 items-center gap-1.5 rounded-full border border-line bg-steel py-0.5 pr-1 pl-3.5 focus-within:border-leaf focus-within:bg-white focus-within:ring-2 focus-within:ring-leaf/15 xl:flex"
         >
           <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-soft" />
           <input
             type="search"
-            aria-label="Search dosa, biryani, or ask Genie"
+            aria-label="Search dishes or restaurants"
             value={navQuery}
             onChange={(e) => setNavQuery(e.target.value)}
-            placeholder="Search dosa, biryani, or ask Genie…"
+            placeholder="Search dishes or restaurants..."
             className="min-h-9 min-w-0 flex-1 bg-transparent text-sm text-ink !shadow-none !outline-none placeholder:text-soft"
           />
           <button
@@ -84,7 +84,7 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
               type="button"
               aria-current={active ? "page" : undefined}
               onClick={() => onGo(id)}
-              className={`inline-flex shrink-0 items-center whitespace-nowrap border-b-[2.5px] px-2.5 pt-0.5 text-[0.9rem] font-semibold ${
+              className={`inline-flex shrink-0 items-center whitespace-nowrap border-b-[2.5px] px-2 pt-0.5 text-[0.9rem] font-semibold ${
                 active ? "border-leaf text-ink" : "border-transparent text-soft hover:text-ink"
               }`}
             >
@@ -134,7 +134,7 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
           </span>
           <span
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-charcoal text-sm font-bold text-white uppercase ring-2 ring-line"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-obsidian text-sm font-bold text-white uppercase ring-2 ring-line"
           >
             {name[0]}
           </span>

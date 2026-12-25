@@ -17,10 +17,10 @@ import { DishTile } from "./DishRow";
 import { Genie } from "./Genie";
 import { OrderSummary } from "./OrderSummary";
 import { OrderTrack } from "./OrderTrack";
-import { Notice, quietButton, RichText, rupees } from "./ui";
+import { Notice, quietButton, RichText, rupees, VoiceEqualizer } from "./ui";
 
 interface ChatPanelProps {
-  /** Beside another page, in a narrow panel that can be closed. */
+  /** Beside another page, in a narrow floating dock that can be closed. */
   beside: boolean;
   onClose: () => void;
   onFullPage: () => void;
@@ -112,32 +112,35 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
           <li key={t.id} className="max-w-full has-[details[open]]:w-full">
             <details className="group">
               <summary
-                className={`flex min-h-8 w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium shadow-2xs hover:border-leaf hover:text-ink [&::-webkit-details-marker]:hidden sm:text-[0.85rem] ${
-                  t.is_error && !noOrdersYet ? "border-chilli/40 bg-red-50 text-red-950" : "border-line bg-white text-soft"
+                className={`flex min-h-8 w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium hover:border-white/30 [&::-webkit-details-marker]:hidden ${
+                  t.is_error && !noOrdersYet
+                    ? "border-red-400/40 bg-red-950/60 text-red-100"
+                    : "border-white/15 bg-white/[0.07] text-stone-100"
                 }`}
               >
                 {running ? (
-                  <span aria-hidden="true" className="working h-2 w-2 shrink-0 rounded-full bg-leaf ring-2 ring-leaf-pale" />
+                  <span aria-hidden="true" className="working h-2 w-2 shrink-0 rounded-full bg-orange-400 ring-2 ring-orange-400/30" />
                 ) : t.is_error && !noOrdersYet ? (
-                  <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-chilli" />
+                  <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-red-300" />
                 ) : (
-                  <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-rating" strokeWidth={2.75} />
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-emerald-400" strokeWidth={2.75} />
                 )}
                 <span className="min-w-0 truncate">{label}</span>
-                {/* The name of the MCP tool, where there is room. It is always in the details below. */}
-                <code className="hidden shrink-0 rounded bg-steel px-1.5 py-0.5 text-[0.72rem] text-ink @lg:inline">{t.name}</code>
+                <code className="hidden shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.7rem] text-stone-200 @lg:inline">
+                  {t.name}
+                </code>
                 {t.ms !== undefined && (
-                  <span className="num shrink-0 rounded bg-steel px-1.5 py-0.5 text-[0.72rem] font-semibold text-soft">
+                  <span className="num shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold text-stone-200">
                     {t.ms < 100 ? "under 0.1" : (t.ms / 1000).toFixed(1)} s
                   </span>
                 )}
-                <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 group-open:rotate-180" />
+                <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-stone-300 group-open:rotate-180" />
               </summary>
-              <div className="my-1.5 rounded-lg border border-line bg-steel p-3">
-                <p className="text-sm">
-                  MCP tool <code className="font-semibold">{t.name}</code>
+              <div className="my-1.5 rounded-xl border border-white/10 bg-terminal p-3 text-stone-100">
+                <p className="text-xs text-stone-300">
+                  MCP tool <code className="font-mono font-semibold text-emerald-300">{t.name}</code>
                 </p>
-                <pre className="mt-1.5 max-h-52 overflow-auto text-xs leading-relaxed">
+                <pre className="mt-1.5 max-h-52 overflow-auto font-mono text-xs leading-relaxed text-stone-200">
                   {JSON.stringify({ sent: t.args, received: t.data }, null, 2)}
                 </pre>
               </div>
@@ -174,7 +177,7 @@ function nextSteps(trace: ToolTraceItem[]): string[] {
   return [];
 }
 
-/** When the structured OrderSummary card is shown right below, keep the bubble concise instead of repeating the itemized bill. Raw API text stays untouched in state and history. */
+/** When the structured OrderSummary card is shown right below, keep the bubble concise instead of repeating the itemized bill. */
 function concisePreviewText(content: string, isSecondYes: boolean): string {
   const trimmed = content.trim();
   const looksDetailed =
@@ -230,9 +233,7 @@ export function ChatPanel(props: ChatPanelProps) {
   const running = useRef<AbortController | null>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  /** The words and cards of this chat. They grow after a reply too, for example when an order appears. */
   const written = useRef<HTMLDivElement>(null);
-  /** On while the reader is at the end. Off once they scroll up or open a step. */
   const follow = useRef(true);
   const lastScroll = useRef({ top: 0, height: 0 });
   const box = useRef<HTMLTextAreaElement>(null);
@@ -242,7 +243,6 @@ export function ChatPanel(props: ChatPanelProps) {
     if (isFinal) void sendMessage(text, true);
   });
 
-  // Cleared before sending, so the same message is never sent twice.
   const pending = useRef<string | null>(null);
   useEffect(() => {
     pending.current = props.ask;
@@ -251,7 +251,6 @@ export function ChatPanel(props: ChatPanelProps) {
       const message = pending.current;
       pending.current = null;
       props.onAsked();
-      // While Genie is still replying, keep the message in the box.
       if (message && sending) setInput(message);
       else if (message) void sendMessage(message);
     });
@@ -312,7 +311,6 @@ export function ChatPanel(props: ChatPanelProps) {
     }
   }
 
-  /** A spoken message gets a spoken reply. */
   async function sendMessage(text: string, spoken = false, confirmationId?: string) {
     const message = text.trim();
     if (!message || sending) return;
@@ -346,7 +344,6 @@ export function ChatPanel(props: ChatPanelProps) {
           update((m) => ({ ...m, tool_trace: [...(m.tool_trace ?? []), call] }));
         },
         onToolResult: (result) => {
-          // Refresh right away, so the cart is live while Genie is still replying.
           if (!result.is_error && CHANGES_CART_OR_ORDERS.has(result.name)) onCartOrOrdersChanged();
           const ms = performance.now() - (startedAt.get(result.id) ?? performance.now());
           update((m) => ({
@@ -383,7 +380,6 @@ export function ChatPanel(props: ChatPanelProps) {
     const dishes = foundDishes(trace);
     const placed = lastResult(trace, "place_order");
     const waiting = placed?.placed === false ? placed : placed ? null : lastResult(trace, "preview_order");
-    // The second yes comes in its own reply, and the cart still holds what it is about.
     const summary = placed || !waiting?.items ? cart : (waiting as PreviewData);
     const orderId = placed?.placed ? placed.order_id : lastResult(trace, "track_order")?.order_id;
     const order = orders.find((o) => o.order_id === orderId);
@@ -395,21 +391,20 @@ export function ChatPanel(props: ChatPanelProps) {
       <article key={m.id} aria-label="Genie" className="space-y-3">
         {trace.length > 0 && <Steps items={trace} />}
         {bubbleText ? (
-          <div className="max-w-[44rem] rounded-2xl rounded-tl-sm border border-line bg-bubble px-4 py-3 text-base leading-relaxed text-ink">
-            <RichText text={bubbleText} />
+          <div className="max-w-[44rem] rounded-2xl rounded-tl-sm border border-white/10 bg-white/[0.07] px-4 py-3 text-sm leading-relaxed text-stone-100 sm:text-base">
+            <RichText text={bubbleText} tone="dark" />
             {isLast && sending && (
               <span aria-hidden="true" className="working mt-2 flex gap-1">
                 {[0, 1, 2].map((i) => (
-                  <span key={i} className="h-2 w-2 rounded-full bg-leaf" />
+                  <span key={i} className="h-2 w-2 rounded-full bg-orange-400" />
                 ))}
               </span>
             )}
           </div>
         ) : (
-          // A running step already says what is happening.
           isLast && sending && !trace.some((t) => t.data === undefined && !t.is_error) && (
-            <p className="flex items-center gap-2.5 text-sm font-medium text-soft">
-              <Genie mood="thinking" className="float h-8 w-8" />
+            <p className="flex items-center gap-2.5 text-sm font-medium text-stone-300">
+              <Genie mood="thinking" className="float h-8 w-8 ring-1 ring-white/15" />
               Genie is thinking…
             </p>
           )
@@ -438,7 +433,7 @@ export function ChatPanel(props: ChatPanelProps) {
           />
         )}
         {order && (
-          <section aria-label={`Order ${order.order_id}`} className="mnc-card max-w-2xl rounded-2xl border border-line bg-white p-4 sm:p-5">
+          <section aria-label={`Order ${order.order_id}`} className="max-w-2xl rounded-2xl border border-line bg-white p-4 text-ink shadow-[0_12px_36px_rgba(0,0,0,0.4)] sm:p-5">
             <div className="mb-3 flex items-center gap-3">
               {placed?.placed && order.status !== "CANCELLED" && <Genie mood="happy" className="h-10 w-10" />}
               <p className="num text-sm font-medium text-soft">
@@ -454,43 +449,60 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const lastReply = messages.at(-1);
   const next = !sending && !outdated && !error && lastReply?.role === "assistant" ? nextSteps(lastReply.tool_trace ?? []) : [];
-  // While a summary waits for a yes, nothing else should ask for a tap.
   const waitsForYes = ["preview_order", "place_order"].includes((lastReply?.tool_trace ?? []).at(-1)?.name ?? "") && next.length === 0;
-  // A question that was already asked in this chat is not offered again.
   const notAsked = pageAsks.filter((ask) => !messages.some((message) => message.role === "user" && message.content === ask));
   const offers = messages.length === 0 || sending || error || waitsForYes ? [] : next.length > 0 ? next : beside ? notAsked.slice(0, 3) : [];
 
   const iconButton =
-    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white";
+    "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white";
 
   return (
     <section
       aria-label="Chat with Genie"
-      className={`flex flex-col overflow-hidden bg-white ${beside ? "h-full" : "mnc-card h-[calc(100dvh-8.75rem)] min-h-[26rem] lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-line"}`}
+      className={`flex flex-col overflow-hidden bg-dock text-stone-100 ${
+        beside
+          ? "h-full"
+          : "h-[calc(100dvh-10.25rem)] min-h-[26rem] lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-white/10 lg:shadow-[0_24px_60px_rgba(20,17,15,0.45)]"
+      }`}
     >
-      {/* Sleek warm-charcoal (#1C1917) Genie concierge header */}
-      <div className="flex items-center gap-3 bg-charcoal px-4 py-3 text-white sm:px-5">
-        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+      {/* Sticky Obsidian Header with Voice: Aoede equalizer pill */}
+      <div className="z-10 flex shrink-0 items-center gap-2.5 border-b border-white/10 bg-obsidian/95 px-3.5 py-2.5 backdrop-blur-md sm:px-4">
+        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-inset ring-white/15">
           <Genie bare className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-sm font-extrabold tracking-tight text-white">Genie</p>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[0.68rem] font-semibold text-stone-200">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Live
-            </span>
+            {voice.canSpeak && (
+              <button
+                type="button"
+                aria-pressed={readAloud}
+                onClick={() => {
+                  if (readAloud) voice.stopSpeaking();
+                  setReadAloud(!readAloud);
+                }}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold whitespace-nowrap ${
+                  voice.speaking || readAloud
+                    ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
+                    : "border-white/15 bg-white/[0.06] text-stone-200 hover:border-white/30"
+                }`}
+              >
+                <VoiceEqualizer active={voice.speaking} compact />
+                <span className="hidden sm:inline">Voice: Aoede</span>
+                <span className="sm:hidden">Aoede</span>
+              </button>
+            )}
           </div>
           <select
             aria-label="Your chats"
             value={sessionId ?? ""}
             disabled={sending}
             onChange={(e) => (e.target.value ? void openSession(e.target.value) : startNewChat())}
-            className="w-full max-w-xs truncate bg-transparent text-xs font-medium text-stone-300 focus:text-white"
+            className="w-full max-w-[13rem] truncate bg-transparent text-xs font-medium text-stone-300 focus:text-white"
           >
-            <option value="" className="bg-white text-ink">New chat</option>
+            <option value="" className="bg-obsidian text-white">New chat</option>
             {sessions.map((s) => (
-              <option key={s.id} value={s.id} className="bg-white text-ink">
+              <option key={s.id} value={s.id} className="bg-obsidian text-white">
                 {s.title}
               </option>
             ))}
@@ -516,11 +528,11 @@ export function ChatPanel(props: ChatPanelProps) {
         )}
       </div>
 
+      {/* Fix #3: Generous pt-4 top padding + scroll-pt-4 so ₹2,000+ "Needs confirmation" badges NEVER clip under sticky header */}
       <div
         ref={scroller}
         onScroll={(e) => {
           const { scrollTop: top, scrollHeight: height, clientHeight } = e.currentTarget;
-          // A new card also moves the end away. Only a reader moves the text back down.
           if (height - top - clientHeight < 80) follow.current = true;
           else if (top < lastScroll.current.top && height >= lastScroll.current.height) follow.current = false;
           lastScroll.current = { top, height };
@@ -528,20 +540,22 @@ export function ChatPanel(props: ChatPanelProps) {
         onClickCapture={(e) => {
           if ((e.target as Element).closest("summary")) follow.current = false;
         }}
-        className="flex-1 overflow-y-auto px-4 py-5 sm:px-7"
+        className="flex-1 scroll-pt-4 overflow-y-auto px-4 pt-4 pb-5 sm:px-6"
       >
         {aiConfigured === false && (
-          <div className="mb-5">
-            <Notice tone="info">Genie has no AI key on this server. You can still browse, fill your cart and order.</Notice>
+          <div className="mb-4 rounded-xl border border-orange-400/30 bg-orange-950/40 px-3.5 py-2.5 text-sm text-orange-100">
+            Genie has no AI key on this server. You can still browse, fill your cart and order.
           </div>
         )}
         {messages.length === 0 ? (
           <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-start py-2 sm:justify-center sm:py-6">
-            <Genie className={beside ? "mb-2.5 h-11 w-11" : "mb-2.5 h-10 w-10 sm:mb-3 sm:h-14 sm:w-14"} />
-            <h2 className={`sign max-w-[18ch] text-ink ${beside ? "text-2xl" : "text-[clamp(1.6rem,4vw,2.6rem)]"}`}>
+            <span aria-hidden="true" className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15">
+              <Genie bare className="h-6 w-6" />
+            </span>
+            <h2 className={`sign max-w-[18ch] text-white ${beside ? "text-2xl" : "text-[clamp(1.6rem,4vw,2.6rem)]"}`}>
               {isGuest ? "What do you feel like eating?" : `${firstName}, what do you feel like eating?`}
             </h2>
-            <p className="mt-1.5 max-w-[52ch] text-sm text-soft sm:mt-2 sm:text-base">
+            <p className="mt-1.5 max-w-[52ch] text-sm text-stone-300 sm:mt-2 sm:text-base">
               Ask in English, Hindi, or Hinglish. Diet, allergies, and budget are verified in code, and nothing is ordered until you say yes.
             </p>
             <ul className={`grid gap-2 sm:gap-2.5 ${beside ? "mt-4" : "mt-4 sm:mt-6 sm:grid-cols-2"}`}>
@@ -550,22 +564,22 @@ export function ChatPanel(props: ChatPanelProps) {
                   <button
                     type="button"
                     onClick={() => void sendMessage(text)}
-                    className="flex h-full min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-ivory px-3.5 py-2.5 text-left text-sm leading-snug font-semibold text-ink hover:border-leaf hover:bg-leaf-pale hover:text-leaf sm:min-h-13 sm:px-4 sm:py-3 sm:text-base"
+                    className="flex h-full min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-2.5 text-left text-sm leading-snug font-semibold text-stone-100 hover:border-orange-400/60 hover:bg-white/[0.11] sm:min-h-13 sm:px-4 sm:py-3 sm:text-base"
                   >
                     {text}
-                    <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 text-leaf" />
+                    <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 text-orange-300" />
                   </button>
                 </li>
               ))}
             </ul>
           </div>
         ) : (
-          <div ref={written} className="space-y-6">
+          <div ref={written} className="space-y-5">
             {messages.map((m, i) =>
               m.role === "user" ? (
                 <p
                   key={m.id}
-                  className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-charcoal px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-white sm:text-base"
+                  className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm border border-white/10 bg-white/[0.14] px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-white sm:text-base"
                 >
                   {m.content}
                 </p>
@@ -577,23 +591,48 @@ export function ChatPanel(props: ChatPanelProps) {
         )}
       </div>
 
-      <div className="space-y-2 border-t border-line px-3 pt-3 pb-3 sm:px-5">
+      <div className="shrink-0 space-y-2 border-t border-white/10 bg-obsidian/90 px-3 pt-2.5 pb-3 backdrop-blur-md sm:px-4">
         {error && (
-          <Notice tone="error">
+          <div role="alert" className="rounded-xl border border-red-400/40 bg-red-950/70 px-3.5 py-2.5 text-sm text-red-100">
             {error}
             {failed && (
-              <button type="button" onClick={() => void sendMessage(failed)} className="ml-2 min-h-9 font-semibold underline underline-offset-4">
+              <button type="button" onClick={() => void sendMessage(failed)} className="ml-2 min-h-9 font-semibold text-white underline underline-offset-4">
                 Try again
               </button>
             )}
-          </Notice>
+          </div>
         )}
-        {voice.problem && <Notice tone="error">{voice.problem}</Notice>}
+        {voice.problem && (
+          <div role="alert" className="rounded-xl border border-red-400/40 bg-red-950/70 px-3.5 py-2.5 text-sm text-red-100">
+            {voice.problem}
+          </div>
+        )}
+        {/* Active-speaking obsidian glass voice bar with glowing equalizer */}
+        {voice.speaking && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/35 bg-emerald-950/45 px-3.5 py-2 text-xs font-semibold text-emerald-100">
+            <span className="inline-flex items-center gap-2.5">
+              <VoiceEqualizer active />
+              <span>Aoede · Speaking</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => voice.stopSpeaking()}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 text-xs font-bold text-white hover:bg-white/20"
+            >
+              <Square aria-hidden="true" className="h-3 w-3 fill-current" />
+              Stop speaking
+            </button>
+          </div>
+        )}
         {offers.length > 0 && (
-          <ul aria-label="Say next" className="no-bar relative -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-5 sm:px-5">
+          <ul aria-label="Say next" className="no-bar relative -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-4 sm:px-4">
             {offers.map((text) => (
               <li key={text} className="shrink-0">
-                <button type="button" onClick={() => void sendMessage(text)} className="min-h-10 rounded-full border border-leaf/40 bg-white px-3.5 font-medium text-leaf hover:border-leaf hover:bg-leaf-pale">
+                <button
+                  type="button"
+                  onClick={() => void sendMessage(text)}
+                  className="min-h-9 rounded-full border border-white/15 bg-white/[0.07] px-3 text-xs font-semibold text-stone-100 hover:border-orange-300/60 hover:bg-white/[0.14] sm:text-sm"
+                >
                   {text}
                 </button>
               </li>
@@ -601,12 +640,16 @@ export function ChatPanel(props: ChatPanelProps) {
           </ul>
         )}
         {beside && cart !== null && cart.item_count > 0 && (
-          <button type="button" onClick={props.onOpenCart} className="num flex min-h-11 w-full items-center gap-2.5 rounded-xl bg-leaf-pale px-3.5 text-left text-sm font-bold text-ink hover:bg-orange-100">
-            <ReceiptText aria-hidden="true" className="h-4 w-4 shrink-0 text-leaf" />
+          <button
+            type="button"
+            onClick={props.onOpenCart}
+            className="num flex min-h-10 w-full items-center gap-2.5 rounded-xl border border-orange-400/30 bg-leaf/20 px-3.5 text-left text-sm font-bold text-white hover:bg-leaf/30"
+          >
+            <ReceiptText aria-hidden="true" className="h-4 w-4 shrink-0 text-orange-300" />
             <span key={cart.version} className="pop min-w-0 flex-1 truncate">
               {plural(cart.item_count, "item")}, {rupees(cart.total_amount)}
             </span>
-            <span className="text-leaf underline underline-offset-4">Review</span>
+            <span className="text-orange-300 underline underline-offset-4">Review</span>
           </button>
         )}
         <form
@@ -614,7 +657,7 @@ export function ChatPanel(props: ChatPanelProps) {
             e.preventDefault();
             void sendMessage(input);
           }}
-          className="flex items-end gap-1 rounded-xl border-2 border-line bg-white p-1 focus-within:border-leaf"
+          className="flex items-end gap-1 rounded-xl border border-white/15 bg-white/[0.08] p-1 focus-within:border-orange-400/80"
         >
           <label htmlFor="chat-input" className="sr-only">
             Message Genie
@@ -639,7 +682,7 @@ export function ChatPanel(props: ChatPanelProps) {
                 void sendMessage(input);
               }
             }}
-            className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 !shadow-none !outline-none"
+            className="field-sizing-content max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-white !shadow-none !outline-none placeholder:text-stone-400"
           />
           {voice.canListen && (
             <button
@@ -651,7 +694,7 @@ export function ChatPanel(props: ChatPanelProps) {
               className={
                 voice.listening
                   ? "working inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-leaf text-white"
-                  : "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-soft hover:bg-steel hover:text-ink disabled:opacity-40"
+                  : "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white disabled:opacity-40"
               }
             >
               <Mic aria-hidden="true" className="h-5 w-5" />
@@ -662,7 +705,7 @@ export function ChatPanel(props: ChatPanelProps) {
               type="button"
               onClick={() => running.current?.abort()}
               aria-label="Stop this reply"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ink text-white hover:bg-slate-800"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-obsidian hover:bg-stone-200"
             >
               <Square aria-hidden="true" className="h-4 w-4 fill-current" />
             </button>
@@ -678,7 +721,7 @@ export function ChatPanel(props: ChatPanelProps) {
           )}
         </form>
         {(voice.canListen || voice.canSpeak) && (
-          <div className="flex flex-wrap items-center gap-x-4 text-[0.95rem] text-soft">
+          <div className="flex flex-wrap items-center gap-x-4 text-xs text-stone-300 sm:text-sm">
             {voice.canListen && (
               <label className="inline-flex min-h-8 items-center gap-1.5">
                 Speak in
@@ -690,46 +733,34 @@ export function ChatPanel(props: ChatPanelProps) {
                     try {
                       localStorage.setItem(LANGUAGE_KEY, next);
                     } catch {
-                      // Private windows can refuse storage. The choice still works until the page closes.
+                      // Private windows can refuse storage.
                     }
                   }}
-                  className="bg-transparent font-medium text-ink"
+                  className="bg-transparent font-semibold text-white"
                 >
-                  <option value="en-IN">English</option>
-                  <option value="hi-IN">हिन्दी</option>
+                  <option value="en-IN" className="bg-obsidian text-white">English</option>
+                  <option value="hi-IN" className="bg-obsidian text-white">हिन्दी</option>
                 </select>
               </label>
             )}
             {voice.canSpeak && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <button
-                  type="button"
-                  aria-pressed={readAloud}
-                  onClick={() => {
-                    if (readAloud) voice.stopSpeaking();
-                    setReadAloud(!readAloud);
-                  }}
-                  className="inline-flex min-h-8 items-center gap-1.5 hover:text-ink"
-                >
-                  {readAloud ? <Volume2 aria-hidden="true" className="h-4 w-4 text-leaf" /> : <VolumeX aria-hidden="true" className="h-4 w-4" />}
-                  {readAloud ? "Reading replies aloud" : "Read replies aloud"}
-                </button>
-                {voice.speaking && (
-                  <button
-                    type="button"
-                    onClick={() => voice.stopSpeaking()}
-                    className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-leaf/40 bg-leaf-pale px-2.5 text-xs font-bold text-leaf hover:bg-leaf hover:text-white"
-                  >
-                    <Square aria-hidden="true" className="h-3 w-3 fill-current" />
-                    Stop speaking
-                  </button>
-                )}
-              </div>
+              <button
+                type="button"
+                aria-pressed={readAloud}
+                onClick={() => {
+                  if (readAloud) voice.stopSpeaking();
+                  setReadAloud(!readAloud);
+                }}
+                className="inline-flex min-h-8 items-center gap-1.5 hover:text-white"
+              >
+                {readAloud ? <Volume2 aria-hidden="true" className="h-4 w-4 text-emerald-400" /> : <VolumeX aria-hidden="true" className="h-4 w-4" />}
+                {readAloud ? "Reading replies aloud" : "Read replies aloud"}
+              </button>
             )}
           </div>
         )}
       </div>
-      <dialog ref={deleteDialog} aria-labelledby="delete-title" className="m-auto w-[min(92vw,26rem)] rounded-2xl bg-white p-6 text-ink">
+      <dialog ref={deleteDialog} aria-labelledby="delete-title" className="m-auto w-[min(92vw,26rem)] rounded-2xl border border-line bg-white p-6 text-ink">
         <h2 id="delete-title" className="sign text-2xl">
           Delete this chat?
         </h2>

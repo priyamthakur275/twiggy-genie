@@ -170,10 +170,28 @@ export function LoadFailed({ message, onAgain }: { message: string; onAgain: () 
   );
 }
 
-function bold(text: string) {
+/** 5-bar CSS emerald-to-amber acoustic voice equalizer. */
+export function VoiceEqualizer({ active = false, compact = false }: { active?: boolean; compact?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-active={active ? "true" : "false"}
+      className={`voice-eq shrink-0 ${compact ? "!h-3" : ""}`}
+    >
+      <span className="voice-eq-bar" />
+      <span className="voice-eq-bar" />
+      <span className="voice-eq-bar" />
+      <span className="voice-eq-bar" />
+      <span className="voice-eq-bar" />
+    </span>
+  );
+}
+
+function bold(text: string, tone: "light" | "dark" = "light") {
+  const strongClass = tone === "dark" ? "font-semibold text-white" : "font-semibold text-ink";
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, i) =>
     /^(\*\*|`)/.test(part) ? (
-      <strong key={i} className="font-semibold text-ink">
+      <strong key={i} className={strongClass}>
         {part.replace(/^(\*\*|`)|(\*\*|`)$/g, "")}
       </strong>
     ) : (
@@ -183,7 +201,8 @@ function bold(text: string) {
 }
 
 /** Shows the bold text and lists that models write. It never inserts HTML, so replies stay plain text. */
-export function RichText({ text }: { text: string }) {
+export function RichText({ text, tone = "light" }: { text: string; tone?: "light" | "dark" }) {
+  const bulletColor = tone === "dark" ? "text-stone-400" : "text-soft";
   return (
     <div className="space-y-1.5 break-words">
       {text
@@ -191,13 +210,13 @@ export function RichText({ text }: { text: string }) {
         .filter((line) => line.trim())
         .map((line, i) => {
           const item = line.match(/^(\s*)([-*•]|\d+\.)\s+(.*)$/);
-          if (!item) return <p key={i}>{bold(line.replace(/^#+\s*/, ""))}</p>;
+          if (!item) return <p key={i}>{bold(line.replace(/^#+\s*/, ""), tone)}</p>;
           return (
             <p key={i} className={`flex gap-2 ${item[1] ? "ml-5" : ""}`}>
-              <span aria-hidden="true" className="num shrink-0 text-soft">
+              <span aria-hidden="true" className={`num shrink-0 ${bulletColor}`}>
                 {/\d/.test(item[2]!) ? item[2] : "•"}
               </span>
-              <span className="min-w-0">{bold(item[3]!)}</span>
+              <span className="min-w-0">{bold(item[3]!, tone)}</span>
             </p>
           );
         })}

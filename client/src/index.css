@@ -5,24 +5,27 @@
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter", "Anek Devanagari Variable", system-ui, -apple-system, sans-serif;
 
-  /* Big-MNC Swiggy / Zomato design tokens (WCAG AA 4.5:1+ verified) */
-  --color-leaf: #c83e0a; /* Brand Flame Orange (5.37:1 with #FFFFFF) */
-  --color-leaf-dark: #a83207; /* Brand Flame Orange hover (7.18:1 with #FFFFFF) */
-  --color-leaf-pale: #fff4ee; /* Soft Flame Orange tint */
+  /* Obsidian × Alabaster Flagship Design Bible v2.0 (WCAG AA 4.5:1+ verified) */
+  --color-obsidian: #14110f; /* Deep Obsidian editorial hero & auth canvas */
+  --color-dock: #161412; /* Floating Obsidian Genie concierge dock */
+  --color-terminal: #121110; /* Obsidian MCP terminal surface */
+  --color-leaf: #c83e0a; /* Brand Vermilion (5.37:1 with #FFFFFF) */
+  --color-leaf-dark: #a83207; /* Brand Vermilion hover (7.18:1 with #FFFFFF) */
+  --color-leaf-pale: #fff4ee; /* Soft Vermilion tint */
   --color-turmeric: #c83e0a; /* Primary loud accent: ordering & badges */
-  --color-slip: #ffffff; /* Clean elevated white bill card (no yellow receipt slip) */
-  --color-slip-line: #e6e8ec; /* Hairline border */
-  --color-ivory: #f5f6f8; /* Page canvas */
-  --color-cream: #f1f3f6; /* Subtle secondary band */
-  --color-steel: #f1f3f6; /* Subtle chip & skeleton surface */
-  --color-line: #e6e8ec; /* Hairline borders */
-  --color-ink: #111827; /* Deep Ink primary text */
-  --color-charcoal: #1c1917; /* Warm charcoal concierge surface */
-  --color-bubble: #f6f7f9; /* Clean Genie reply bubble */
-  --color-soft: #475569; /* Secondary text (7.0:1 on #F5F6F8, 7.58:1 on #FFFFFF) */
-  --color-muted: #64748b; /* Muted metadata on white (4.76:1) */
-  --color-veg: #0f7b3f; /* Veg indicator & ADD button (5.35:1 on #FFFFFF) */
-  --color-rating: #166534; /* Rating pill bg (7.18:1 with #FFFFFF) */
+  --color-slip: #ffffff; /* Pure elevated white card surface */
+  --color-slip-line: #e7e5e4; /* Subtle warm hairline border */
+  --color-ivory: #fafafa; /* Alabaster page canvas */
+  --color-cream: #f4f4f5; /* Subtle secondary band */
+  --color-steel: #f4f4f5; /* Subtle chip & skeleton surface */
+  --color-line: #e7e5e4; /* Warm hairline borders */
+  --color-ink: #14110f; /* Primary Obsidian ink text */
+  --color-charcoal: #14110f; /* Primary dark chrome surface */
+  --color-bubble: #f4f4f5; /* Light bubble surface */
+  --color-soft: #475569; /* Secondary text (7.3:1 on #FAFAFA, 7.58:1 on #FFFFFF) */
+  --color-muted: #57534e; /* Muted metadata on white (7.4:1) */
+  --color-veg: #166534; /* Trust Emerald veg indicator & ADD button (7.18:1 on #FFFFFF) */
+  --color-rating: #166534; /* Trust Emerald rating pill bg (7.18:1 with #FFFFFF) */
   --color-jain: #047857; /* Jain badge text on #ECFDF5 (5.25:1) */
   --color-jain-bg: #ecfdf5; /* Jain badge bg */
   --color-nonveg: #c62828; /* Non-veg indicator (5.66:1 on #FFFFFF) */
@@ -37,47 +40,64 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Crisp tight MNC headings */
+/* Swiss editorial headings with tight tracking */
 .sign {
   font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.micro-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .num {
   font-variant-numeric: tabular-nums;
 }
 
-/* Clean elevated MNC card surface (replaces legacy jagged slip) */
+/* Soft ambient light-card elevation */
 .slip {
   background: #ffffff;
-  border: 1px solid var(--color-line);
+  border: 1px solid rgba(20, 17, 15, 0.08);
   border-radius: 1rem;
   padding-bottom: 1.25rem;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 2px rgba(20, 17, 15, 0.04), 0 8px 24px -4px rgba(20, 17, 15, 0.08);
 }
 .slip-rule {
   border-top: 1px solid var(--color-line);
 }
 
 .mnc-card {
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 2px rgba(20, 17, 15, 0.04), 0 8px 24px -4px rgba(20, 17, 15, 0.08);
 }
 .mnc-shadow-sm {
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(20, 17, 15, 0.04), 0 4px 12px -2px rgba(20, 17, 15, 0.05);
 }
 
+/* Obsidian inner hairline ring surface */
+.obsidian-surface {
+  background: #161412;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 50px -12px rgba(20, 17, 15, 0.45);
+}
+
+/* Native <dialog> scroll containment & backdrop */
 dialog:modal {
   overscroll-behavior: contain;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 28px 70px rgba(20, 17, 15, 0.28);
 }
 dialog::backdrop {
-  background: rgba(15, 23, 42, 0.52);
-  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(20, 17, 15, 0.56);
+  backdrop-filter: blur(4px);
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] {
-    animation: dialog-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+    animation: dialog-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 @keyframes dialog-in {
@@ -88,7 +108,7 @@ dialog::backdrop {
   }
 }
 
-/* Crisp, WCAG AA focus indicator visible on both light and dark surfaces */
+/* Crisp WCAG AA focus indicator visible on both light and dark surfaces */
 :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
@@ -109,16 +129,16 @@ textarea {
   display: none;
 }
 
-/* Smooth hover elevation on restaurant and dish cards */
+/* Smooth hover lift & food photo zoom */
 @media (hover: hover) {
   .zoom {
-    transition: scale 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: scale 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .card-media {
-    transition: box-shadow 0.24s ease-out;
+    transition: box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .card:hover .card-media {
-    box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.16), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 2px 4px rgba(20, 17, 15, 0.05), 0 16px 34px -8px rgba(20, 17, 15, 0.14);
   }
   .card:hover .zoom {
     scale: 1.03;
@@ -126,20 +146,20 @@ textarea {
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .card {
-    transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease-out;
+    transition: translate 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .card:hover {
     translate: 0 -2px;
   }
 }
 
-/* Crisp press feedback */
+/* Tactile button press */
 @media (prefers-reduced-motion: no-preference) {
   :where(button:not(:disabled, [aria-disabled="true"])) {
-    transition: scale 0.12s ease-out, background-color 0.15s ease-out, border-color 0.15s ease-out, color 0.15s ease-out, box-shadow 0.15s ease-out;
+    transition: scale 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease-out, border-color 0.16s ease-out, color 0.16s ease-out, box-shadow 0.16s ease-out;
   }
   :where(button:not(:disabled, [aria-disabled="true"])):active {
-    scale: 0.975;
+    scale: 0.97;
   }
 }
 
@@ -166,7 +186,7 @@ textarea {
   }
 }
 .rise {
-  animation: rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: rise 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes arrive {
   from {
@@ -181,7 +201,7 @@ textarea {
   }
 }
 .beside {
-  animation: arrive 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: arrive 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (width >= 64rem) {
   .beside {
@@ -212,7 +232,87 @@ textarea {
 .working {
   animation: working 1.15s ease-in-out infinite;
 }
-/* Subtle MNC skeleton shimmer (automatically paused for prefers-reduced-motion) */
+
+/* 5-bar CSS emerald-to-amber acoustic voice equalizer */
+.voice-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.voice-eq-bar {
+  display: block;
+  width: 2.5px;
+  height: 100%;
+  border-radius: 9999px;
+  transform-origin: center;
+  background: linear-gradient(180deg, #34d399 0%, #fbbf24 100%);
+  transform: scaleY(0.35);
+}
+.voice-eq-bar:nth-child(2) {
+  transform: scaleY(0.7);
+}
+.voice-eq-bar:nth-child(3) {
+  transform: scaleY(1);
+}
+.voice-eq-bar:nth-child(4) {
+  transform: scaleY(0.6);
+}
+.voice-eq-bar:nth-child(5) {
+  transform: scaleY(0.4);
+}
+.voice-eq[data-active="false"] .voice-eq-bar {
+  background: #34d399;
+  opacity: 0.8;
+}
+@keyframes eq-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voice-eq[data-active="true"] .voice-eq-bar {
+    animation: eq-pulse 0.9s ease-in-out infinite;
+  }
+  .voice-eq[data-active="true"] .voice-eq-bar:nth-child(2) {
+    animation-delay: -0.2s;
+    animation-duration: 0.78s;
+  }
+  .voice-eq[data-active="true"] .voice-eq-bar:nth-child(3) {
+    animation-delay: -0.45s;
+    animation-duration: 0.66s;
+  }
+  .voice-eq[data-active="true"] .voice-eq-bar:nth-child(4) {
+    animation-delay: -0.15s;
+    animation-duration: 0.84s;
+  }
+  .voice-eq[data-active="true"] .voice-eq-bar:nth-child(5) {
+    animation-delay: -0.35s;
+    animation-duration: 0.72s;
+  }
+}
+
+/* Live pulsing emerald dot */
+@keyframes pulse-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(52, 211, 153, 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-live {
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+}
+
+/* Subtle skeleton shimmer */
 @keyframes shimmer {
   from {
     background-position: 200% 0;
@@ -222,11 +322,12 @@ textarea {
   }
 }
 .shimmer {
-  background-color: #f1f3f6;
-  background-image: linear-gradient(90deg, #f1f3f6 25%, #e8ecf1 50%, #f1f3f6 75%);
+  background-color: #f4f4f5;
+  background-image: linear-gradient(90deg, #f4f4f5 25%, #e7e5e4 50%, #f4f4f5 75%);
   background-size: 200% 100%;
   animation: shimmer 1.45s ease-in-out infinite;
 }
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -234,8 +335,9 @@ textarea {
   }
 }
 .toast-in {
-  animation: toast-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

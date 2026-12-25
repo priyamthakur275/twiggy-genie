@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Check, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { Check, Eye, EyeOff, Mic, Plug, ShieldCheck } from "lucide-react";
 import { api, ApiError, type AuthResponse } from "../api";
 import { ProfileFields, type FoodProfile } from "./ProfileFields";
 import { TwiggyLogo } from "./TwiggyLogo";
@@ -7,29 +7,35 @@ import { field, Notice, primaryButton, VegMark } from "./ui";
 
 const NEW_PROFILE: FoodProfile = { city: "Bengaluru", address: "", diet: "veg", allergens: [], budget: "500" };
 
+const STATS = [
+  ["6", "Indian cities"],
+  ["120", "Restaurants"],
+  ["3,000", "Dishes"],
+] as const;
+
 /** A real request from the contest brief, with real dishes and prices from the dataset. */
 function Example() {
   return (
     <div className="max-w-md space-y-4">
-      <p className="ml-auto w-fit max-w-[19rem] rounded-2xl rounded-br-sm bg-slate-800 px-4 py-2.5 text-sm leading-snug text-white">
-        Something spicy under ₹300 in 30 minutes. No peanuts, I'm vegetarian.
+      <p className="ml-auto w-fit max-w-[19rem] rounded-2xl rounded-br-sm border border-white/10 bg-white/[0.12] px-4 py-2.5 text-sm leading-snug text-white">
+        Something spicy under ₹300 in 30 minutes. No peanuts, I&apos;m vegetarian.
       </p>
-      <div className="mnc-card overflow-hidden rounded-2xl border border-slate-700/60 bg-white text-ink">
-        <div className="flex items-center justify-between border-b border-line bg-ivory px-4 py-2.5">
-          <span className="inline-flex items-center gap-1 text-xs font-bold text-rating uppercase">
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-white text-ink shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
+        <div className="flex items-center justify-between border-b border-dashed border-line bg-jain-bg px-4 py-2.5">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-jain uppercase">
             <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-            Order preview
+            Verified safe
           </span>
           <span className="num text-xs font-semibold text-soft">About 19 min</span>
         </div>
         <div className="p-4">
           <p className="sign text-lg">Sweet Corner 85</p>
-          <p className="mt-2.5 flex items-center gap-2.5 border-t border-line pt-2.5 text-sm">
+          <p className="mt-2.5 flex items-center gap-2.5 border-t border-dashed border-line pt-2.5 text-sm">
             <VegMark type="veg" />
             <span className="flex-1 font-semibold">1 × Mysore Masala Dosa</span>
             <strong className="num font-extrabold">₹272</strong>
           </p>
-          <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-jain-bg p-2.5 text-xs font-semibold text-jain">
+          <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-ivory p-2.5 text-xs font-semibold text-jain">
             {["Vegetarian", "No listed peanut", "Under ₹300", "Open now"].map((text) => (
               <li key={text} className="flex items-center gap-1.5">
                 <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={3} />
@@ -103,31 +109,41 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
 
   return (
     <main className="grid min-h-dvh bg-ivory lg:grid-cols-[1.15fr_1fr]">
-      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-charcoal px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
+      {/* Dark Obsidian Editorial Culinary Left Panel */}
+      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-obsidian px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
         <TwiggyLogo tone="dark" />
         <div>
-          <h1 className="sign max-w-[13ch] text-[clamp(2rem,5.4vw,4.25rem)] text-white">
+          <h1 className="sign max-w-[13ch] text-[clamp(2.1rem,5.4vw,4.25rem)] text-white">
             Say what you feel like eating.
           </h1>
-          <ul className="mt-5 max-w-[46ch] space-y-2.5 text-sm text-stone-300 sm:text-base">
-            {[
-              "Diet, allergies, and budget verified in backend code",
-              "Real dataset dishes across 6 Indian cities with live tracking",
-              "Nothing is placed until you review the bill and say yes",
-            ].map((point) => (
-              <li key={point} className="flex items-start gap-2.5">
-                <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-leaf/25 text-orange-300">
-                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                </span>
-                <span>{point}</span>
-              </li>
+          <dl className="mt-6 flex flex-wrap gap-3">
+            {STATS.map(([num, label]) => (
+              <div key={label} className="rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5">
+                <dt className="micro-label text-stone-300">{label}</dt>
+                <dd className="sign num mt-0.5 text-xl text-white">{num}</dd>
+              </div>
             ))}
+          </dl>
+          <ul className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-stone-100">
+            <li className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5">
+              <Plug aria-hidden="true" className="h-3.5 w-3.5 text-orange-300" />
+              8 MCP tools
+            </li>
+            <li className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5">
+              <Mic aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" />
+              Aoede voice
+            </li>
+            <li className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5">
+              <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" />
+              Code-enforced guardrails
+            </li>
           </ul>
           <div className="mt-6 max-w-sm lg:hidden">{demoButton}</div>
         </div>
         <Example />
       </section>
 
+      {/* Pure-White Right Login & Demo Spotlight */}
       <section className="flex flex-col justify-center bg-white px-5 py-10 sm:px-10 lg:px-16">
         <div className="mx-auto w-full max-w-md">
           {note && !error && (
@@ -209,8 +225,9 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
           </form>
 
           {!signingUp && (
-            <div className="mt-8 border-t border-line pt-6">
-              <p className="text-sm font-medium text-soft">No sign-up · Instant private 24-hour guest session</p>
+            <div className="mt-8 rounded-2xl border border-line bg-ivory p-5">
+              <p className="micro-label text-muted">Instant Preview</p>
+              <p className="mt-1 text-sm font-medium text-soft">No sign-up · Private 24-hour guest session</p>
               <div className="mt-3">{demoButton}</div>
             </div>
           )}

@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api";
+import {
+  fetchSpeechAudio,
+  forSpeech,
+  pickBestFemaleVoice,
+  trimForSpeakApi,
+  waitForVoices,
+  type VoiceLanguage,
+} from "./lib/voice";
 
-export type VoiceLanguage = "en-IN" | "hi-IN";
+export { forSpeech, type VoiceLanguage };
 
 interface Recognition {
   lang: string;
@@ -26,8 +34,7 @@ const canUseMediaRecorder = () =>
 
 const MAX_RECORD_MS = 15_000;
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
-const MAX_SPEAK_CHARS = 500;
-const TTS_CLIENT_TIMEOUT_MS = 7_000;
+const TTS_CLIENT_TIMEOUT_MS = 16_000;
 const FALLBACK_ERRORS = new Set(["network", "service-not-allowed"]);
 
 const PROBLEMS: Record<string, string> = {
@@ -38,131 +45,12 @@ const PROBLEMS: Record<string, string> = {
   "service-not-allowed": "This browser does not allow speech recognition. Try Chrome.",
 };
 
-/** Ranked crisp female voices for English (en-IN / English fallback) and Hindi (hi-IN). */
-const ENGLISH_FEMALE_PREFERENCE = [
-  "google uk english female",
-  "google us english",
-  "microsoft neerja",
-  "microsoft aria",
-  "isha (enhanced)",
-  "veena (enhanced)",
-  "samantha (enhanced)",
-  "ava",
-  "zoe",
-  "isha",
-  "veena",
-  "samantha",
-];
-
-const HINDI_FEMALE_PREFERENCE = [
-  "google हिन्दी",
-  "microsoft swara",
-  "lekha (enhanced)",
-  "kiyara",
-  "lekha",
-];
-
-/** Flat, robotic, or male voices explicitly skipped during fallback selection. */
-const SKIPPED_VOICES = [
-  "rishi",
-  "daniel",
-  "fred",
-  "albert",
-  "alex",
-  "aaron",
-  "gordon",
-  "ralph",
-  "reed",
-  "rocko",
-  "sandy",
-  "shelley",
-  "grandpa",
-  "bad news",
-  "bahh",
-  "bells",
-  "boing",
-  "bubbles",
-  "cellos",
-  "jester",
-  "organ",
-  "superstar",
-  "trinoids",
-  "whisper",
-  "wobble",
-  "zarvox",
-];
-
-function isSkippedVoice(name: string): boolean {
-  const lower = name.toLowerCase();
-  return SKIPPED_VOICES.some((bad) => lower.includes(bad));
-}
-
-function pickBestFemaleVoice(voices: SpeechSynthesisVoice[], lang: VoiceLanguage): SpeechSynthesisVoice | undefined {
-  const usable = voices.filter((v) => !isSkippedVoice(v.name));
-  const preferredList = lang === "hi-IN" ? HINDI_FEMALE_PREFERENCE : ENGLISH_FEMALE_PREFERENCE;
-
-  for (const target of preferredList) {
-    const match = usable.find((v) => v.name.toLowerCase().includes(target));
-    if (match) return match;
-  }
-
-  // Next best: exact locale match, then base language match, preferring non-skipped voices.
-  const exact = usable.find((v) => v.lang.replace("_", "-").toLowerCase() === lang.toLowerCase());
-  if (exact) return exact;
-  const baseLang = lang.split("-")[0]!.toLowerCase();
-  return usable.find((v) => v.lang.toLowerCase().startsWith(baseLang));
-}
-
-function waitForVoices(): Promise<SpeechSynthesisVoice[]> {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return Promise.resolve([]);
-  const existing = window.speechSynthesis.getVoices();
-  if (existing.length > 0) return Promise.resolve(existing);
-
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      window.speechSynthesis.removeEventListener("voiceschanged", finish);
-      resolve(window.speechSynthesis.getVoices());
-    };
-    window.speechSynthesis.addEventListener("voiceschanged", finish);
-    setTimeout(finish, 350);
-  });
-}
-
 function pickAudioMime(): string | undefined {
   if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
     return undefined;
   }
   const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus", "audio/ogg"];
   return candidates.find((type) => MediaRecorder.isTypeSupported(type));
-}
-
-/** Genie's reply as sentences to say aloud: no markdown, URLs, emojis, or order codes, and prices spoken naturally. */
-export function forSpeech(text: string, language: VoiceLanguage): string[] {
-  const isHindi = language === "hi-IN" || /[\u0900-\u097F]/.test(text);
-  return text
-    .replace(/https?:\/\/\S+/gi, "")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[*`#_~>]/g, "")
-    .replace(/ORD-\w+/g, "")
-    .replace(/₹\s?([\d,]+(?:\.\d{1,2})?)/g, (_match, amount: string) => {
-      const clean = amount.replace(/,/g, "");
-      return isHindi ? `${clean} रुपये` : `${clean} rupees`;
-    })
-    .replace(/\p{Extended_Pictographic}/gu, "")
-    .split(/\n+|(?<=[.!?।])\s+/)
-    .map((line) => line.replace(/^\s*(\d+\.|[-•*])\s*/, "").trim())
-    .filter((line) => /[\p{L}\p{N}]/u.test(line));
-}
-
-function trimForSpeakApi(text: string, language: VoiceLanguage): string {
-  const joined = forSpeech(text, language).join(". ").replace(/\.\s*\./g, ".").trim();
-  if (joined.length <= MAX_SPEAK_CHARS) return joined;
-  const sliced = joined.slice(0, MAX_SPEAK_CHARS);
-  const lastBreak = Math.max(sliced.lastIndexOf(". "), sliced.lastIndexOf(" "));
-  return (lastBreak > 120 ? sliced.slice(0, lastBreak) : sliced).trim();
 }
 
 /**
@@ -435,12 +323,11 @@ export function useVoice(onHeard: (text: string, isFinal: boolean) => void) {
     const timer = setTimeout(() => abort.abort(), TTS_CLIENT_TIMEOUT_MS);
 
     try {
-      const blob = await api.speakVoice(cleaned, lang, abort.signal);
+      const blob = await fetchSpeechAudio(cleaned, lang, abort.signal);
       clearTimeout(timer);
       if (!mounted.current || seq !== speakSeqRef.current) return;
       ttsAbortRef.current = null;
 
-      if (blob.size === 0) throw new Error("Empty audio");
       const url = URL.createObjectURL(blob);
       audioUrlRef.current = url;
       const audio = new Audio(url);
