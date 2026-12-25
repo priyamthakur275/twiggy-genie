@@ -4,12 +4,10 @@ import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type CartData, type OrderData, type SearchData, type Weather } from "../api";
 import { CuisineRow } from "./CuisineRow";
 import { baseName, DishPic } from "./DishPic";
-import { Genie } from "./Genie";
 import { DishTile } from "./DishRow";
-import { LeafTable, type ServedDish } from "./LeafTable";
 import { STATUS_TEXT } from "./OrderTrack";
 import { LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { allergenName, DIET_NAMES, LoadFailed, page, PhotoNote, primaryButton, quietButton, Rail, rupees, useAgain } from "./ui";
+import { allergenName, DIET_NAMES, LoadFailed, page, PhotoNote, primaryButton, quietButton, Rail, Rating, rupees, useAgain } from "./ui";
 
 /** Filters that a tap on the home page sets in the restaurant list. */
 export type BrowseStart = Partial<
@@ -45,9 +43,9 @@ interface HomePanelProps {
 const CHEAP = 150;
 
 const STEPS = [
-  ["You say it your way", "In English, Hindi or Hinglish. Type it or speak it."],
-  ["Genie finds and checks", "Diet, allergies, budget and time are checked by the server, not guessed by the AI."],
-  ["Nothing happens without your yes", "You see the dishes, the total and the address first."],
+  ["Say it your way", "English, Hindi, or Hinglish. Type or speak to Genie."],
+  ["Verified by code", "Diet, allergies, budget, and opening hours are enforced by the backend."],
+  ["Order on your yes", "See the full itemized bill, ETA, and address before anything is placed."],
 ];
 
 /** The question and two things to ask Genie, for the time of day in India. */
@@ -86,30 +84,41 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
       type="button"
       aria-pressed={mode === id}
       onClick={() => setMode(id)}
-      className={`inline-flex min-h-11 items-center gap-2 rounded-t-xl px-4 font-semibold ${mode === id ? "bg-white text-ink" : "text-white/85 hover:text-white"}`}
+      className={`inline-flex min-h-10 items-center gap-1.5 rounded-t-xl border border-b-0 px-4 text-sm font-semibold ${
+        mode === id
+          ? "border-line bg-white text-ink"
+          : "border-transparent bg-transparent text-soft hover:text-ink"
+      }`}
     >
-      <Icon aria-hidden="true" className="h-4 w-4" />
+      <Icon aria-hidden="true" className={`h-4 w-4 ${mode === id ? "text-leaf" : ""}`} />
       {label}
     </button>
   );
 
   return (
-    <form role="search" onSubmit={submit} className="relative mt-11 max-w-2xl sm:mt-9">
-      {/* Genie looks over the box that talks to it. */}
-      <Genie className="pointer-events-none absolute right-1 bottom-[3.55rem] h-22 w-20 sm:right-6 sm:h-28 sm:w-28" />
-      {tab("ask", "Ask Genie", MessageSquare)}
-      {tab("search", "Search menus", Search)}
-      <div className={`relative flex items-center gap-2 rounded-xl bg-white p-2 focus-within:ring-2 focus-within:ring-turmeric ${asking ? "rounded-tl-none" : ""}`}>
+    <form role="search" onSubmit={submit} className="relative mt-5 max-w-2xl">
+      <div className="flex gap-1">
+        {tab("ask", "Ask Genie", MessageSquare)}
+        {tab("search", "Search menus", Search)}
+      </div>
+      <div
+        className={`mnc-card relative flex items-center gap-2 rounded-2xl border border-line bg-white p-1.5 focus-within:border-leaf focus-within:ring-2 focus-within:ring-leaf/20 ${
+          asking ? "rounded-tl-none" : ""
+        }`}
+      >
         <input
           type={asking ? "text" : "search"}
           aria-label={asking ? "Ask Genie for food" : "Search dishes or restaurants"}
           maxLength={asking ? 2000 : 100}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={asking ? "Something spicy under ₹300" : "Dosa, biryani or a restaurant"}
-          className="min-h-12 min-w-0 flex-1 bg-transparent px-2.5 text-lg text-ink !shadow-none !outline-none placeholder:text-soft sm:px-3"
+          placeholder={asking ? "Something spicy under ₹300 in 30 min" : "Dosa, biryani or a restaurant"}
+          className="min-h-12 min-w-0 flex-1 bg-transparent px-3 text-base text-ink !shadow-none !outline-none placeholder:text-soft sm:text-lg"
         />
-        <button type="submit" className="min-h-12 shrink-0 rounded-lg bg-turmeric px-5 text-lg font-bold text-ink hover:brightness-95 sm:px-7">
+        <button
+          type="submit"
+          className="min-h-12 shrink-0 rounded-xl bg-leaf px-5 text-base font-bold text-white hover:bg-leaf-dark sm:px-7"
+        >
           {asking ? "Ask" : "Search"}
         </button>
       </div>
@@ -120,13 +129,13 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
 /** A restaurant you have ordered from or saved. */
 function UsualCard({ dish, name, line, onOpen, children }: { dish: string; name: string; line: string; onOpen: () => void; children: ReactNode }) {
   return (
-    <li className="flex w-[19rem] shrink-0 snap-start items-center gap-4 rounded-2xl border border-line bg-white p-4 sm:w-[25.4rem]">
-      <DishPic name={dish} restaurant={name} className="h-24 w-24 shrink-0 rounded-xl" />
+    <li className="mnc-shadow-sm flex w-[19rem] shrink-0 snap-start items-center gap-3.5 rounded-2xl border border-line bg-white p-3.5 sm:w-[24rem]">
+      <DishPic name={dish} restaurant={name} className="h-20 w-20 shrink-0 rounded-xl sm:h-22 sm:w-22" />
       <div className="min-w-0 flex-1">
-        <button type="button" aria-label={`Open the menu of ${name}`} onClick={onOpen} className="max-w-full truncate text-left text-xl leading-tight font-bold underline-offset-4 hover:underline">
+        <button type="button" aria-label={`Open the menu of ${name}`} onClick={onOpen} className="max-w-full truncate text-left text-lg leading-tight font-bold text-ink underline-offset-4 hover:underline">
           {name}
         </button>
-        <p className="mb-2 truncate text-soft">{line}</p>
+        <p className="mb-2 truncate text-sm text-soft">{line}</p>
         {children}
       </div>
     </li>
@@ -143,7 +152,6 @@ export function HomePanel(props: HomePanelProps) {
 
   useEffect(() => {
     let current = true;
-    // The old city's food must not stay on screen under the new city's name.
     setAll(null);
     setCheap(null);
     setError(null);
@@ -178,14 +186,15 @@ export function HomePanel(props: HomePanelProps) {
   const counts: Record<string, number> = {};
   for (const r of open) counts[r.cuisine] = (counts[r.cuisine] ?? 0) + 1;
 
-  // The leaf shows different kinds of food, each from the best open restaurant that has it.
-  const served: ServedDish[] = [];
-  for (const r of best) {
-    const dish = r.matching_dishes[0];
-    if (dish && !served.some((s) => baseName(s.dish.name) === baseName(dish.name))) {
-      served.push({ dish, restaurantId: r.restaurant_id, restaurantName: r.name });
-    }
-  }
+  // Compact desktop showcase of real open dishes (distinct dish names).
+  const featured = best
+    .reduce<Array<{ dish: (typeof best)[number]["matching_dishes"][number]; restaurantId: string; restaurantName: string; eta: number; rating: number }>>((acc, r) => {
+      const dish = r.matching_dishes[0];
+      if (dish && acc.length < 4 && !acc.some((x) => baseName(x.dish.name) === baseName(dish.name))) {
+        acc.push({ dish, restaurantId: r.restaurant_id, restaurantName: r.name, eta: r.eta_minutes, rating: r.rating });
+      }
+      return acc;
+    }, []);
 
   // Each kind of dish once, from the kitchen that makes it best.
   const cheapDishes = (cheap?.restaurants ?? [])
@@ -218,49 +227,54 @@ export function HomePanel(props: HomePanelProps) {
 
   return (
     <div>
-      <section aria-labelledby="home-title" className="overflow-hidden bg-leaf text-white">
-        <div className={`${page} grid items-center gap-x-6 pt-4 pb-7 lg:grid-cols-[1.25fr_1fr] lg:pt-6 lg:pb-7`}>
-          <div className="relative z-10 min-w-0">
-            {/* What every search on this page already respects: where, what and how much. */}
-            <button type="button" onClick={props.onChangeAddress} className="num flex w-full items-start gap-4 rounded-xl bg-leaf-dark px-3.5 py-2 text-left text-[0.95rem] hover:brightness-125 sm:w-fit sm:max-w-full">
-              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5">
-              <span className="flex min-w-0 max-w-full items-center gap-1.5">
-                <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
-                <span className="truncate">{profile.address.includes(profile.city) ? profile.address : `${profile.address}, ${profile.city}`}</span>
-              </span>
-              <span className="flex min-w-0 max-w-full items-center gap-1.5">
-                <Leaf aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
-                <span className="truncate">
-                  {DIET_NAMES[profile.diet]}
-                  {profile.allergens.length > 0 && `, no ${profile.allergens.map(allergenName).join(", no ")}`}
+      <section aria-labelledby="home-title" className="overflow-hidden border-b border-line bg-linear-to-br from-leaf-pale via-white to-white">
+        <div className={`${page} grid items-center gap-8 pt-6 pb-8 lg:grid-cols-[1.25fr_0.95fr] lg:pt-8 lg:pb-10`}>
+          <div className="min-w-0">
+            <button
+              type="button"
+              onClick={props.onChangeAddress}
+              className="num flex w-full items-center gap-3 rounded-full border border-line bg-white px-3.5 py-2 text-left text-sm font-medium text-ink shadow-xs hover:border-ink/25 sm:w-fit sm:max-w-full"
+            >
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+                <span className="flex min-w-0 max-w-full items-center gap-1">
+                  <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-leaf" />
+                  <span className="truncate">{profile.address.includes(profile.city) ? profile.address : `${profile.address}, ${profile.city}`}</span>
+                </span>
+                <span className="flex min-w-0 max-w-full items-center gap-1">
+                  <Leaf aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-veg" />
+                  <span className="truncate">
+                    {DIET_NAMES[profile.diet]}
+                    {profile.allergens.length > 0 && `, no ${profile.allergens.map(allergenName).join(", no ")}`}
+                  </span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <Wallet aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-soft" />
+                  Up to {rupees(profile.default_budget)}
                 </span>
               </span>
-              <span className="flex items-center gap-1.5">
-                <Wallet aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
-                Usually up to {rupees(profile.default_budget)}
-              </span>
-              </span>
-              <span className="shrink-0 font-semibold underline underline-offset-4">Change</span>
+              <span className="shrink-0 font-bold text-leaf">Change</span>
             </button>
-            <h2 id="home-title" className="sign mt-4 [overflow-wrap:anywhere] text-[clamp(2.1rem,4.6vw,3.6rem)] text-turmeric">
+
+            <h2 id="home-title" className="sign mt-5 [overflow-wrap:anywhere] text-[clamp(2rem,4.2vw,3.2rem)] text-ink">
               {isGuest ? `${question}?` : `${question}, ${firstName}?`}
             </h2>
-            {/* One line from the start, so the page does not move when the weather arrives. */}
-            <p className="num mt-2 min-h-7 text-white/85 sm:text-lg">
+
+            <p className="num mt-2 min-h-6 text-base text-soft">
               {weather ? (
                 <>
-                  {weather.raining ? <CloudRain aria-hidden="true" className="mr-1.5 inline h-5 w-5 align-[-0.2em] text-turmeric" /> : <Sun aria-hidden="true" className="mr-1.5 inline h-5 w-5 align-[-0.2em] text-turmeric" />}
-                  {weather.temperature_c}°C{weather.raining && ", raining"} in {profile.city} (
-                  <a href={weather.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                  {weather.raining ? <CloudRain aria-hidden="true" className="mr-1.5 inline h-4 w-4 align-[-0.15em] text-leaf" /> : <Sun aria-hidden="true" className="mr-1.5 inline h-4 w-4 align-[-0.15em] text-leaf" />}
+                  {weather.temperature_c}°C{weather.raining && ", raining"} in {profile.city} ·{" "}
+                  <a href={weather.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-ink">
                     {weather.source.name}
                   </a>
-                  )
                 </>
               ) : (
-                "Every dish below fits you."
+                "Every dish shown matches your saved diet and allergies."
               )}
             </p>
+
             <AskBox onAskGenie={onAskGenie} onBrowse={onBrowse} />
+
             <ul
               aria-label="Quick filters"
               className="no-bar -mx-4 mt-3 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:max-w-2xl sm:flex-wrap sm:px-0"
@@ -270,45 +284,94 @@ export function HomePanel(props: HomePanelProps) {
                   <button
                     type="button"
                     onClick={() => onBrowse(start)}
-                    className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/30 bg-leaf-dark/75 px-3.5 text-[0.95rem] font-semibold text-white transition-colors hover:border-turmeric hover:bg-leaf-dark"
+                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-white px-3.5 text-sm font-semibold text-ink shadow-xs hover:border-leaf hover:bg-leaf-pale hover:text-leaf"
                   >
-                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
+                    <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-leaf" />
                     {label}
                   </button>
                 </li>
               ))}
             </ul>
-            <ul aria-label="Things to ask Genie" className="mt-2.5 flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
+
+            <ul aria-label="Things to ask Genie" className="mt-3 flex flex-wrap gap-2">
               {asks.map((ask) => (
                 <li key={ask}>
-                  <button type="button" onClick={() => onAskGenie(ask)} className="min-h-11 rounded-full border border-white/40 px-4 py-1.5 text-left font-medium hover:border-turmeric hover:bg-leaf-dark">
+                  <button
+                    type="button"
+                    onClick={() => onAskGenie(ask)}
+                    className="min-h-10 rounded-full bg-steel px-3.5 py-1.5 text-left text-sm font-medium text-ink hover:bg-ink hover:text-white"
+                  >
                     {ask}
                   </button>
                 </li>
               ))}
             </ul>
           </div>
-          <div className="-mr-10 mt-3 -mb-20 sm:mx-auto sm:mt-0 sm:-mb-24 sm:w-[31rem] lg:my-0 lg:-mr-16 lg:ml-0 lg:w-auto">
-            <LeafTable served={served} onOpen={onOpenMenu} />
+
+          <div className="hidden grid-cols-2 gap-3.5 lg:grid">
+            {featured.length > 0
+              ? featured.map(({ dish, restaurantId, restaurantName, eta, rating }) => (
+                  <button
+                    key={dish.dish_id}
+                    type="button"
+                    onClick={() => onOpenMenu(restaurantId)}
+                    className="card mnc-shadow-sm group overflow-hidden rounded-2xl border border-line bg-white text-left"
+                  >
+                    <div className="relative overflow-hidden">
+                      <DishPic name={dish.name} big now restaurant={restaurantName} className="zoom aspect-[16/10] w-full" />
+                      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/70 to-transparent" />
+                      <span className="num absolute bottom-2 left-2.5 text-xs font-extrabold tracking-wide text-white uppercase">
+                        {rupees(dish.price)}
+                      </span>
+                    </div>
+                    <div className="p-3">
+                      <p className="truncate text-sm font-bold text-ink">{baseName(dish.name)}</p>
+                      <p className="num mt-1 flex items-center justify-between gap-2 text-xs text-soft">
+                        <span className="truncate">{restaurantName}</span>
+                        <span className="shrink-0 font-semibold">{eta} min</span>
+                      </p>
+                      <div className="mt-1.5">
+                        <Rating value={rating} />
+                      </div>
+                    </div>
+                  </button>
+                ))
+              : [0, 1, 2, 3].map((i) => (
+                  <div key={i} aria-hidden="true" className="working overflow-hidden rounded-2xl border border-line bg-white">
+                    <div className="aspect-[16/10] w-full bg-steel" />
+                    <div className="space-y-2 p-3">
+                      <div className="h-4 w-2/3 rounded bg-steel" />
+                      <div className="h-3 w-1/2 rounded bg-steel" />
+                      <div className="h-5 w-12 rounded bg-steel" />
+                    </div>
+                  </div>
+                ))}
           </div>
         </div>
       </section>
 
-      <div className={`${page} space-y-10 pt-6 pb-14`}>
+      <div className={`${page} space-y-10 pt-7 pb-14`}>
         {moving.length > 0 && (
-          <button type="button" onClick={props.onSeeOrders} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-turmeric px-5 text-left text-lg font-semibold">
-            <span>{moving.length === 1 ? `${moving[0]!.restaurant_name}: ${STATUS_TEXT[moving[0]!.status]}` : `You have ${moving.length} orders in progress`}</span>
-            <span className="shrink-0 underline underline-offset-4">Track</span>
+          <button
+            type="button"
+            onClick={props.onSeeOrders}
+            className="mnc-card flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-ink px-5 text-left text-base font-semibold text-white hover:bg-ink/95"
+          >
+            <span className="flex items-center gap-2.5">
+              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-leaf" />
+              {moving.length === 1 ? `${moving[0]!.restaurant_name}: ${STATUS_TEXT[moving[0]!.status]}` : `You have ${moving.length} orders in progress`}
+            </span>
+            <span className="shrink-0 font-bold text-orange-300 underline underline-offset-4">Track</span>
           </button>
         )}
 
         {error && <LoadFailed message={error} onAgain={again} />}
         {!all && !error && <LoadingCards count={8} />}
-        {all && open.length === 0 && <p className="text-lg">{all.empty_reason}</p>}
+        {all && open.length === 0 && <p className="text-base text-soft">{all.empty_reason}</p>}
 
         {open.length > 0 && (
           <section aria-label="Food categories">
-            <h3 className="sign mb-3 text-2xl sm:text-[1.7rem]">What are you in the mood for?</h3>
+            <h3 className="sign mb-3 text-xl sm:text-2xl">What are you in the mood for?</h3>
             <CuisineRow counts={counts} onPick={(cuisine) => onBrowse({ cuisine })} />
           </section>
         )}
@@ -341,66 +404,66 @@ export function HomePanel(props: HomePanelProps) {
         {shelf(`Top rated in ${profile.city}`, best.slice(0, 8))}
 
         {cheapDishes.length > 0 && (
-          <div className="rounded-3xl bg-cream px-4 py-6 sm:px-7 sm:py-8">
-          <Rail title={`Under ₹${CHEAP}`} note="No delivery fee or tax is added to any price.">
-            {cheapDishes.map(({ dish, restaurant }) => (
-              <DishTile
-                key={dish.dish_id}
-                dish={dish}
-                restaurantName={restaurant}
-                inCart={cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity ?? 0}
-                busy={addingDish === dish.dish_id}
-                onChange={(quantity) => onDishQuantity(dish.dish_id, quantity)}
-              />
-            ))}
-          </Rail>
+          <div className="rounded-3xl border border-line bg-white px-4 py-6 shadow-xs sm:px-7 sm:py-7">
+            <Rail title={`Under ₹${CHEAP}`} note="Final menu price — zero delivery fee or hidden tax.">
+              {cheapDishes.map(({ dish, restaurant }) => (
+                <DishTile
+                  key={dish.dish_id}
+                  dish={dish}
+                  restaurantName={restaurant}
+                  inCart={cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity ?? 0}
+                  busy={addingDish === dish.dish_id}
+                  onChange={(quantity) => onDishQuantity(dish.dish_id, quantity)}
+                />
+              ))}
+            </Rail>
           </div>
         )}
 
         {shelf("Quickest to reach you", fastest)}
 
         {open.length > 0 && (
-          <button type="button" onClick={() => onBrowse({})} className={`${quietButton} min-h-12 w-full text-lg sm:w-auto sm:px-7`}>
+          <button type="button" onClick={() => onBrowse({})} className={`${quietButton} min-h-12 w-full text-base sm:w-auto sm:px-7`}>
             See all restaurants in {profile.city}
           </button>
         )}
 
-        <section aria-labelledby="how-title" className="rounded-3xl bg-leaf-pale px-5 py-7 sm:px-9 sm:py-8">
-          <h3 id="how-title" className="sign text-2xl sm:text-[1.7rem]">
+        <section aria-labelledby="how-title" className="rounded-3xl border border-line bg-white px-5 py-7 shadow-xs sm:px-8 sm:py-8">
+          <h3 id="how-title" className="sign text-xl sm:text-2xl">
             How Genie orders for you
           </h3>
-          <ol className="mt-5 grid gap-5 sm:grid-cols-3 sm:gap-8">
+          <ol className="mt-5 grid gap-6 sm:grid-cols-3">
             {STEPS.map(([title, text], i) => (
               <li key={title} className="flex gap-3.5">
-                <span aria-hidden="true" className="num sign flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-leaf text-lg text-turmeric">
-                  {i + 1}
+                <span aria-hidden="true" className="num flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-leaf-pale text-sm font-extrabold text-leaf">
+                  0{i + 1}
                 </span>
                 <div>
-                  <h4 className="text-xl leading-tight font-bold">{title}</h4>
-                  <p className="mt-1 text-soft">{text}</p>
+                  <h4 className="text-base leading-snug font-bold text-ink">{title}</h4>
+                  <p className="mt-1 text-sm text-soft">{text}</p>
                 </div>
               </li>
             ))}
           </ol>
         </section>
 
-        <section aria-labelledby="connect-band" className="flex flex-col items-start justify-between gap-5 rounded-2xl bg-leaf-pale px-5 py-7 sm:px-9 sm:py-9 lg:flex-row lg:items-center">
-          <Genie mood="happy" className="hidden h-32 w-32 sm:block" />
+        <section aria-labelledby="connect-band" className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-ink px-6 py-8 text-white sm:px-9 lg:flex-row lg:items-center">
           <div className="flex-1">
-            <h3 id="connect-band" className="sign text-2xl sm:text-3xl">
-              Order from Claude, Cursor or your own assistant
+            <p className="text-xs font-bold tracking-wider text-orange-300 uppercase">MCP Server · 8 Verified Tools</p>
+            <h3 id="connect-band" className="sign mt-2 text-2xl sm:text-3xl">
+              Order from Claude, Cursor, or your own assistant
             </h3>
-            <p className="mt-2 max-w-[60ch] text-lg">
-              Twiggy is an MCP server. Your assistant gets the same menus, cart and safety checks, and it still cannot order until you say yes.
+            <p className="mt-2 max-w-[60ch] text-base text-slate-300">
+              Every assistant gets the exact same menus, cart, and server-side safety guardrails — and cannot place an order until you say yes.
             </p>
           </div>
-          <button type="button" onClick={props.onConnect} className={`${primaryButton} min-h-12 shrink-0 px-6 text-lg`}>
-            <Plug aria-hidden="true" className="h-5 w-5" />
+          <button type="button" onClick={props.onConnect} className={`${primaryButton} min-h-12 shrink-0 px-6 text-base`}>
+            <Plug aria-hidden="true" className="h-4 w-4" />
             Connect an assistant
           </button>
         </section>
         <div>
-          <p className="text-soft">Twiggy Genie is a contest demo. The restaurants, prices and deliveries are sample data, and nobody is charged.</p>
+          <p className="text-sm text-soft">Twiggy Genie is a contest demo. Restaurants, prices, and deliveries use sample data; nobody is charged.</p>
           <div className="-mt-8">
             <PhotoNote />
           </div>

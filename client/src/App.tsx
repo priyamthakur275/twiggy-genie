@@ -328,15 +328,20 @@ export function App() {
   }
 
   if (booting) {
-    return <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-leaf"><Genie mood="thinking" className="float h-28 w-28" /><p className="sign text-4xl text-turmeric">Twiggy Genie</p></main>;
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-ivory">
+        <Genie mood="thinking" className="float h-14 w-14" />
+        <p className="sign text-2xl text-ink">Twiggy Genie</p>
+      </main>
+    );
   }
   if (unreachable) {
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center bg-leaf px-5 text-center text-white">
-        <Genie mood="sorry" className="h-36 w-36" />
-        <h1 className="sign mt-5 text-4xl text-turmeric">Twiggy does not answer</h1>
-        <p className="mt-3 max-w-[40ch] text-lg">You are still logged in, and your cart is safe. Check your connection, or try again in a minute.</p>
-        <button type="button" onClick={start} className="mt-6 min-h-12 rounded-lg bg-turmeric px-7 text-lg font-bold text-ink hover:brightness-95">
+      <main className="flex min-h-dvh flex-col items-center justify-center bg-ivory px-5 text-center text-ink">
+        <Genie mood="sorry" className="h-16 w-16" />
+        <h1 className="sign mt-5 text-3xl text-ink">Twiggy does not answer</h1>
+        <p className="mt-3 max-w-[40ch] text-base text-soft">You are still logged in, and your cart is safe. Check your connection, or try again in a minute.</p>
+        <button type="button" onClick={start} className={`${primaryButton} mt-6 min-h-12 px-7 text-base`}>
           Try again
         </button>
       </main>
@@ -392,7 +397,7 @@ export function App() {
       <button
         type="button"
         onClick={() => mainPart.current?.focus()}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-40 focus:rounded-lg focus:bg-turmeric focus:px-4 focus:py-3 focus:font-bold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-40 focus:rounded-xl focus:bg-leaf focus:px-4 focus:py-3 focus:font-bold focus:text-white"
       >
         Skip the menu
       </button>
@@ -410,7 +415,7 @@ export function App() {
       />
 
       {offline && (
-        <p role="status" className="sticky top-16 z-20 bg-turmeric px-4 py-2 text-center font-semibold">
+        <p role="status" className="sticky top-16 z-20 border-b border-orange-200 bg-leaf-pale px-4 py-2 text-center text-sm font-semibold text-ink">
           You are offline. Your cart is safe, and this page goes on when you are back.
         </p>
       )}
@@ -442,7 +447,7 @@ export function App() {
               role={beside ? "complementary" : undefined}
               aria-label={beside ? "Genie" : undefined}
               onKeyDown={(e) => beside && e.key === "Escape" && closeGenie()}
-              className={view === "genie" ? "block" : beside ? "beside fixed inset-x-0 top-16 bottom-0 z-30 border-line bg-ivory lg:left-auto lg:z-10 lg:w-[27rem] lg:border-l lg:bg-white" : "hidden"}
+              className={view === "genie" ? "block" : beside ? "beside fixed inset-x-0 top-16 bottom-0 z-30 border-line bg-white shadow-2xl lg:left-auto lg:z-10 lg:w-[27rem] lg:border-l" : "hidden"}
             >
               <ChatPanel
                 {...dishProps}
@@ -467,7 +472,7 @@ export function App() {
             {(view === "browse" || (view === "menu" && menuStart)) && (
               <div className={view === "browse" ? "block" : "hidden"}>
                 {groupCode && (
-                  <a href={`#group=${groupCode}`} className="mb-5 block rounded-xl bg-turmeric px-5 py-3.5 text-lg font-semibold">
+                  <a href={`#group=${groupCode}`} className="mb-5 block rounded-xl bg-leaf px-5 py-3.5 text-base font-bold text-white shadow-sm hover:bg-leaf-dark">
                     Back to your group order
                   </a>
                 )}
@@ -540,23 +545,23 @@ export function App() {
         </div>
       </main>
 
-      {view !== "genie" && !beside && (view !== "home" || farDown) && (
+      {view !== "genie" && view !== "cart" && !beside && (view !== "home" || farDown) && (
         <button
           ref={launcher}
           type="button"
           onClick={openGenie}
-          className="group fixed right-6 bottom-6 z-20 hidden items-center gap-1 rounded-full bg-leaf py-1.5 pr-5 pl-2 text-lg font-bold text-white shadow-[0_6px_20px_rgb(7_54_36/0.35)] ring-2 ring-turmeric hover:bg-leaf-dark lg:flex"
+          className="group fixed right-6 bottom-6 z-20 hidden items-center gap-2.5 rounded-full bg-ink py-2 pr-5 pl-2.5 text-sm font-bold text-white shadow-[0_8px_28px_rgba(15,23,42,0.28)] ring-1 ring-white/10 hover:bg-slate-800 lg:flex"
         >
-          <Genie className="h-13 w-13" />
+          <Genie className="h-9 w-9" />
           Ask Genie
         </button>
       )}
 
       {orderNews && view !== "orders" && !addProblem && (
-        <div role="status" className="fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
+        <div role="status" className="fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-white shadow-xl lg:bottom-6">
           <p className="min-w-0 flex-1">
             <strong className="block truncate">{orderNews.restaurant_name}</strong>
-            {STATUS_TEXT[orderNews.status]}
+            <span className="text-slate-300">{STATUS_TEXT[orderNews.status]}</span>
           </p>
           <button
             type="button"
@@ -564,7 +569,7 @@ export function App() {
               setOrderNews(null);
               go("orders");
             }}
-            className="min-h-10 font-semibold text-turmeric"
+            className="min-h-10 font-bold text-orange-300 hover:text-white"
           >
             Track
           </button>
@@ -572,9 +577,9 @@ export function App() {
       )}
 
       {addProblem && (
-        <div role="alert" className="fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white lg:bottom-6">
+        <div role="alert" className="fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-white shadow-xl lg:bottom-6">
           <p className="flex-1">{addProblem}</p>
-          <button type="button" onClick={() => setAddProblem(null)} className="min-h-10 font-semibold text-turmeric">
+          <button type="button" onClick={() => setAddProblem(null)} className="min-h-10 font-bold text-orange-300 hover:text-white">
             Close
           </button>
         </div>
@@ -584,39 +589,41 @@ export function App() {
         <button
           type="button"
           onClick={() => go("cart")}
-          className="rise num fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-15 max-w-xl items-center gap-3 rounded-xl bg-turmeric py-1.5 pr-2 pl-4 text-left font-bold shadow-[0_6px_18px_rgb(7_54_36/0.3)] ring-1 ring-ink/15 lg:hidden"
+          className="rise num fixed inset-x-3 bottom-[calc(5.85rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-14 max-w-xl items-center gap-3 rounded-2xl bg-leaf py-2 pr-2.5 pl-4 text-left font-bold text-white shadow-[0_8px_24px_rgba(200,62,10,0.35)] hover:bg-leaf-dark lg:hidden"
         >
-          <ReceiptText aria-hidden="true" className="h-6 w-6 shrink-0" />
-          <span key={cart!.version} className="pop min-w-0 flex-1 truncate">
-            {count} {count === 1 ? "item" : "items"}, {rupees(cart!.total_amount)}
-            <span className="block truncate text-sm font-medium">{cart!.restaurant?.name}</span>
+          <ReceiptText aria-hidden="true" className="h-5 w-5 shrink-0" />
+          <span key={cart!.version} className="pop min-w-0 flex-1 truncate text-sm">
+            {count} {count === 1 ? "item" : "items"} · {rupees(cart!.total_amount)}
+            <span className="block truncate text-xs font-medium text-white">{cart!.restaurant?.name}</span>
           </span>
-          <span className="flex shrink-0 items-center gap-0.5 rounded-lg bg-ink py-2 pr-2 pl-3 text-turmeric">
+          <span className="flex shrink-0 items-center gap-0.5 rounded-xl bg-white py-1.5 pr-2 pl-3 text-sm font-bold text-leaf">
             View cart
-            <ChevronRight aria-hidden="true" className="h-5 w-5" />
+            <ChevronRight aria-hidden="true" className="h-4 w-4" />
           </span>
         </button>
       )}
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
         {PHONE_ORDER.map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
             aria-current={tab === id ? "page" : undefined}
             onClick={() => (id === "browse" ? browse(null) : go(id))}
-            className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm font-medium ${tab === id ? "text-leaf shadow-[inset_0_4px_0_var(--color-leaf)]" : "text-soft"}`}
+            className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
+              tab === id ? "text-leaf shadow-[inset_0_3px_0_var(--color-leaf)]" : "text-soft"
+            }`}
           >
             {id === "genie" ? (
-              <span className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-leaf ring-4 ring-white">
-                <Genie className="h-11 w-11" />
+              <span className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-ink shadow-md ring-4 ring-white">
+                <Genie className="h-9 w-9" />
               </span>
             ) : (
               <Icon aria-hidden="true" className="h-5 w-5" />
             )}
             {label}
             {badge(id) > 0 && (
-              <span key={badge(id)} className="badge-pop num absolute top-1.5 left-1/2 ml-2 min-w-5 rounded-full bg-turmeric px-1 text-center text-xs leading-5 font-bold text-ink">
+              <span key={badge(id)} className="badge-pop num absolute top-1.5 left-1/2 ml-2 min-w-5 rounded-full bg-leaf px-1 text-center text-[0.7rem] leading-5 font-bold text-white">
                 {badge(id)}
               </span>
             )}

@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react";
+import { MapPin, ShieldCheck } from "lucide-react";
 import type { CartData, PreviewData } from "../api";
 import { HeldFor, readableRupees, SafetyChecks, TwoYeses } from "./OrderCheck";
 import { orderButton, quietButton, rupees, VegMark } from "./ui";
@@ -13,55 +13,71 @@ interface OrderSummaryProps {
   onChange: () => void;
 }
 
-/** What Genie is about to order, in full, with the one button that orders it. */
+/** Elevated white MNC Order Preview card with verified checks, countdown, and Flame Orange CTA. */
 export function OrderSummary({ order, expiresAt, warnings, onYes, onChange }: OrderSummaryProps) {
   return (
-    <section aria-label="Order summary" className="slip max-w-xl px-4 pt-4 sm:px-5">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="sign min-w-0 text-xl sm:text-2xl">{order.restaurant?.name}</h2>
-        {order.eta_minutes !== null && <p className="num shrink-0 pt-0.5 font-semibold">About {order.eta_minutes} min</p>}
-      </div>
-      <ul className="slip-rule mt-3">
-        {order.items.map((item) => (
-          <li key={item.dish_id} className="num flex items-start gap-2.5 border-b border-slip-line py-2">
-            <span className="mt-1">
-              <VegMark type={item.veg_type} />
-            </span>
-            <span className="min-w-0 flex-1 leading-snug">
-              <strong>{item.quantity} ×</strong> {item.name}
-            </span>
-            <span className="font-semibold">{rupees(item.line_total)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="num mt-3 flex items-baseline justify-between gap-3">
-        <span>
-          Total <span className="text-[0.95rem] text-soft">no delivery fee or tax</span>
-        </span>
-        <strong className="sign text-2xl">{rupees(order.total_amount)}</strong>
-      </p>
-      <p className="mt-1.5 flex gap-2">
-        <MapPin aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-leaf" />
-        <span className="min-w-0 break-words">{order.delivery_address}</span>
-      </p>
-      <div className="slip-rule mt-3 space-y-2.5 pt-2.5">
-        <SafetyChecks order={order} />
-        {warnings ? (
-          <div role="alert" className="rounded-lg border-l-4 border-chilli bg-white px-3 py-2">
-            <p className="font-bold">Not ordered yet. Please confirm once more.</p>
-            <p className="num text-[0.95rem]">{readableRupees(warnings.join(" "))}</p>
-          </div>
-        ) : (
-          <TwoYeses order={order} />
+    <section aria-label="Order summary" className="mnc-card max-w-xl overflow-hidden rounded-2xl border border-line bg-white">
+      <div className="flex items-start justify-between gap-3 border-b border-line bg-ivory/70 px-4 py-3.5 sm:px-5">
+        <div className="min-w-0">
+          <p className="inline-flex items-center gap-1 text-xs font-bold tracking-wide text-rating uppercase">
+            <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
+            Order preview
+          </p>
+          <h2 className="sign mt-0.5 truncate text-lg text-ink sm:text-xl">{order.restaurant?.name}</h2>
+        </div>
+        {order.eta_minutes !== null && (
+          <p className="num shrink-0 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-bold text-ink">
+            About {order.eta_minutes} min
+          </p>
         )}
-        <HeldFor until={expiresAt} />
-        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <button type="button" className={`${orderButton} text-lg`} onClick={onYes}>
-            {warnings ? `Yes, I am sure. Pay ${rupees(order.total_amount)}` : `Yes, place order for ${rupees(order.total_amount)}`}
-          </button>
-          <button type="button" className={`${quietButton} min-h-12`} onClick={onChange}>
-            Change something
-          </button>
+      </div>
+
+      <div className="px-4 py-4 sm:px-5">
+        <ul className="divide-y divide-line">
+          {order.items.map((item) => (
+            <li key={item.dish_id} className="num flex items-start gap-2.5 py-2.5">
+              <span className="mt-1">
+                <VegMark type={item.veg_type} />
+              </span>
+              <span className="min-w-0 flex-1 text-sm leading-snug text-ink sm:text-base">
+                <strong className="font-bold">{item.quantity} ×</strong> {item.name}
+              </span>
+              <span className="text-sm font-bold text-ink sm:text-base">{rupees(item.line_total)}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
+          <span className="text-sm font-medium text-ink">
+            Total <span className="text-soft">· no delivery fee or tax</span>
+          </span>
+          <strong className="sign num text-2xl text-ink">{rupees(order.total_amount)}</strong>
+        </div>
+
+        <p className="mt-2.5 flex gap-2 text-sm text-soft">
+          <MapPin aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
+          <span className="min-w-0 break-words">{order.delivery_address}</span>
+        </p>
+
+        <div className="mt-3.5 space-y-2.5 border-t border-line pt-3.5">
+          <SafetyChecks order={order} />
+          {warnings ? (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-red-950">
+              <p className="font-bold">Not ordered yet. Please confirm once more.</p>
+              <p className="num mt-0.5 text-sm">{readableRupees(warnings.join(" "))}</p>
+            </div>
+          ) : (
+            <TwoYeses order={order} />
+          )}
+          <HeldFor until={expiresAt} />
+          <div className="grid gap-2 pt-1 sm:grid-cols-[1fr_auto]">
+            <button type="button" className={`${orderButton} text-base`} onClick={onYes}>
+              {warnings ? `Yes, I am sure. Pay ${rupees(order.total_amount)}` : `Yes, place order for ${rupees(order.total_amount)}`}
+            </button>
+            <button type="button" className={`${quietButton} min-h-12 text-sm`} onClick={onChange}>
+              Change something
+            </button>
+          </div>
         </div>
       </div>
     </section>

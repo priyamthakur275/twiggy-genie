@@ -13,7 +13,7 @@ interface GenieStripProps {
   onAsk: (message: string) => void;
 }
 
-/** Genie, right where the question comes up: type or tap, and the answer opens beside the page. */
+/** Sleek slate AI co-pilot strip right where food questions arise. */
 export function GenieStrip({ title, asks, placeholder, mood, about = (text) => text, onAsk }: GenieStripProps) {
   const [text, setText] = useState("");
 
@@ -26,27 +26,34 @@ export function GenieStrip({ title, asks, placeholder, mood, about = (text) => t
   }
 
   return (
-    <section aria-label="Ask Genie about this page" className="flex items-end gap-2.5 rounded-2xl bg-leaf px-3 pt-3 text-white sm:gap-5 sm:px-6 sm:pt-4">
-      <Genie mood={mood} className="-mb-1 h-18 w-14 sm:h-28 sm:w-26" />
-      <div className="min-w-0 flex-1 pb-3 sm:pb-4">
-        <h3 className="text-base leading-tight font-bold text-turmeric sm:text-xl">{title}</h3>
-        <form onSubmit={submit} className="mt-2 flex max-w-2xl items-center gap-1 rounded-xl bg-white p-1">
+    <section aria-label="Ask Genie about this page" className="mnc-shadow-sm flex items-start gap-3 rounded-2xl bg-ink p-4 text-white sm:gap-4 sm:p-5">
+      <Genie mood={mood} className="mt-0.5 h-10 w-10 sm:h-11 sm:w-11" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h3 className="text-sm font-bold text-white sm:text-base">{title}</h3>
+          <span className="text-xs font-medium text-slate-400">Live MCP Agent</span>
+        </div>
+        <form onSubmit={submit} className="mt-2.5 flex max-w-2xl items-center gap-1 rounded-xl bg-white p-1">
           <input
             aria-label={title}
             value={text}
             maxLength={500}
             onChange={(e) => setText(e.target.value)}
             placeholder={placeholder}
-            className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-ink !shadow-none !outline-none placeholder:text-soft"
+            className="min-h-10 min-w-0 flex-1 bg-transparent px-3 text-sm text-ink !shadow-none !outline-none placeholder:text-soft sm:text-base"
           />
-          <button type="submit" aria-label="Ask Genie" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-turmeric text-ink hover:brightness-95">
-            <ArrowUp aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
+          <button type="submit" aria-label="Ask Genie" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-leaf text-white hover:bg-leaf-dark">
+            <ArrowUp aria-hidden="true" className="h-4 w-4" strokeWidth={2.5} />
           </button>
         </form>
-        <ul aria-label="Things to ask Genie here" className="no-bar relative mt-2 flex gap-2 overflow-x-auto lg:flex-wrap">
+        <ul aria-label="Things to ask Genie here" className="no-bar relative mt-2.5 flex gap-2 overflow-x-auto lg:flex-wrap">
           {asks.map((ask) => (
             <li key={ask} className="shrink-0">
-              <button type="button" onClick={() => onAsk(ask)} className="min-h-10 rounded-full border border-white/40 px-3.5 py-1 font-medium hover:border-turmeric hover:bg-leaf-dark">
+              <button
+                type="button"
+                onClick={() => onAsk(ask)}
+                className="min-h-9 rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-medium text-slate-100 hover:border-orange-400 hover:bg-slate-800 sm:text-sm"
+              >
                 {ask}
               </button>
             </li>

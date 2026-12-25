@@ -14,20 +14,20 @@ const day = (iso: string) =>
 function OrderHead({ order }: { order: OrderData }) {
   const names = [...new Set(order.items.map((i) => baseName(i.name)))].slice(0, 3);
   return (
-    <div className="flex items-start gap-4">
-      <span className="flex shrink-0 -space-x-9">
+    <div className="flex items-start gap-3.5">
+      <span className="flex shrink-0 -space-x-8">
         {names.map((name) => (
-          <DishPic key={name} name={name} restaurant={order.restaurant_name} className="h-16 w-16 rounded-xl ring-2 ring-white" />
+          <DishPic key={name} name={name} restaurant={order.restaurant_name} className="h-14 w-14 rounded-xl ring-2 ring-white" />
         ))}
       </span>
       <div className="min-w-0 flex-1">
-        <h4 className="text-xl leading-tight font-bold">{order.restaurant_name}</h4>
-        <p className="num text-[0.95rem] text-soft">
-          {day(order.placed_at)}, <span className="whitespace-nowrap">{order.order_id}</span>
+        <h4 className="text-lg leading-tight font-bold text-ink">{order.restaurant_name}</h4>
+        <p className="num mt-0.5 text-xs text-soft">
+          {day(order.placed_at)} · <span className="whitespace-nowrap">{order.order_id}</span>
         </p>
-        <p className="mt-1 leading-snug">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
+        <p className="mt-1 text-sm leading-snug text-ink">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
       </div>
-      <p className="num text-xl font-bold">{rupees(order.total_amount)}</p>
+      <p className="num text-lg font-extrabold text-ink">{rupees(order.total_amount)}</p>
     </div>
   );
 }
@@ -35,22 +35,22 @@ function OrderHead({ order }: { order: OrderData }) {
 function Bill({ order }: { order: OrderData }) {
   return (
     <details>
-      <summary className="min-h-10 cursor-pointer py-1.5 font-semibold text-leaf">Bill and address</summary>
-      <ul className="num mt-1 space-y-1">
+      <summary className="min-h-9 cursor-pointer py-1 text-sm font-semibold text-leaf hover:text-leaf-dark">Bill and address</summary>
+      <ul className="num mt-1 space-y-1 text-sm text-ink">
         {order.items.map((i) => (
           <li key={i.dish_id} className="flex justify-between gap-4">
             <span>
               {i.quantity} × {i.name} at {rupees(i.unit_price)}
             </span>
-            <span>{rupees(i.line_total)}</span>
+            <span className="font-semibold">{rupees(i.line_total)}</span>
           </li>
         ))}
-        <li className="flex justify-between gap-4 border-t border-line pt-1 font-semibold">
+        <li className="flex justify-between gap-4 border-t border-line pt-1.5 font-bold">
           <span>Total, no delivery fee or tax</span>
           <span>{rupees(order.total_amount)}</span>
         </li>
       </ul>
-      <p className="mt-1 text-soft">
+      <p className="mt-1.5 text-xs text-soft">
         {order.status === "DELIVERED" ? "Delivered to" : "For"} {order.delivery_address}
       </p>
     </details>
@@ -96,9 +96,7 @@ export function OrdersPanel({
       setCancelTarget(null);
       await onOrdersChanged();
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Could not cancel this order."
-      );
+      setError(err instanceof ApiError ? err.message : "Could not cancel this order.");
       cancelDialogRef.current?.close();
     }
   }
@@ -109,7 +107,7 @@ export function OrdersPanel({
 
   return (
     <section aria-labelledby="orders-title" className="mx-auto max-w-5xl">
-      <h2 id="orders-title" className="sign text-3xl sm:text-[2.6rem]">
+      <h2 id="orders-title" className="sign text-2xl sm:text-[2.2rem]">
         Your orders
       </h2>
       {error && (
@@ -118,12 +116,12 @@ export function OrdersPanel({
         </div>
       )}
       {orders.length === 0 && (
-        <div className="mt-6 flex flex-col items-center rounded-3xl bg-cream px-5 py-10 text-center">
-          <Genie className="h-40 w-40" />
-          <p className="mt-5 max-w-[48ch] text-lg">
-            Nothing here yet. When you place an order, you can watch it move from the kitchen to your door.
+        <div className="mnc-shadow-sm mt-6 flex flex-col items-center rounded-3xl border border-line bg-white px-5 py-12 text-center">
+          <Genie className="h-14 w-14" />
+          <p className="mt-4 max-w-[46ch] text-base text-soft">
+            Nothing here yet. When you place an order, you can track it live from kitchen to doorstep.
           </p>
-          <button type="button" onClick={onBrowse} className={`${primaryButton} mt-5 min-h-12 px-6 text-lg`}>
+          <button type="button" onClick={onBrowse} className={`${primaryButton} mt-5 min-h-11 px-6`}>
             Find something to eat
           </button>
         </div>
@@ -131,25 +129,29 @@ export function OrdersPanel({
 
       {moving.length > 0 && (
         <section aria-labelledby="moving-title" className="mt-5">
-          <h3 id="moving-title" className="sign text-2xl">
+          <h3 id="moving-title" className="sign text-lg sm:text-xl">
             In progress
           </h3>
           <ul className="mt-3 space-y-5">
             {moving.map((order) => (
-              <li key={order.order_id} className="rounded-2xl border-2 border-leaf bg-white p-4 sm:p-6">
+              <li key={order.order_id} className="mnc-card rounded-2xl border border-line bg-white p-5 sm:p-6">
                 <OrderHead order={order} />
-                <div className="mt-6">
+                <div className="mt-5 border-t border-line pt-5">
                   <OrderTrack order={order} />
                 </div>
-                <p className="num mt-4 text-[0.95rem] text-soft">
-                  A real delivery to {order.delivery_address} would take about {order.eta_minutes} min. This demo moves faster.
+                <p className="num mt-4 text-xs text-soft">
+                  Simulated demo lifecycle — a real delivery to {order.delivery_address} would take about {order.eta_minutes} min.
                 </p>
-                <div className="mt-2 flex items-start justify-between gap-4">
+                <div className="mt-3 flex items-start justify-between gap-4 border-t border-line pt-3">
                   <div className="min-w-0 flex-1">
                     <Bill order={order} />
                   </div>
                   {order.cancellable && (
-                    <button type="button" onClick={() => openCancel(order)} className="min-h-11 shrink-0 rounded-lg border border-chilli/50 bg-white px-4 font-semibold text-chilli hover:border-chilli hover:bg-red-50">
+                    <button
+                      type="button"
+                      onClick={() => openCancel(order)}
+                      className="min-h-10 shrink-0 rounded-xl border border-red-200 bg-white px-4 text-sm font-semibold text-chilli hover:border-chilli hover:bg-red-50"
+                    >
                       Cancel order
                     </button>
                   )}
@@ -174,20 +176,31 @@ export function OrdersPanel({
 
       {past.length > 0 && (
         <section aria-labelledby="past-title" className="mt-9">
-          <h3 id="past-title" className="sign text-2xl">
+          <h3 id="past-title" className="sign text-lg sm:text-xl">
             Past orders
           </h3>
           <ul className="mt-3 grid items-start gap-4 xl:grid-cols-2">
             {past.slice(0, showAll ? undefined : PAST_SHOWN).map((order) => (
-              <li key={order.order_id} className="rounded-2xl border border-line bg-white p-4">
+              <li key={order.order_id} className="mnc-shadow-sm rounded-2xl border border-line bg-white p-4">
                 <OrderHead order={order} />
-                <div className="mt-2">
+                <div className="mt-2.5 border-t border-line pt-2.5">
                   <Bill order={order} />
-                  <div className="mt-1 flex items-center justify-between gap-4">
-                    <p className={`font-semibold ${order.status === "CANCELLED" ? "text-chilli" : "text-veg"}`}>
+                  <div className="mt-2 flex items-center justify-between gap-4">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                        order.status === "CANCELLED"
+                          ? "bg-red-50 text-chilli"
+                          : "bg-jain-bg text-jain"
+                      }`}
+                    >
                       {order.status === "CANCELLED" ? "Cancelled" : "Delivered"}
-                    </p>
-                    <button type="button" aria-label={`Reorder ${order.order_id} from ${order.restaurant_name}`} onClick={() => onReorder(order)} className={quietButton}>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Reorder ${order.order_id} from ${order.restaurant_name}`}
+                      onClick={() => onReorder(order)}
+                      className={quietButton}
+                    >
                       Reorder
                     </button>
                   </div>
@@ -203,11 +216,11 @@ export function OrdersPanel({
         </section>
       )}
 
-      <dialog ref={cancelDialogRef} aria-labelledby="cancel-dialog-title" className="m-auto w-[min(92vw,26rem)] rounded-xl bg-white p-6 text-ink">
-        <h2 id="cancel-dialog-title" className="sign text-2xl">
+      <dialog ref={cancelDialogRef} aria-labelledby="cancel-dialog-title" className="m-auto w-[min(92vw,26rem)] rounded-2xl border border-line bg-white p-6 text-ink">
+        <h2 id="cancel-dialog-title" className="sign text-xl">
           Cancel this order?
         </h2>
-        <p className="mt-2 text-soft">
+        <p className="mt-2 text-sm text-soft">
           {cancelTarget?.restaurant_name} will stop preparing order {cancelTarget?.order_id}. You cannot undo this.
         </p>
         <div className="mt-6 flex justify-end gap-2">
@@ -217,7 +230,7 @@ export function OrdersPanel({
           <button
             type="button"
             onClick={() => void confirmCancel()}
-            className="min-h-11 rounded-lg bg-chilli px-4 font-semibold text-white hover:bg-red-900"
+            className="min-h-11 rounded-xl bg-chilli px-4 text-sm font-semibold text-white hover:bg-red-900"
           >
             Cancel order
           </button>

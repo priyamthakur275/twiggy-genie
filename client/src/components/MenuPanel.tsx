@@ -56,10 +56,8 @@ export function MenuPanel(props: MenuPanelProps) {
     setExpandedGroups([]);
   }, [restaurantId]);
 
-  // Read again when the profile changes, because a new diet or allergy changes the menu.
   useEffect(() => {
     let current = true;
-    // Dishes of the old diet must not stay on screen while the new menu is on its way.
     setMenu(null);
     setError(null);
     api.getMenu(restaurantId).then(
@@ -78,13 +76,11 @@ export function MenuPanel(props: MenuPanelProps) {
   const wanted = query.trim().toLowerCase();
   const all = menu?.dishes ?? [];
   const matches = all.filter((d) => d.name.toLowerCase().includes(wanted));
-  // A restaurant can match a search by its cuisine, and then no dish has the word in its name.
   const searched = matches.length > 0 ? matches : all;
   const dishes = searched.filter((d) => DISH_FILTERS.every(([label, fits]) => !filters.includes(label) || fits(d)));
   const names = [...new Set(dishes.map((d) => baseName(d.name)))].sort((a, b) => a.localeCompare(b));
   const shownNames = names.join("|");
 
-  // Marks the section that is being read in the row of tabs.
   useEffect(() => {
     const spy = new IntersectionObserver(
       (seen) => {
@@ -104,8 +100,8 @@ export function MenuPanel(props: MenuPanelProps) {
   }, [section]);
 
   const back = (
-    <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">
-      <ArrowLeft aria-hidden="true" className="h-5 w-5" />
+    <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-soft underline-offset-4 hover:text-ink hover:underline">
+      <ArrowLeft aria-hidden="true" className="h-4 w-4" />
       All restaurants
     </button>
   );
@@ -119,10 +115,9 @@ export function MenuPanel(props: MenuPanelProps) {
             <LoadFailed message={error} onAgain={again} />
           </div>
         ) : (
-          // Its own key: a shared element would carry the loading animation over, and Chrome counts that as a jump.
           <div key="loading" role="status" className="working mt-2 space-y-4">
             <span className="sr-only">Opening the menu…</span>
-            <div className="h-56 rounded-2xl bg-steel" />
+            <div className="h-52 rounded-2xl bg-steel" />
             {[0, 1, 2].map((i) => (
               <div key={i} className="h-28 rounded-2xl bg-steel" />
             ))}
@@ -142,26 +137,26 @@ export function MenuPanel(props: MenuPanelProps) {
   return (
     <section aria-labelledby="menu-title">
       {back}
-      <div className="relative mt-1 overflow-hidden rounded-2xl bg-ink text-white">
+      <div className="mnc-card relative mt-1 overflow-hidden rounded-2xl bg-ink text-white">
         <div aria-hidden="true" className={`absolute inset-0 flex ${restaurant.is_open ? "" : "grayscale"}`}>
           {pictures.map((name) => (
             <DishPic key={name} name={name} big now restaurant={restaurant.name} className="h-full min-w-0 flex-1" />
           ))}
         </div>
-        <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-ink from-10% via-ink/70 via-50% to-transparent to-85%" />
-        <div className="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4 px-5 pt-24 pb-5 sm:px-7 sm:pt-28 sm:pb-6">
+        <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/85 via-black/55 to-black/15" />
+        <div className="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4 px-5 pt-22 pb-5 sm:px-7 sm:pt-26 sm:pb-6">
           <div className="min-w-0">
-          <h2 id="menu-title" className="sign text-3xl text-turmeric sm:text-[2.6rem]">
-            {restaurant.name}
-          </h2>
-          <p className="num mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-            <strong>{restaurant.cuisine}</strong>
-            <Rating value={restaurant.rating} />
-            <span>{restaurant.distance_km} km away</span>
-            <span>
-              <strong>{restaurant.is_open ? "Open now" : "Closed now"}</strong>, usual hours {restaurant.open_hours.replace("-", " to ")}
-            </span>
-          </p>
+            <h2 id="menu-title" className="sign text-2xl text-white sm:text-[2.3rem]">
+              {restaurant.name}
+            </h2>
+            <p className="num mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/95">
+              <strong className="font-semibold">{restaurant.cuisine}</strong>
+              <Rating value={restaurant.rating} />
+              <span>{restaurant.distance_km} km away</span>
+              <span>
+                <strong className="font-semibold">{restaurant.is_open ? "Open now" : "Closed now"}</strong> · {restaurant.open_hours.replace("-", " to ")}
+              </span>
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {restaurant.is_open && (
@@ -192,12 +187,13 @@ export function MenuPanel(props: MenuPanelProps) {
           <Notice tone="info">This restaurant is closed right now and cannot take orders.</Notice>
         </div>
       )}
-      {/* On a phone the search scrolls away and the sections stay. On a computer both stay. */}
-      <div className="mt-4 flex flex-col gap-2 bg-ivory lg:sticky lg:top-16 lg:z-10 lg:h-15 lg:flex-row lg:items-center">
-        <label className="relative block lg:w-60 lg:shrink-0">
+
+      {/* Sticky frosted white search and diet filter bar */}
+      <div className="mt-4 flex flex-col gap-2 border-b border-line bg-ivory/95 py-2 backdrop-blur-md lg:sticky lg:top-16 lg:z-10 lg:flex-row lg:items-center">
+        <label className="relative block lg:w-64 lg:shrink-0">
           <span className="sr-only">Search this menu</span>
-          <Search aria-hidden="true" className="absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-soft" />
-          <input id="menu-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} scroll-mt-24 pl-11 lg:min-h-11`} />
+          <Search aria-hidden="true" className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-soft" />
+          <input id="menu-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} scroll-mt-24 pl-10 lg:min-h-10`} />
         </label>
         <div role="group" aria-label="Show only" className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0.5">
           {DISH_FILTERS.filter(([label]) => label !== "Veg" || profile.diet === "nonveg" || profile.diet === "eggetarian").map(([label]) => {
@@ -212,7 +208,7 @@ export function MenuPanel(props: MenuPanelProps) {
       </div>
 
       {names.length > 1 && (
-        <nav aria-label="Menu sections" className="sticky top-16 z-10 -mx-4 mt-2 flex border-b border-line bg-ivory sm:mx-0 lg:top-31 lg:mt-0">
+        <nav aria-label="Menu sections" className="sticky top-16 z-10 -mx-4 flex border-b border-line bg-white/95 backdrop-blur-md sm:mx-0 sm:rounded-b-xl lg:top-[7.5rem]">
           <button
             type="button"
             aria-label="Go to the menu search"
@@ -221,11 +217,11 @@ export function MenuPanel(props: MenuPanelProps) {
               input?.focus({ preventScroll: true });
               input?.scrollIntoView({ block: "center" });
             }}
-            className="flex w-13 shrink-0 items-center justify-center border-r border-line hover:bg-leaf-pale lg:hidden"
+            className="flex w-12 shrink-0 items-center justify-center border-r border-line hover:bg-steel lg:hidden"
           >
-            <Search aria-hidden="true" className="h-5 w-5" />
+            <Search aria-hidden="true" className="h-4 w-4" />
           </button>
-          <ul ref={tabs} className="no-bar relative flex min-w-0 flex-1 gap-1 overflow-x-auto px-2 lg:px-0">
+          <ul ref={tabs} className="no-bar relative flex min-w-0 flex-1 gap-1 overflow-x-auto px-2">
             {names.map((name) => {
               const here = (section || names[0]) === name;
               return (
@@ -233,9 +229,11 @@ export function MenuPanel(props: MenuPanelProps) {
                   <button
                     type="button"
                     onClick={() => body.current?.querySelector(`[aria-label="${name}"]`)?.scrollIntoView({ behavior: "smooth" })}
-                    className={`flex min-h-15 items-center gap-2 border-b-4 px-2.5 font-semibold ${here ? "border-leaf text-leaf" : "border-transparent text-soft hover:text-ink"}`}
+                    className={`flex min-h-13 items-center gap-2 border-b-2 px-2.5 text-sm font-semibold ${
+                      here ? "border-leaf text-leaf" : "border-transparent text-soft hover:text-ink"
+                    }`}
                   >
-                    <DishPic name={name} restaurant={restaurant.name} className="h-9 w-9 rounded-full" />
+                    <DishPic name={name} restaurant={restaurant.name} className="h-7 w-7 rounded-full" />
                     {name}
                   </button>
                 </li>
@@ -246,20 +244,20 @@ export function MenuPanel(props: MenuPanelProps) {
       )}
 
       {menu.filtered_out_count > 0 && (
-        <p className="mt-4 text-soft">
+        <p className="mt-4 text-sm text-soft">
           {menu.filtered_out_count} {menu.filtered_out_count === 1 ? "dish is" : "dishes are"} hidden because of your diet or allergies.
         </p>
       )}
-      {wanted && matches.length === 0 && all.length > 0 && <p className="mt-3">No dish here is called “{query.trim()}”. This is the whole menu.</p>}
-      {all.length === 0 && <p className="py-6 text-lg">{menu.empty_reason}</p>}
-      {all.length > 0 && dishes.length === 0 && <p className="mt-4 text-lg">No dish here fits these filters.</p>}
+      {wanted && matches.length === 0 && all.length > 0 && <p className="mt-3 text-sm text-ink">No dish here is called “{query.trim()}”. Showing the full menu.</p>}
+      {all.length === 0 && <p className="py-6 text-base text-soft">{menu.empty_reason}</p>}
+      {all.length > 0 && dishes.length === 0 && <p className="mt-4 text-base text-soft">No dish here fits these filters.</p>}
       {dishes.length < all.length && (
-        <button type="button" onClick={setBoth} className="mt-2 min-h-10 font-semibold text-leaf underline underline-offset-4">
+        <button type="button" onClick={setBoth} className="mt-2 min-h-10 text-sm font-semibold text-leaf underline underline-offset-4">
           Show all {all.length} dishes
         </button>
       )}
 
-      <div ref={body}>
+      <div ref={body} className="mt-5 space-y-5">
         {names.map((name) => {
           const group = dishes.filter((d) => baseName(d.name) === name).sort((a, b) => a.price - b.price);
           const autoShowAll = Boolean(wanted) || filters.length > 0 || names.length === 1;
@@ -278,23 +276,26 @@ export function MenuPanel(props: MenuPanelProps) {
               prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]
             );
           return (
-            <section key={name} aria-label={name} className="scroll-mt-30 pt-7 sm:grid lg:scroll-mt-44 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-7">
-              {/* Every size of a dish looks the same, so one good photo stands for the group. */}
-              <DishPic name={name} big restaurant={restaurant.name} className="mb-3 h-44 w-full rounded-2xl sm:sticky sm:top-34 sm:mb-0 sm:h-52 lg:top-49" />
-              <div className="min-w-0">
-              <h3 className="sign text-2xl">
-                {name} <span className="num font-sans text-base font-normal text-soft">{group.length}</span>
-              </h3>
+            <section
+              key={name}
+              aria-label={name}
+              className="mnc-shadow-sm scroll-mt-30 rounded-2xl border border-line bg-white px-4 pt-5 pb-3 sm:px-6 lg:scroll-mt-48"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="sign text-lg sm:text-xl">
+                  {name} <span className="num font-sans text-sm font-medium text-soft">({group.length})</span>
+                </h3>
+              </div>
               <ul id={listId} className="mt-1 divide-y divide-line">
                 {visible.map((d) => (
                   <DishRow
                     key={d.dish_id}
+                    photo
                     dish={d}
                     restaurant={restaurant.name}
                     inCart={cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity ?? 0}
                     busy={addingDish === d.dish_id || !restaurant.is_open}
                     onChange={(quantity) => {
-                      // A row that is only here because it is in the cart must not vanish under the user's finger.
                       if (!isExpanded && !group.slice(0, 3).includes(d)) toggleGroup();
                       onDishQuantity(d.dish_id, quantity);
                     }}
@@ -307,12 +308,11 @@ export function MenuPanel(props: MenuPanelProps) {
                   aria-expanded={isExpanded}
                   aria-controls={listId}
                   onClick={toggleGroup}
-                  className="mt-2 inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-leaf underline underline-offset-4 hover:bg-leaf-pale/60"
+                  className="mb-1 inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-leaf underline underline-offset-4 hover:bg-leaf-pale"
                 >
                   {isExpanded ? "Show fewer choices" : `Show all ${group.length} choices`}
                 </button>
               )}
-              </div>
             </section>
           );
         })}

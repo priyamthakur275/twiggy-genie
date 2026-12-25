@@ -25,27 +25,26 @@ function checkText(order: Checked, check: Checked["safety_receipt"]["checks"][nu
   return passed[check.key] ?? check.detail;
 }
 
-/** What the server checked. A problem always shows. The passed checks open with a tap, or from the start where there is room. */
+/** What the server checked. A problem always shows. Passed checks expand cleanly. */
 export function SafetyChecks({ order, unfolded = false }: { order: Checked; unfolded?: boolean }) {
-  // The confirmation has its own line, with the time it runs out.
   const checks = order.safety_receipt.checks.filter((c) => c.key !== "confirmation");
   const passed = checks.filter((c) => c.passed);
   const problems = checks.filter((c) => !c.passed);
   return (
-    <div className="text-[0.95rem]">
+    <div className="text-sm">
       {problems.map((check) => (
-        <p key={check.key} className="mb-1.5 flex gap-2 font-semibold">
-          <AlertTriangle aria-label="Needs attention" className="mt-0.5 h-4 w-4 shrink-0 text-chilli" />
+        <p key={check.key} className="mb-1.5 flex gap-2 font-semibold text-chilli">
+          <AlertTriangle aria-label="Needs attention" className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{checkText(order, check)}</span>
         </p>
       ))}
-      <details open={unfolded} className="group">
-        <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
-          <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-veg" strokeWidth={3} />
+      <details open={unfolded} className="group rounded-xl border border-emerald-200 bg-jain-bg px-3 py-2">
+        <summary className="flex min-h-7 cursor-pointer list-none items-center gap-2 font-semibold text-jain [&::-webkit-details-marker]:hidden">
+          <Check aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={3} />
           {passed.length} safety {passed.length === 1 ? "check" : "checks"} passed
-          <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+          <ChevronDown aria-hidden="true" className="ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
         </summary>
-        <ul className="mt-0.5 space-y-1 pl-6">
+        <ul className="mt-1.5 space-y-1 pl-6 text-ink">
           {passed.map((check) => (
             <li key={check.key}>{checkText(order, check)}</li>
           ))}
@@ -63,7 +62,7 @@ export function TwoYeses({ order }: { order: Checked }) {
   ].filter(Boolean);
   if (why.length === 0) return null;
   return (
-    <p className="rounded-lg border-l-4 border-chilli bg-white px-3 py-2 text-[0.95rem]">
+    <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-950">
       <strong>We will ask you twice.</strong> This order is {why.join(" and ")}.
     </p>
   );
@@ -77,25 +76,30 @@ export function HeldFor({ until }: { until: string }) {
     return () => clearInterval(timer);
   }, []);
   const seconds = Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
-  if (seconds === 0) return <p className="text-[0.95rem] font-medium">By this device's clock, this summary has run out. If the order is refused, make a new one.</p>;
+  if (seconds === 0) return <p className="text-sm font-medium text-chilli">By this device's clock, this summary has run out. If the order is refused, make a new one.</p>;
   return (
-    <p className="num text-[0.95rem] font-medium">
-      Checked and ready. This price holds for {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}.
+    <p className="num text-xs font-medium text-soft">
+      Checked and ready. This price holds for <strong className="text-ink">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</strong>.
     </p>
   );
 }
 
-/** How much of the usual budget this order uses. */
+/** Sleek budget progress bar. */
 export function BudgetBar({ order }: { order: Checked }) {
   if (order.budget_limit <= 0) return null;
   const part = Math.min(100, (order.total_amount / order.budget_limit) * 100);
   return (
-    <div className="mt-2.5">
-      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/12">
-        <div className={`h-full rounded-full transition-[width] duration-500 ${order.over_budget ? "bg-chilli" : "bg-leaf"}`} style={{ width: `${part}%` }} />
+    <div className="mt-3">
+      <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-steel">
+        <div
+          className={`h-full rounded-full transition-[width] duration-500 ${order.over_budget ? "bg-chilli" : "bg-veg"}`}
+          style={{ width: `${part}%` }}
+        />
       </div>
-      <p className="num mt-1 text-[0.95rem]">
-        {order.over_budget ? `${rupees(order.total_amount - order.budget_limit)} over your usual ${rupees(order.budget_limit)}` : `${rupees(order.budget_limit - order.total_amount)} left of your usual ${rupees(order.budget_limit)}`}
+      <p className={`num mt-1.5 text-xs font-semibold ${order.over_budget ? "text-chilli" : "text-soft"}`}>
+        {order.over_budget
+          ? `${rupees(order.total_amount - order.budget_limit)} over your usual ${rupees(order.budget_limit)}`
+          : `${rupees(order.budget_limit - order.total_amount)} left of your usual ${rupees(order.budget_limit)}`}
       </p>
     </div>
   );

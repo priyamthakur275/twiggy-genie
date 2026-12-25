@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Check, Eye, EyeOff } from "lucide-react";
+import { Check, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { api, ApiError, type AuthResponse } from "../api";
+import { Genie } from "./Genie";
 import { ProfileFields, type FoodProfile } from "./ProfileFields";
 import { field, Notice, primaryButton, VegMark } from "./ui";
 
@@ -9,26 +10,35 @@ const NEW_PROFILE: FoodProfile = { city: "Bengaluru", address: "", diet: "veg", 
 /** A real request from the contest brief, with real dishes and prices from the dataset. */
 function Example() {
   return (
-    <div className="max-w-md">
-      <p className="ml-auto w-fit max-w-[19rem] rounded-xl rounded-br-none bg-white px-4 py-2.5 text-lg leading-snug text-ink">
+    <div className="max-w-md space-y-4">
+      <p className="ml-auto w-fit max-w-[19rem] rounded-2xl rounded-br-sm bg-slate-800 px-4 py-2.5 text-sm leading-snug text-white">
         Something spicy under ₹300 in 30 minutes. No peanuts, I'm vegetarian.
       </p>
-      <div className="slip mt-5 -rotate-1 px-5 pt-4 text-ink">
-        <p className="sign text-xl">Sweet Corner 85</p>
-        <p className="slip-rule mt-3 flex items-center gap-2.5 pt-3 text-lg">
-          <VegMark type="veg" />
-          <span className="flex-1 font-semibold">1 × Mysore Masala Dosa</span>
-          <strong className="num">₹272</strong>
-        </p>
-        <ul className="slip-rule mt-3 grid grid-cols-2 gap-x-4 gap-y-1 pt-3">
-          {["Vegetarian", "No listed peanut", "Under ₹300", "About 19 min"].map((text) => (
-            <li key={text} className="flex items-center gap-1.5">
-              <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-veg" strokeWidth={3} />
-              {text}
-            </li>
-          ))}
-        </ul>
-        <p className="slip-rule mt-3 pt-3 font-bold">Shall I place this order?</p>
+      <div className="mnc-card overflow-hidden rounded-2xl border border-slate-700/60 bg-white text-ink">
+        <div className="flex items-center justify-between border-b border-line bg-ivory px-4 py-2.5">
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-rating uppercase">
+            <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
+            Order preview
+          </span>
+          <span className="num text-xs font-semibold text-soft">About 19 min</span>
+        </div>
+        <div className="p-4">
+          <p className="sign text-lg">Sweet Corner 85</p>
+          <p className="mt-2.5 flex items-center gap-2.5 border-t border-line pt-2.5 text-sm">
+            <VegMark type="veg" />
+            <span className="flex-1 font-semibold">1 × Mysore Masala Dosa</span>
+            <strong className="num font-extrabold">₹272</strong>
+          </p>
+          <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-jain-bg p-2.5 text-xs font-semibold text-jain">
+            {["Vegetarian", "No listed peanut", "Under ₹300", "Open now"].map((text) => (
+              <li key={text} className="flex items-center gap-1.5">
+                <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={3} />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs font-bold text-ink">Shall I place this order?</p>
+        </div>
       </div>
     </div>
   );
@@ -85,22 +95,26 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
       type="button"
       disabled={busy !== null}
       onClick={() => void run("demo", () => api.startDemo())}
-      className="min-h-13 w-full rounded-lg bg-turmeric px-5 text-lg font-bold text-ink hover:brightness-95 disabled:opacity-50"
+      className="min-h-12 w-full rounded-xl bg-leaf px-5 text-base font-bold text-white shadow-sm hover:bg-leaf-dark disabled:opacity-50"
     >
       {busy === "demo" ? "Opening…" : "Try the demo"}
     </button>
   );
 
   return (
-    <main className="grid min-h-dvh lg:grid-cols-[1.15fr_1fr]">
-      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-leaf px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
-        <p className="sign text-2xl text-turmeric">Twiggy Genie</p>
+    <main className="grid min-h-dvh bg-ivory lg:grid-cols-[1.15fr_1fr]">
+      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-ink px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
+        <div className="flex items-center gap-2.5">
+          <Genie className="h-9 w-9" />
+          <p className="sign text-xl text-white">Twiggy Genie</p>
+        </div>
         <div>
-          <h1 className="sign max-w-[13ch] text-[clamp(2.6rem,6.2vw,5rem)]">Say what you feel like eating.</h1>
-          <p className="mt-4 max-w-[46ch] text-lg text-white/85 sm:text-xl">
-            Genie finds dishes that fit your diet, allergies and budget. It orders only after you say yes.
+          <h1 className="sign max-w-[13ch] text-[clamp(2.4rem,5.4vw,4.25rem)] text-white">
+            Say what you feel like eating.
+          </h1>
+          <p className="mt-4 max-w-[46ch] text-base text-slate-300 sm:text-lg">
+            Genie checks your diet, allergies, and budget in backend code—and only places an order after your explicit yes.
           </p>
-          {/* On a phone the form is far below, so the quickest way in comes first. */}
           <div className="mt-6 max-w-sm lg:hidden">{demoButton}</div>
         </div>
         <Example />
@@ -114,12 +128,12 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
             </div>
           )}
           {joiningGroup && (
-            <p className="mb-5 rounded-lg bg-turmeric px-4 py-3 font-semibold text-ink">
+            <p className="mb-5 rounded-xl border border-orange-200 bg-leaf-pale px-4 py-3 text-sm font-semibold text-ink">
               You are joining a group order. Log in or sign up to add your dishes.
             </p>
           )}
-          <h2 className="sign text-3xl">{signingUp ? "Create your account" : "Log in"}</h2>
-          <p className="mt-1.5 text-soft">
+          <h2 className="sign text-2xl sm:text-3xl">{signingUp ? "Create your account" : "Log in"}</h2>
+          <p className="mt-1.5 text-sm text-soft">
             {signingUp ? "Already have one?" : "New here?"}{" "}
             <button
               type="button"
@@ -127,21 +141,21 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
                 setMode(signingUp ? "login" : "signup");
                 setError(null);
               }}
-              className="min-h-10 font-semibold text-leaf underline underline-offset-4"
+              className="min-h-9 font-semibold text-leaf underline underline-offset-4 hover:text-leaf-dark"
             >
               {signingUp ? "Log in" : "Create an account"}
             </button>
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             {signingUp && (
               <label className="block">
-                <span className="mb-1 block font-semibold">Name</span>
+                <span className="mb-1 block text-sm font-semibold">Name</span>
                 <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} />
               </label>
             )}
             <label className="block">
-              <span className="mb-1 block font-semibold">Email</span>
+              <span className="mb-1 block text-sm font-semibold">Email</span>
               <input
                 type="email"
                 required
@@ -154,7 +168,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
               />
             </label>
             <div>
-              <label htmlFor="password" className="mb-1 block font-semibold">
+              <label htmlFor="password" className="mb-1 block text-sm font-semibold">
                 Password
               </label>
               <div className="relative">
@@ -177,18 +191,18 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
                   {showPassword ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
                 </button>
               </div>
-              {signingUp && <p className="mt-1 text-[0.95rem] text-soft">At least 8 characters</p>}
+              {signingUp && <p className="mt-1 text-xs text-soft">At least 8 characters</p>}
             </div>
             {signingUp && <ProfileFields value={food} onChange={setFood} />}
             {error && <Notice tone="error">{error}</Notice>}
-            <button type="submit" disabled={busy !== null} className={`${primaryButton} min-h-12 w-full text-lg`}>
+            <button type="submit" disabled={busy !== null} className={`${primaryButton} min-h-12 w-full text-base`}>
               {busy === "form" ? "One moment…" : signingUp ? "Create account" : "Log in"}
             </button>
           </form>
 
           {!signingUp && (
             <div className="mt-8 border-t border-line pt-6">
-              <p>Just looking? Try it as a guest. No sign-up, and nobody else sees your cart.</p>
+              <p className="text-sm text-soft">Just exploring? Start a private 24-hour guest session with no sign-up.</p>
               <div className="mt-3">{demoButton}</div>
             </div>
           )}

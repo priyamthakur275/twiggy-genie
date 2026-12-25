@@ -21,7 +21,7 @@ interface CartSideProps {
   asks: string[];
 }
 
-/** Next to the order slip: where it goes, and what else the same kitchen makes. */
+/** Next to the bill card: delivery destination and extra dishes from the same kitchen. */
 export function CartSide(props: CartSideProps) {
   const { cart, profile, addingDish, onDishQuantity } = props;
   const [menu, setMenu] = useState<DishData[]>([]);
@@ -38,17 +38,17 @@ export function CartSide(props: CartSideProps) {
 
   if (!cart || !restaurant || cart.items.length === 0) {
     return (
-      <section aria-labelledby="empty-title" className="mx-auto flex max-w-xl flex-col items-center py-10 text-center">
-        <Genie className="h-44 w-44" />
-        <h2 id="empty-title" className="sign mt-7 text-3xl sm:text-4xl">
+      <section aria-labelledby="empty-title" className="mnc-shadow-sm mx-auto flex max-w-xl flex-col items-center rounded-3xl border border-line bg-white px-6 py-12 text-center">
+        <Genie className="h-14 w-14" />
+        <h2 id="empty-title" className="sign mt-5 text-2xl sm:text-3xl">
           Your cart is empty
         </h2>
-        <p className="mt-2 text-lg text-soft">Pick a dish from a restaurant, or tell Genie what you feel like eating.</p>
+        <p className="mt-2 text-base text-soft">Pick a dish from a restaurant, or ask Genie for suggestions that fit your profile.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button type="button" onClick={props.onBrowse} className={`${primaryButton} min-h-12 px-6 text-lg`}>
+          <button type="button" onClick={props.onBrowse} className={`${primaryButton} min-h-11 px-6`}>
             See restaurants
           </button>
-          <button type="button" onClick={props.onOpenGenie} className={`${quietButton} min-h-12 px-6 text-lg`}>
+          <button type="button" onClick={props.onOpenGenie} className={`${quietButton} min-h-11 px-6`}>
             Ask Genie
           </button>
         </div>
@@ -58,7 +58,6 @@ export function CartSide(props: CartSideProps) {
 
   const inCart = (id: string) => cart.items.find((i) => i.dish_id === id)?.quantity ?? 0;
   const have = new Set(cart.items.map((i) => baseName(i.name)));
-  // The best version of each kind of dish that is not on the slip yet.
   const more = [...menu]
     .filter((d) => !have.has(baseName(d.name)))
     .sort((a, b) => b.rating - a.rating || a.price - b.price)
@@ -66,16 +65,18 @@ export function CartSide(props: CartSideProps) {
     .slice(0, 8);
 
   return (
-    <div className="min-w-0 space-y-9">
-      <h2 className="sr-only sign lg:not-sr-only lg:!mb-5 lg:text-[2.6rem]">Your cart</h2>
-      <section aria-labelledby="to-title" className="flex items-start gap-3 rounded-2xl border border-line bg-white p-4 sm:p-5">
-        <MapPin aria-hidden="true" className="mt-1 h-6 w-6 shrink-0 text-leaf" />
+    <div className="min-w-0 space-y-7">
+      <h2 className="sr-only sign lg:not-sr-only lg:!mb-4 lg:text-[2.2rem]">Your cart</h2>
+      <section aria-labelledby="to-title" className="mnc-shadow-sm flex items-start gap-3.5 rounded-2xl border border-line bg-white p-4 sm:p-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-leaf-pale text-leaf">
+          <MapPin aria-hidden="true" className="h-5 w-5" />
+        </span>
         <div className="min-w-0 flex-1">
-          <h3 id="to-title" className="text-xl font-bold">
+          <h3 id="to-title" className="text-base font-bold text-ink">
             Delivering to
           </h3>
-          <p className="text-lg break-words">{cart.delivery_address}</p>
-          <button type="button" onClick={props.onChangeAddress} className="min-h-10 font-semibold text-leaf underline underline-offset-4">
+          <p className="mt-0.5 text-sm text-soft break-words">{cart.delivery_address}</p>
+          <button type="button" onClick={props.onChangeAddress} className="mt-1 min-h-9 text-sm font-semibold text-leaf underline underline-offset-4 hover:text-leaf-dark">
             Change address
           </button>
         </div>

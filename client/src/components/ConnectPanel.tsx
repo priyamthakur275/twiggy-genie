@@ -4,11 +4,11 @@ import { api, ApiError, type McpToken, type McpVerifyResult } from "../api";
 import { chip, Notice, primaryButton, quietButton } from "./ui";
 
 const KINDS = {
-  reads: ["Only reads", "bg-steel text-ink"],
-  cart: ["Changes your cart", "bg-leaf-pale text-leaf"],
-  summary: ["Makes the summary", "bg-leaf-pale text-leaf"],
-  yes: ["Needs your yes", "bg-turmeric text-ink"],
-  order: ["Changes an order", "bg-leaf-pale text-leaf"],
+  reads: ["Read-only", "bg-steel text-soft"],
+  cart: ["Cart write", "bg-leaf-pale text-leaf"],
+  summary: ["Preview", "bg-blue-50 text-blue-800"],
+  yes: ["Requires yes", "bg-ink text-white"],
+  order: ["Order write", "bg-leaf-pale text-leaf"],
 } as const;
 
 /** The eight tools of the server, in the order that people use them. */
@@ -201,17 +201,18 @@ export function ConnectPanel() {
   const missingTools = verification?.ok ? EXPECTED_TOOLS.filter((t) => !verifiedTools.has(t)) : [];
   const allVerified = Boolean(verification?.ok && missingTools.length === 0 && verification.tools.length === EXPECTED_TOOLS.length);
 
-  const step = "sign flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-turmeric text-xl";
+  const step = "num flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink text-sm font-extrabold text-white";
   return (
     <section aria-labelledby="connect-title" className="mx-auto max-w-5xl">
-      <h2 id="connect-title" className="sign max-w-[20ch] text-3xl sm:text-[2.6rem]">
+      <p className="text-xs font-bold tracking-wider text-leaf uppercase">Developer Docs · Streamable HTTP MCP</p>
+      <h2 id="connect-title" className="sign mt-1.5 max-w-[22ch] text-2xl sm:text-[2.4rem]">
         Order from your own assistant
       </h2>
-      <p className="mt-3 max-w-[62ch] text-lg text-soft">
-        Twiggy is an MCP server. Claude, Cursor and other assistants can use it with your account. They get the same menus, cart and safety checks as Genie.
+      <p className="mt-2.5 max-w-[62ch] text-base text-soft">
+        Twiggy exposes a stateless MCP server over Streamable HTTP. Claude Desktop, Cursor, and custom agents share the exact same menus, cart, and server-side safety guardrails as Genie.
       </p>
 
-      <div className="mt-5 space-y-3 rounded-2xl border border-line bg-white p-4">
+      <div className="mnc-shadow-sm mt-5 space-y-3 rounded-2xl border border-line bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="font-semibold">MCP URL</span>
           <code id="mcp-endpoint-url" className="min-w-0 flex-1 break-all font-medium">

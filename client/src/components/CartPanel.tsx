@@ -37,17 +37,14 @@ export function CartPanel({
     Extract<PlaceOrderResponse, { placed: false }> | null
   >(null);
 
-  // Focus moves to the summary, not to its button, so a held Enter key cannot place the order.
   const summary = useRef<HTMLDivElement>(null);
   const waitingFor = (secondStep ?? preview)?.confirmation_id;
   useEffect(() => {
     if (!waitingFor) return;
     summary.current?.focus({ preventScroll: true });
-    // Centred, because on a phone the bottom bar covers the last lines of the page.
     summary.current?.scrollIntoView({ block: "center" });
   }, [waitingFor]);
 
-  // After the summary is closed, the keyboard goes back to the button that opened it.
   const review = useRef<HTMLButtonElement>(null);
   const goBack = useRef(false);
   useEffect(() => {
@@ -61,7 +58,6 @@ export function CartPanel({
     setSecondStep(null);
   }
 
-  // Genie can change the cart while a summary is open. An old summary must not stay on screen.
   useEffect(() => {
     setPreview(null);
     setSecondStep(null);
@@ -111,9 +107,7 @@ export function CartPanel({
       setPreview(data);
       onAnnounce("Everything is checked. Press Place order to confirm.");
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Could not preview order."
-      );
+      setError(err instanceof ApiError ? err.message : "Could not preview order.");
     } finally {
       setBusy(false);
     }
@@ -148,46 +142,47 @@ export function CartPanel({
   if (!cart || cart.items.length === 0) {
     return (
       <section aria-label="Your cart" className="slip px-5 pt-5">
-        <h2 className="sign text-2xl">Your order slip</h2>
-        <p className="mt-2 max-w-[34ch]">It is empty. Ask Genie for something, or pick a dish from a restaurant.</p>
-        <div aria-hidden="true" className="slip-rule mt-6 space-y-7 pt-7 pb-4">
-          <div className="slip-rule" />
-          <div className="slip-rule" />
+        <h2 className="sign text-xl">Your bill</h2>
+        <p className="mt-2 max-w-[34ch] text-sm text-soft">
+          It is empty. Ask Genie for something, or add a dish from any restaurant.
+        </p>
+        <div aria-hidden="true" className="mt-5 space-y-4 border-t border-dashed border-line pt-5">
+          <div className="h-3 w-3/4 rounded bg-steel" />
+          <div className="h-3 w-1/2 rounded bg-steel" />
         </div>
       </section>
     );
   }
 
   const waiting = secondStep ?? preview;
-  const stepper = "flex h-9 w-9 items-center justify-center rounded-md hover:bg-turmeric aria-disabled:opacity-50";
+  const stepper = "flex h-8 w-8 items-center justify-center rounded-lg text-ink hover:bg-steel aria-disabled:opacity-50";
 
   return (
     <section aria-label="Your cart" className="slip px-5 pt-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="sign text-2xl">{cart.restaurant?.name}</h2>
-          <p className="num mt-1">
+          <h2 className="sign text-xl text-ink">{cart.restaurant?.name}</h2>
+          <p className="num mt-0.5 text-sm text-soft">
             {cart.eta_minutes ? `Arrives in about ${cart.eta_minutes} min` : cart.restaurant?.cuisine}
           </p>
         </div>
-        <button type="button" onClick={handleClear} disabled={busy} className="min-h-10 shrink-0 font-medium underline underline-offset-4">
+        <button type="button" onClick={handleClear} disabled={busy} className="min-h-9 shrink-0 text-sm font-semibold text-soft underline underline-offset-4 hover:text-chilli">
           Clear
         </button>
       </div>
 
-      <ul className="slip-rule mt-4">
+      <ul className="mt-4 divide-y divide-line border-t border-line">
         {cart.items.map((item) => (
-          <li key={item.dish_id} className="flex items-center gap-2.5 border-b border-slip-line py-2">
+          <li key={item.dish_id} className="flex items-center gap-2.5 py-3">
             <VegMark type={item.veg_type} />
-            {/* A new number lights up this part only, so the buttons stay and keep the focus. */}
-            <div key={item.quantity} className="written min-w-0 flex-1 rounded">
-              <p className="leading-tight font-semibold">{item.name}</p>
-              <p className="num text-[0.95rem]">
-                {rupees(item.line_total)}
-                {item.quantity > 1 && <span className="text-soft"> ({rupees(item.unit_price)} each)</span>}
+            <div key={item.quantity} className="written min-w-0 flex-1 rounded-md px-1">
+              <p className="text-sm leading-tight font-semibold text-ink">{item.name}</p>
+              <p className="num text-xs text-soft">
+                <strong className="font-bold text-ink">{rupees(item.line_total)}</strong>
+                {item.quantity > 1 && ` (${rupees(item.unit_price)} each)`}
               </p>
             </div>
-            <div className="num flex shrink-0 items-center font-semibold">
+            <div className="num flex shrink-0 items-center rounded-xl border border-line bg-white font-bold shadow-xs">
               <button
                 type="button"
                 aria-disabled={busy}
@@ -195,9 +190,9 @@ export function CartPanel({
                 onClick={() => void updateQty(item.dish_id, item.quantity - 1)}
                 className={stepper}
               >
-                {item.quantity === 1 ? <Trash2 aria-hidden="true" className="h-4 w-4" /> : <Minus aria-hidden="true" className="h-4 w-4" />}
+                {item.quantity === 1 ? <Trash2 aria-hidden="true" className="h-3.5 w-3.5 text-chilli" /> : <Minus aria-hidden="true" className="h-3.5 w-3.5" />}
               </button>
-              <span className="w-6 text-center" aria-label={`Quantity ${item.quantity}`}>
+              <span className="w-6 text-center text-sm text-ink" aria-label={`Quantity ${item.quantity}`}>
                 {item.quantity}
               </span>
               <button
@@ -207,40 +202,39 @@ export function CartPanel({
                 onClick={() => void updateQty(item.dish_id, item.quantity + 1)}
                 className={stepper}
               >
-                <Plus aria-hidden="true" className="h-4 w-4" />
+                <Plus aria-hidden="true" className="h-3.5 w-3.5 text-veg" />
               </button>
             </div>
           </li>
         ))}
       </ul>
 
-      <p className="num mt-4 flex items-baseline justify-between">
-        <span>Total</span>
-        <strong className="sign text-3xl">{rupees(cart.total_amount)}</strong>
-      </p>
-      <p className="text-[0.95rem]">No delivery fee or tax added.</p>
+      <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
+        <span className="text-sm font-semibold text-ink">To pay</span>
+        <strong className="sign num text-2xl text-ink">{rupees(cart.total_amount)}</strong>
+      </div>
+      <p className="text-xs text-soft">No delivery fee or tax added.</p>
       <BudgetBar order={cart} />
-      <p className="mt-2.5 flex gap-2">
-        <MapPin aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-leaf" />
+      <p className="mt-3 flex gap-2 text-sm text-soft">
+        <MapPin aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
         <span className="min-w-0 break-words">{cart.delivery_address}</span>
       </p>
 
-      <div className="slip-rule mt-4 pt-3">
+      <div className="mt-3.5 border-t border-line pt-3.5">
         <SafetyChecks order={preview ?? cart} unfolded={roomy} />
       </div>
 
-      <p className="mt-2 text-[0.95rem] text-soft">
-        Allergies are checked against what each restaurant lists. If an allergy is serious, ask the restaurant too.
+      <p className="mt-2.5 text-xs text-soft">
+        Allergies are checked against listed ingredients. If an allergy is severe, confirm with the restaurant too.
       </p>
 
-      {/* On a short screen the slip scrolls, and this part stays in view, above the bottom bar on a phone. */}
-      <div className="sticky bottom-[calc(5.9rem+env(safe-area-inset-bottom))] mt-2 space-y-2 bg-slip pt-2 lg:bottom-0 lg:-mb-6 lg:pb-6">
+      <div className="sticky bottom-[calc(5.9rem+env(safe-area-inset-bottom))] mt-3 space-y-2 rounded-b-2xl bg-white pt-2 lg:bottom-0 lg:-mb-5 lg:pb-5">
         {!secondStep && <TwoYeses order={preview ?? cart} />}
         {error && <Notice tone="error">{error}</Notice>}
         {secondStep && (
-          <div role="alert" className="rounded-lg border-l-4 border-chilli bg-white px-3 py-2">
-            <p className="font-bold">Not ordered yet. Please confirm once more.</p>
-            <p className="num text-[0.95rem]">{readableRupees(secondStep.warnings.join(" "))}</p>
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-red-950">
+            <p className="text-sm font-bold">Not ordered yet. Please confirm once more.</p>
+            <p className="num text-xs">{readableRupees(secondStep.warnings.join(" "))}</p>
           </div>
         )}
         {waiting ? (
@@ -253,14 +247,14 @@ export function CartPanel({
             className="space-y-2 outline-none"
           >
             <HeldFor until={waiting.expires_at} />
-            <button type="button" disabled={busy} onClick={() => void handleConfirm(waiting.confirmation_id)} className={`${orderButton} w-full text-lg`}>
+            <button type="button" disabled={busy} onClick={() => void handleConfirm(waiting.confirmation_id)} className={`${orderButton} w-full text-base`}>
               {busy ? "Placing your order…" : `${secondStep ? "Yes, I am sure. Pay" : "Place order for"} ${rupees(waiting.total_amount)}`}
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={keepEditing}
-              className="min-h-11 w-full font-medium underline underline-offset-4"
+              className="min-h-10 w-full text-sm font-semibold text-soft underline underline-offset-4 hover:text-ink"
             >
               Keep editing
             </button>
@@ -271,7 +265,7 @@ export function CartPanel({
             type="button"
             disabled={busy || !cart.safety_receipt.eligible}
             onClick={() => void handlePreview()}
-            className={`${orderButton} w-full text-lg`}
+            className={`${orderButton} w-full text-base`}
           >
             {busy ? "Checking…" : "Review order"}
           </button>

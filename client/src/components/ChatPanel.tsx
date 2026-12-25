@@ -117,7 +117,7 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
                 }`}
               >
                 {running ? (
-                  <span aria-hidden="true" className="working mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-turmeric ring-2 ring-leaf" />
+                  <span aria-hidden="true" className="working mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf ring-2 ring-leaf-pale" />
                 ) : t.is_error && !noOrdersYet ? (
                   <X aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-chilli" />
                 ) : (
@@ -391,7 +391,7 @@ export function ChatPanel(props: ChatPanelProps) {
       <article key={m.id} aria-label="Genie" className="space-y-3">
         {trace.length > 0 && <Steps items={trace} />}
         {bubbleText ? (
-          <div className="max-w-[44rem] text-lg">
+          <div className="max-w-[44rem] rounded-2xl rounded-tl-sm border border-line bg-ivory/80 px-4 py-3 text-base leading-relaxed text-ink">
             <RichText text={bubbleText} />
             {isLast && sending && (
               <span aria-hidden="true" className="working mt-2 flex gap-1">
@@ -404,8 +404,8 @@ export function ChatPanel(props: ChatPanelProps) {
         ) : (
           // A running step already says what is happening.
           isLast && sending && !trace.some((t) => t.data === undefined && !t.is_error) && (
-            <p className="flex items-center gap-3 text-soft">
-              <Genie mood="thinking" className="float h-14 w-14" />
+            <p className="flex items-center gap-2.5 text-sm font-medium text-soft">
+              <Genie mood="thinking" className="float h-8 w-8" />
               Genie is thinking…
             </p>
           )
@@ -434,11 +434,11 @@ export function ChatPanel(props: ChatPanelProps) {
           />
         )}
         {order && (
-          <section aria-label={`Order ${order.order_id}`} className="max-w-2xl rounded-2xl border-2 border-leaf bg-white p-4 sm:p-5">
+          <section aria-label={`Order ${order.order_id}`} className="mnc-card max-w-2xl rounded-2xl border border-line bg-white p-4 sm:p-5">
             <div className="mb-3 flex items-center gap-3">
-              {placed?.placed && order.status !== "CANCELLED" && <Genie mood="happy" className="h-16 w-16" />}
-              <p className="num text-[0.95rem] text-soft">
-                {order.order_id} from {order.restaurant_name}, {rupees(order.total_amount)}
+              {placed?.placed && order.status !== "CANCELLED" && <Genie mood="happy" className="h-10 w-10" />}
+              <p className="num text-sm font-medium text-soft">
+                <strong className="text-ink">{order.order_id}</strong> · {order.restaurant_name} · {rupees(order.total_amount)}
               </p>
             </div>
             <OrderTrack order={order} />
@@ -457,49 +457,56 @@ export function ChatPanel(props: ChatPanelProps) {
   const offers = messages.length === 0 || sending || error || waitsForYes ? [] : next.length > 0 ? next : beside ? notAsked.slice(0, 3) : [];
 
   const iconButton =
-    "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-soft hover:bg-steel hover:text-ink";
+    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white";
 
   return (
     <section
       aria-label="Chat with Genie"
-      className={`flex flex-col ${beside ? "h-full bg-ivory lg:bg-white" : "h-[calc(100dvh-8.75rem)] min-h-[26rem] lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-line lg:bg-white"}`}
+      className={`flex flex-col overflow-hidden bg-white ${beside ? "h-full" : "mnc-card h-[calc(100dvh-8.75rem)] min-h-[26rem] lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-line"}`}
     >
-      {/* Always here, so that the page does not jump when the saved chats arrive. */}
-      <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 sm:px-5">
-          <Genie className="h-10 w-10" />
+      {/* Sleek #0F172A slate header */}
+      <div className="flex items-center gap-2.5 bg-ink px-3.5 py-2.5 text-white sm:px-5">
+        <Genie className="h-8 w-8 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-bold text-white">Twiggy Genie</p>
+            <span className="hidden rounded-full bg-slate-800 px-2 py-0.5 text-[0.65rem] font-semibold text-orange-300 sm:inline">
+              Live MCP Agent
+            </span>
+          </div>
           <select
             aria-label="Your chats"
             value={sessionId ?? ""}
             disabled={sending}
             onChange={(e) => (e.target.value ? void openSession(e.target.value) : startNewChat())}
-            className="min-h-11 min-w-0 flex-1 truncate bg-transparent font-medium sm:max-w-sm"
+            className="w-full max-w-xs truncate bg-transparent text-xs font-medium text-slate-300 focus:text-white"
           >
-            <option value="">New chat</option>
+            <option value="" className="bg-white text-ink">New chat</option>
             {sessions.map((s) => (
-              <option key={s.id} value={s.id}>
+              <option key={s.id} value={s.id} className="bg-white text-ink">
                 {s.title}
               </option>
             ))}
           </select>
-          {!beside && <span className="flex-1" />}
-          {sessionId && (
-            <button type="button" disabled={sending} onClick={() => deleteDialog.current?.showModal()} aria-label="Delete this chat" className={iconButton}>
-              <Trash2 aria-hidden="true" className="h-5 w-5" />
-            </button>
-          )}
-          <button type="button" disabled={sending} onClick={startNewChat} aria-label="Start a new chat" className={iconButton}>
-            <SquarePen aria-hidden="true" className="h-5 w-5" />
+        </div>
+        {sessionId && (
+          <button type="button" disabled={sending} onClick={() => deleteDialog.current?.showModal()} aria-label="Delete this chat" className={iconButton}>
+            <Trash2 aria-hidden="true" className="h-4 w-4" />
           </button>
-          {beside && (
-            <>
-              <button type="button" onClick={props.onFullPage} aria-label="Open this chat as a full page" className={iconButton}>
-                <Maximize2 aria-hidden="true" className="h-5 w-5" />
-              </button>
-              <button type="button" onClick={props.onClose} aria-label="Close Genie" className={iconButton}>
-                <X aria-hidden="true" className="h-6 w-6" />
-              </button>
-            </>
-          )}
+        )}
+        <button type="button" disabled={sending} onClick={startNewChat} aria-label="Start a new chat" className={iconButton}>
+          <SquarePen aria-hidden="true" className="h-4 w-4" />
+        </button>
+        {beside && (
+          <>
+            <button type="button" onClick={props.onFullPage} aria-label="Open this chat as a full page" className={iconButton}>
+              <Maximize2 aria-hidden="true" className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={props.onClose} aria-label="Close Genie" className={iconButton}>
+              <X aria-hidden="true" className="h-5 w-5" />
+            </button>
+          </>
+        )}
       </div>
 
       <div
@@ -523,23 +530,23 @@ export function ChatPanel(props: ChatPanelProps) {
         )}
         {messages.length === 0 ? (
           <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-6">
-            <Genie className={beside ? "mb-2 h-24 w-24" : "mb-2 h-20 w-20 sm:mb-3 sm:h-36 sm:w-36"} />
-            <h2 className={`sign max-w-[16ch] text-leaf ${beside ? "text-3xl" : "text-[clamp(2.1rem,6vw,3.4rem)]"}`}>
+            <Genie className={beside ? "mb-3 h-12 w-12" : "mb-3 h-12 w-12 sm:h-14 sm:w-14"} />
+            <h2 className={`sign max-w-[18ch] text-ink ${beside ? "text-2xl" : "text-[clamp(1.75rem,4vw,2.6rem)]"}`}>
               {isGuest ? "What do you feel like eating?" : `${firstName}, what do you feel like eating?`}
             </h2>
-            <p className="mt-3 max-w-[52ch] text-lg text-soft">
-              Say it your way, in English, Hindi or Hinglish. Nothing is ordered until you say yes.
+            <p className="mt-2 max-w-[52ch] text-base text-soft">
+              Ask in English, Hindi, or Hinglish. Diet, allergies, and budget are verified in code, and nothing is ordered until you say yes.
             </p>
-            <ul className={`grid gap-3 ${beside ? "mt-5" : "mt-7 sm:grid-cols-2"}`}>
+            <ul className={`grid gap-2.5 ${beside ? "mt-5" : "mt-6 sm:grid-cols-2"}`}>
               {(beside ? pageAsks : startersFor(orders, new Date().getHours())).map((text) => (
                 <li key={text}>
                   <button
                     type="button"
                     onClick={() => void sendMessage(text)}
-                    className="flex h-full min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-leaf-pale px-4 py-3 text-left text-lg leading-snug font-semibold hover:bg-leaf hover:text-white"
+                    className="flex h-full min-h-13 w-full items-center justify-between gap-3 rounded-xl border border-line bg-ivory px-4 py-3 text-left text-sm leading-snug font-semibold text-ink hover:border-leaf hover:bg-leaf-pale hover:text-leaf sm:text-base"
                   >
                     {text}
-                    <ArrowUp aria-hidden="true" className="h-5 w-5 shrink-0" />
+                    <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 text-leaf" />
                   </button>
                 </li>
               ))}
@@ -551,7 +558,7 @@ export function ChatPanel(props: ChatPanelProps) {
               m.role === "user" ? (
                 <p
                   key={m.id}
-                  className="ml-auto w-fit max-w-[85%] rounded-xl rounded-br-none bg-leaf-pale px-4 py-2.5 break-words whitespace-pre-wrap"
+                  className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-white sm:text-base"
                 >
                   {m.content}
                 </p>
@@ -587,12 +594,12 @@ export function ChatPanel(props: ChatPanelProps) {
           </ul>
         )}
         {beside && cart !== null && cart.item_count > 0 && (
-          <button type="button" onClick={props.onOpenCart} className="num flex min-h-11 w-full items-center gap-2.5 rounded-lg bg-slip px-3.5 text-left font-semibold hover:brightness-95">
-            <ReceiptText aria-hidden="true" className="h-5 w-5 shrink-0" />
+          <button type="button" onClick={props.onOpenCart} className="num flex min-h-11 w-full items-center gap-2.5 rounded-xl bg-leaf-pale px-3.5 text-left text-sm font-bold text-ink hover:bg-orange-100">
+            <ReceiptText aria-hidden="true" className="h-4 w-4 shrink-0 text-leaf" />
             <span key={cart.version} className="pop min-w-0 flex-1 truncate">
               {plural(cart.item_count, "item")}, {rupees(cart.total_amount)}
             </span>
-            <span className="underline underline-offset-4">Review</span>
+            <span className="text-leaf underline underline-offset-4">Review</span>
           </button>
         )}
         <form
@@ -610,7 +617,13 @@ export function ChatPanel(props: ChatPanelProps) {
             ref={box}
             rows={1}
             maxLength={2000}
-            placeholder={voice.listening ? "Listening…" : "Ask for food, or change your cart"}
+            placeholder={
+              voice.transcribing
+                ? "Transcribing…"
+                : voice.listening
+                  ? "Listening… Tap to stop"
+                  : "Ask for food, or change your cart"
+            }
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e: React.KeyboardEvent) => {
@@ -624,11 +637,15 @@ export function ChatPanel(props: ChatPanelProps) {
           {voice.canListen && (
             <button
               type="button"
-              disabled={sending}
+              disabled={sending || voice.transcribing}
               aria-pressed={voice.listening}
-              aria-label={voice.listening ? "Stop listening" : "Speak your order"}
+              aria-label={voice.transcribing ? "Transcribing voice" : voice.listening ? "Stop listening" : "Speak your order"}
               onClick={() => (voice.listening ? voice.stopListening() : voice.listen(language))}
-              className={voice.listening ? `${iconButton} working bg-turmeric !text-ink` : iconButton}
+              className={
+                voice.listening
+                  ? "working inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-leaf text-white"
+                  : "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-soft hover:bg-steel hover:text-ink disabled:opacity-40"
+              }
             >
               <Mic aria-hidden="true" className="h-5 w-5" />
             </button>
@@ -638,7 +655,7 @@ export function ChatPanel(props: ChatPanelProps) {
               type="button"
               onClick={() => running.current?.abort()}
               aria-label="Stop this reply"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-ink text-white hover:bg-leaf-dark"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ink text-white hover:bg-slate-800"
             >
               <Square aria-hidden="true" className="h-4 w-4 fill-current" />
             </button>
@@ -647,7 +664,7 @@ export function ChatPanel(props: ChatPanelProps) {
               type="submit"
               disabled={!input.trim()}
               aria-label="Send"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-leaf text-white hover:bg-leaf-dark disabled:opacity-40"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-leaf text-white hover:bg-leaf-dark disabled:opacity-40"
             >
               <ArrowUp aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
             </button>

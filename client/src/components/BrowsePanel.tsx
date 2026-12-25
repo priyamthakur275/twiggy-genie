@@ -99,18 +99,18 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
     <section aria-labelledby="browse-title">
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <h2 id="browse-title" className="sign text-3xl sm:text-[2.6rem]">
+          <h2 id="browse-title" className="sign text-2xl sm:text-[2.2rem]">
             Restaurants in {profile.city}
           </h2>
-          <p className="mt-2 text-lg text-soft">
+          <p className="mt-1.5 text-base text-soft">
             Only dishes that fit you: {DIET_NAMES[profile.diet].toLowerCase()}
             {profile.allergens.length > 0 && `, no ${profile.allergens.map(allergenName).join(", no ")}`}.
           </p>
         </div>
         <label className="relative block lg:w-[26rem]">
           <span className="sr-only">Search dishes or restaurants</span>
-          <Search aria-hidden="true" className="absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-soft" />
-          <input type="search" value={filters.query} onChange={(e) => set("query")(e.target.value)} placeholder="Dosa, biryani or a restaurant" className={`${field} pl-11`} />
+          <Search aria-hidden="true" className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-soft" />
+          <input type="search" value={filters.query} onChange={(e) => set("query")(e.target.value)} placeholder="Dosa, biryani or a restaurant" className={`${field} pl-10`} />
         </label>
       </div>
 
@@ -122,7 +122,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
         <CuisineRow selected={filters.cuisine} onPick={(c) => toggle("cuisine", c)} />
       </div>
 
-      <div role="group" aria-label="Filters" className="no-bar sticky top-16 z-10 -mx-4 mt-2 flex gap-2 overflow-x-auto border-b border-line bg-ivory px-4 py-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:gap-1.5 lg:px-0">
+      <div role="group" aria-label="Filters" className="no-bar sticky top-16 z-10 -mx-4 mt-2 flex gap-2 overflow-x-auto border-b border-line bg-ivory/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:gap-1.5 lg:px-0">
         <PillSelect label="Sort restaurants" value={sort} on={false} onChange={setSort} options={Object.entries(SORTS).map(([value, [label]]) => [value, label])} />
         {pill("cuisine", "Any cuisine", CUISINES.map((c) => [c, c]))}
         <button type="button" aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)} className={chip(openOnly)}>
@@ -138,7 +138,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
         {pill("min_rating", "Any rating", [["4", "Rated 4+"], ["4.3", "Rated 4.3+"], ["4.5", "Rated 4.5+"]])}
         {pill("spice_min", "Any spice", [["2", "A little spicy"], ["3", "Spicy"], ["4", "Very spicy"]])}
         <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)} className={`${chip(savedOnly)} inline-flex items-center gap-1.5`}>
-          <Heart aria-hidden="true" className="h-4 w-4" />
+          <Heart aria-hidden="true" className="h-3.5 w-3.5" />
           Favourites
         </button>
       </div>
@@ -150,18 +150,18 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
           <LoadingCards count={8} />
         ) : (
           <>
-            <p className="num mb-3 flex min-h-10 items-center gap-4 text-soft">
-              <span role="status">
+            <p className="num mb-3 flex min-h-9 items-center gap-4 text-sm text-soft">
+              <span role="status" className="font-semibold text-ink">
                 {shown.length} {shown.length === 1 ? "restaurant" : "restaurants"}
               </span>
               {filtered && (
-                <button type="button" onClick={clearAll} className="min-h-10 font-semibold text-leaf underline underline-offset-4">
+                <button type="button" onClick={clearAll} className="min-h-9 font-semibold text-leaf underline underline-offset-4 hover:text-leaf-dark">
                   Clear filters
                 </button>
               )}
             </p>
             {shown.length === 0 && (
-              <p className="max-w-[60ch] text-lg">
+              <p className="max-w-[60ch] text-base text-soft">
                 {found.empty_reason ??
                   (savedOnly && favourites.length === 0
                     ? "You have no favourites yet. Tap the heart on a restaurant to save it here."
@@ -169,17 +169,17 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
               </p>
             )}
             <div className="@container">
-            <ul className={cardGrid}>
-              {shown.map((r) => (
-                <RestaurantCard
-                  key={r.restaurant_id}
-                  restaurant={r}
-                  saved={favourites.includes(r.restaurant_id)}
-                  onOpen={() => onOpenMenu(r.restaurant_id, { query: filters.query, diet: filters.diet })}
-                  onToggleSaved={() => onToggleFavourite(r.restaurant_id)}
-                />
-              ))}
-            </ul>
+              <ul className={cardGrid}>
+                {shown.map((r) => (
+                  <RestaurantCard
+                    key={r.restaurant_id}
+                    restaurant={r}
+                    saved={favourites.includes(r.restaurant_id)}
+                    onOpen={() => onOpenMenu(r.restaurant_id, { query: filters.query, diet: filters.diet })}
+                    onToggleSaved={() => onToggleFavourite(r.restaurant_id)}
+                  />
+                ))}
+              </ul>
             </div>
           </>
         )}

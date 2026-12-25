@@ -19,21 +19,21 @@ export const DIET_NAMES: Record<Diet, string> = {
 export const allergenName = (allergen: Allergen) => allergen.replace("_", " ");
 
 export const primaryButton =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-leaf px-4 font-semibold text-white hover:bg-leaf-dark disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-leaf px-4 font-semibold text-white shadow-sm hover:bg-leaf-dark disabled:cursor-not-allowed disabled:opacity-50";
 export const orderButton =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-ink px-4 font-semibold text-turmeric hover:bg-leaf-dark disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-leaf px-5 font-bold text-white shadow-sm hover:bg-leaf-dark disabled:cursor-not-allowed disabled:opacity-50";
 export const quietButton =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 font-medium text-ink hover:border-leaf disabled:cursor-not-allowed disabled:opacity-50";
-/** A filter that is on or off. */
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 font-semibold text-ink hover:border-ink/30 hover:bg-steel/60 disabled:cursor-not-allowed disabled:opacity-50";
+/** A filter pill that is on or off. */
 export const chip = (on: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-4 font-medium ${on ? "border-leaf bg-leaf text-white" : "border-line bg-white hover:border-leaf"}`;
+  `min-h-10 shrink-0 rounded-full border px-3.5 text-[0.95rem] font-semibold ${on ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-ink/35 hover:bg-steel"}`;
 export const field =
-  "min-h-12 w-full rounded-lg border border-line bg-white px-3 text-ink placeholder:text-soft hover:border-leaf";
+  "min-h-12 w-full rounded-xl border border-line bg-white px-3.5 text-ink placeholder:text-soft hover:border-ink/35";
 
 /** The width and side space that every page shares. */
-export const page = "mx-auto w-full max-w-[86rem] px-4 sm:px-6 lg:px-8";
+export const page = "mx-auto w-full max-w-[82rem] px-4 sm:px-6 lg:px-8";
 
-/** A dropdown that sits in a row of filter chips. It turns green when it filters something. */
+/** A dropdown that sits in a row of filter chips. It turns deep ink when active. */
 export function PillSelect({ label, value, options, on, onChange }: { label: string; value: string; options: Array<[value: string, text: string]>; on: boolean; onChange: (value: string) => void }) {
   return (
     <span className="relative shrink-0">
@@ -44,14 +44,14 @@ export function PillSelect({ label, value, options, on, onChange }: { label: str
           </option>
         ))}
       </select>
-      <ChevronDown aria-hidden="true" className={`pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 ${on ? "text-white" : ""}`} />
+      <ChevronDown aria-hidden="true" className={`pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 ${on ? "text-white" : "text-soft"}`} />
     </span>
   );
 }
 
 export function Rating({ value }: { value: number }) {
   return (
-    <span className="num inline-flex items-center gap-0.5 rounded-md bg-veg px-1.5 text-[0.95rem] leading-6 font-bold text-white">
+    <span className="num inline-flex items-center gap-1 rounded-md bg-rating px-1.5 py-0.5 text-[0.875rem] leading-5 font-bold text-white">
       <span className="sr-only">Rated</span>
       {value}
       <Star aria-hidden="true" className="h-3 w-3 fill-current" />
@@ -79,21 +79,21 @@ export function Rail({ title, note, children }: { title: string; note?: string; 
   }, [children]);
 
   const slide = (way: 1 | -1) => row.current?.scrollBy({ left: way * row.current.clientWidth * 0.8, behavior: "smooth" });
-  const arrow = "flex h-10 w-10 items-center justify-center rounded-full bg-steel hover:bg-leaf-pale disabled:opacity-40 disabled:hover:bg-steel";
+  const arrow = "flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink hover:bg-steel disabled:opacity-35 disabled:hover:bg-white";
   return (
     <section aria-label={title}>
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h3 className="sign text-2xl sm:text-[1.7rem]">{title}</h3>
-          {note && <p className="mt-1 text-soft">{note}</p>}
+          <h3 className="sign text-xl sm:text-2xl">{title}</h3>
+          {note && <p className="mt-0.5 text-[0.95rem] text-soft">{note}</p>}
         </div>
         {(can.back || can.on) && (
           <div className="hidden shrink-0 gap-2 sm:flex">
             <button type="button" disabled={!can.back} onClick={() => slide(-1)} aria-label={`Back in ${title}`} className={arrow}>
-              <ChevronLeft aria-hidden="true" className="h-5 w-5" />
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
             </button>
             <button type="button" disabled={!can.on} onClick={() => slide(1)} aria-label={`More in ${title}`} className={arrow}>
-              <ChevronRight aria-hidden="true" className="h-5 w-5" />
+              <ChevronRight aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
         )}
@@ -105,13 +105,13 @@ export function Rail({ title, note, children }: { title: string; note?: string; 
   );
 }
 
-/** The mark on every Indian food packet: green dot for veg, brown triangle for non-veg. */
+/** The mark on every Indian food packet: green dot for veg, amber dot for egg, red triangle for non-veg. */
 export function VegMark({ type }: { type: "veg" | "egg" | "nonveg" }) {
   const color = { veg: "text-veg", egg: "text-amber-700", nonveg: "text-nonveg" }[type];
   const label = { veg: "Vegetarian", egg: "Contains egg", nonveg: "Non-vegetarian" }[type];
   return (
     <svg viewBox="0 0 16 16" role="img" aria-label={label} className={`h-4 w-4 shrink-0 ${color}`}>
-      <rect x="1" y="1" width="14" height="14" rx="1.5" fill="#fff" stroke="currentColor" strokeWidth="1.8" />
+      <rect x="1" y="1" width="14" height="14" rx="2" fill="#fff" stroke="currentColor" strokeWidth="1.6" />
       {type === "nonveg" ? (
         <path d="M8 4.2 12 11.4H4z" fill="currentColor" />
       ) : (
@@ -122,7 +122,7 @@ export function VegMark({ type }: { type: "veg" | "egg" | "nonveg" }) {
 }
 
 export function Spice({ level }: { level: number }) {
-  if (level < 1) return <span>Not spicy</span>;
+  if (level < 1) return <span>Mild</span>;
   return (
     <span role="img" aria-label={`Spice level ${level} of 5`} className="inline-flex text-chilli">
       {Array.from({ length: level }, (_, i) => (
@@ -136,8 +136,8 @@ export function Notice({ tone, children }: { tone: "error" | "info"; children: R
   return (
     <div
       role={tone === "error" ? "alert" : "note"}
-      className={`rounded-lg border-l-4 px-3 py-2 text-[0.95rem] ${
-        tone === "error" ? "border-chilli bg-red-50 text-red-950" : "border-turmeric bg-amber-50 text-ink"
+      className={`rounded-xl border px-3.5 py-2.5 text-[0.95rem] ${
+        tone === "error" ? "border-red-200 bg-red-50 text-red-950" : "border-orange-200 bg-leaf-pale text-ink"
       }`}
     >
       {children}
@@ -160,9 +160,9 @@ export function useAgain(failed: boolean): [count: number, again: () => void] {
 /** In place of a page that could not be loaded. */
 export function LoadFailed({ message, onAgain }: { message: string; onAgain: () => void }) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-4 rounded-2xl border border-line bg-white p-5 sm:flex-row sm:items-center">
-      <Genie mood="sorry" className="h-20 w-20" />
-      <p className="min-w-0 flex-1 text-lg">{message}</p>
+    <div role="alert" className="mnc-shadow-sm flex flex-col items-start gap-4 rounded-2xl border border-line bg-white p-5 sm:flex-row sm:items-center">
+      <Genie mood="sorry" className="h-12 w-12" />
+      <p className="min-w-0 flex-1 text-base font-medium">{message}</p>
       <button type="button" onClick={onAgain} className={primaryButton}>
         Try again
       </button>
@@ -173,7 +173,7 @@ export function LoadFailed({ message, onAgain }: { message: string; onAgain: () 
 function bold(text: string) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, i) =>
     /^(\*\*|`)/.test(part) ? (
-      <strong key={i} className="font-semibold">
+      <strong key={i} className="font-semibold text-ink">
         {part.replace(/^(\*\*|`)|(\*\*|`)$/g, "")}
       </strong>
     ) : (
@@ -208,10 +208,10 @@ export function RichText({ text }: { text: string }) {
 /** Says what the photos are, wherever a page is full of them. */
 export function PhotoNote() {
   return (
-    <p className="mt-10 text-soft">
-      Photos are examples of each dish, not of the plate you would get.{" "}
-      <a href="/photos.html" className="underline underline-offset-4">
-        Who took them
+    <p className="mt-10 text-sm text-soft">
+      Photos are representative examples from Wikimedia Commons.{" "}
+      <a href="/photos.html" className="font-medium underline underline-offset-4 hover:text-ink">
+        Photo credits
       </a>
     </p>
   );

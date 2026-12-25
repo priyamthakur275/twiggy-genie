@@ -28,44 +28,50 @@ function NextStep({ at }: { at: string }) {
   }, []);
   const seconds = Math.max(0, Math.ceil((new Date(at).getTime() - now) / 1000));
   return (
-    <p className="num text-soft">
-      {seconds > 0 ? `Next step in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "Moving to the next step…"}
+    <p className="num rounded-full bg-leaf-pale px-2.5 py-1 text-xs font-bold text-leaf">
+      {seconds > 0 ? `Next step in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "Updating…"}
     </p>
   );
 }
 
-/** The five steps of one order. It moves by itself, because the server pushes each change. */
+/** Crisp horizontal 5-step progress tracker pushed live by the server. */
 export function OrderTrack({ order }: { order: OrderData }) {
   const reached = STAGES.findIndex(([status]) => status === order.status);
   return (
     <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <p role="status" className="text-lg font-bold">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p role="status" className="text-base font-bold text-ink">
           {STATUS_TEXT[order.status]}
         </p>
         {order.next_stage_at && <NextStep at={order.next_stage_at} />}
       </div>
       {reached >= 0 && (
-        <ol className="mt-4 grid grid-cols-5">
+        <ol className="mt-5 grid grid-cols-5">
           {STAGES.map(([status, label, Icon], i) => {
             const done = i <= reached;
             const current = i === reached && order.status !== "DELIVERED";
             return (
               <li key={status} aria-current={current ? "step" : undefined} className="relative text-center">
                 {i > 0 && (
-                  <span aria-hidden="true" className="absolute top-[1.1rem] right-1/2 h-1 w-full bg-line">
-                    <span className={`block h-full origin-left bg-leaf transition-transform duration-700 ${done ? "" : "scale-x-0"}`} />
+                  <span aria-hidden="true" className="absolute top-[1.15rem] right-1/2 h-1 w-full bg-line">
+                    <span className={`block h-full origin-left bg-rating transition-transform duration-700 ${done ? "" : "scale-x-0"}`} />
                   </span>
                 )}
                 <span
                   aria-hidden="true"
-                  className={`relative z-10 mx-auto flex h-10 w-10 items-center justify-center rounded-full ${
-                    current ? "pop bg-turmeric ring-4 ring-leaf" : done ? "bg-leaf text-white" : "bg-line text-soft"
+                  className={`relative z-10 mx-auto flex h-9 w-9 items-center justify-center rounded-full sm:h-10 sm:w-10 ${
+                    current
+                      ? "pop bg-leaf text-white ring-4 ring-leaf-pale"
+                      : done
+                        ? "bg-rating text-white"
+                        : "bg-steel text-soft"
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
                 </span>
-                <span className={`mt-2 block text-sm leading-tight sm:text-base ${done ? "font-semibold" : "text-soft"}`}>{label}</span>
+                <span className={`mt-2 block text-xs leading-tight sm:text-sm ${done ? "font-bold text-ink" : "text-soft"}`}>
+                  {label}
+                </span>
               </li>
             );
           })}

@@ -10,7 +10,7 @@ interface AddButtonProps {
   onChange: (quantity: number) => void;
 }
 
-/** Add, which turns into a minus and a plus once the dish is in. */
+/** Elevated white ADD pill that transforms into a crisp stepper pill once in cart. */
 export function AddButton({ dishName, inCart, busy, listName = "cart", onChange }: AddButtonProps) {
   // Not `disabled`: a browser takes the focus away from a disabled button, and a keyboard user is lost.
   const change = (quantity: number) => !busy && onChange(quantity);
@@ -18,7 +18,6 @@ export function AddButton({ dishName, inCart, busy, listName = "cart", onChange 
   const pressed = useRef(false);
   const isIn = inCart > 0;
 
-  // Add turns into a minus and a plus, and back. The focus moves along to the new button.
   useEffect(() => {
     if (pressed.current && (document.activeElement === document.body || !document.activeElement)) button.current?.focus({ preventScroll: true });
     pressed.current = false;
@@ -35,26 +34,32 @@ export function AddButton({ dishName, inCart, busy, listName = "cart", onChange 
           change(1);
         }}
         aria-label={`Add ${dishName} to ${listName}`}
-        className="h-10 w-full rounded-lg border-2 border-leaf bg-white font-bold transition-colors text-leaf hover:bg-leaf hover:text-white aria-disabled:cursor-default aria-disabled:border-line aria-disabled:text-soft aria-disabled:hover:bg-white"
+        className="h-9 w-full rounded-xl border border-line bg-white text-sm font-extrabold tracking-wide text-veg uppercase shadow-[0_2px_8px_rgba(15,23,42,0.12)] hover:border-veg hover:bg-emerald-50 aria-disabled:cursor-default aria-disabled:border-line aria-disabled:text-soft aria-disabled:hover:bg-white"
       >
         Add
       </button>
     );
   }
-  const step = "flex h-10 w-10 items-center justify-center hover:bg-leaf-dark aria-disabled:opacity-60";
+  const step = "flex h-9 w-9 items-center justify-center hover:bg-black/10 aria-disabled:opacity-60";
   return (
-    <div className="num flex h-10 w-full items-center justify-between overflow-hidden rounded-lg bg-leaf font-bold text-white">
-      <button type="button" aria-disabled={busy} aria-label={`One less ${dishName}`} onClick={() => {
+    <div className="num flex h-9 w-full items-center justify-between overflow-hidden rounded-xl bg-veg text-sm font-bold text-white shadow-[0_2px_8px_rgba(15,23,42,0.16)]">
+      <button
+        type="button"
+        aria-disabled={busy}
+        aria-label={`One less ${dishName}`}
+        onClick={() => {
           pressed.current = inCart === 1;
           change(inCart - 1);
-        }} className={step}>
-        <Minus aria-hidden="true" className="h-4 w-4" />
+        }}
+        className={step}
+      >
+        <Minus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.5} />
       </button>
       <span key={inCart} className="pop inline-block" aria-label={`${inCart} in ${listName}`}>
         {inCart}
       </span>
       <button ref={button} type="button" aria-disabled={busy} aria-label={`One more ${dishName}`} onClick={() => change(inCart + 1)} className={step}>
-        <Plus aria-hidden="true" className="h-4 w-4" />
+        <Plus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.5} />
       </button>
     </div>
   );

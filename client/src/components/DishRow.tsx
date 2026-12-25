@@ -24,66 +24,87 @@ const allergyLine = (dish: DishData) =>
 
 function Facts({ dish }: { dish: DishData }) {
   return (
-    <p className="num flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.95rem] text-soft">
-      <span className="inline-flex items-center gap-1">
-        <Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
+    <div className="num flex flex-wrap items-center gap-1.5 text-xs text-soft">
+      <span className="inline-flex items-center gap-1 rounded-md bg-steel px-2 py-0.5 font-semibold text-ink">
+        <Star aria-hidden="true" className="h-3 w-3 fill-rating text-rating" />
         <span className="sr-only">Rated</span>
         {dish.rating}
       </span>
-      <span className="inline-flex items-center gap-1">
-        <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+      <span className="inline-flex items-center gap-1 rounded-md bg-steel px-2 py-0.5 font-medium">
+        <Clock aria-hidden="true" className="h-3 w-3" />
         {dish.eta_minutes} min
       </span>
-      <Spice level={dish.spice_level} />
-      {dish.jain_friendly && <span>Jain</span>}
-    </p>
+      <span className="inline-flex items-center gap-1 rounded-md bg-steel px-2 py-0.5 font-medium">
+        <Spice level={dish.spice_level} />
+      </span>
+      {dish.jain_friendly && (
+        <span className="rounded-md bg-jain-bg px-2 py-0.5 font-bold text-jain">Jain</span>
+      )}
+    </div>
   );
 }
 
-/** One line of a menu. */
+/** Classic Swiggy split layout: left details & micro-pills, right 128×112 photo with overlapping ADD pill. */
 export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listName, photo, onChange }: DishProps) {
   return (
-    <li className="flex items-center gap-4 py-4">
-      {photo && <DishPic name={dish.name} restaurant={restaurant ?? restaurantName} className="h-20 w-20 shrink-0 self-start rounded-xl sm:h-24 sm:w-24" />}
+    <li className="flex items-start justify-between gap-4 py-5">
       <div className="min-w-0 flex-1">
-        <VegMark type={dish.veg_type} />
-        <p className="mt-1.5 text-lg leading-snug font-bold sm:text-xl">{dish.name}</p>
-        {restaurantName && <p className="text-[0.95rem] text-soft">{restaurantName}</p>}
-        <p className="num mt-0.5 text-lg font-semibold">{rupees(dish.price)}</p>
-        <div className="mt-1.5">
+        <div className="flex items-center gap-2">
+          <VegMark type={dish.veg_type} />
+          {dish.jain_friendly && (
+            <span className="rounded bg-jain-bg px-1.5 py-0.5 text-[0.7rem] leading-none font-bold text-jain">
+              JAIN
+            </span>
+          )}
+        </div>
+        <p className="mt-1.5 text-base leading-snug font-bold text-ink sm:text-lg">{dish.name}</p>
+        {restaurantName && <p className="text-sm text-soft">{restaurantName}</p>}
+        <p className="num mt-1 text-base font-bold text-ink">{rupees(dish.price)}</p>
+        <div className="mt-2">
           <Facts dish={dish} />
         </div>
-        <p className="mt-0.5 text-[0.95rem] text-soft">{allergyLine(dish)}</p>
+        <p className="mt-1.5 text-xs text-soft">{allergyLine(dish)}</p>
       </div>
-      <div className="w-26 shrink-0 sm:w-28">
-        <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={onChange} />
-      </div>
+      {photo ? (
+        <div className="relative w-32 shrink-0 pb-4">
+          <div className="overflow-hidden rounded-xl border border-line bg-steel">
+            <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="h-28 w-32" />
+          </div>
+          <div className="absolute right-2.5 bottom-0 left-2.5">
+            <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={onChange} />
+          </div>
+        </div>
+      ) : (
+        <div className="w-26 shrink-0 self-center sm:w-28">
+          <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={onChange} />
+        </div>
+      )}
     </li>
   );
 }
 
-/** One dish as a picture card, for rows that slide sideways. */
+/** One dish as a sleek elevated mini-card for horizontal shelves and Genie search results. */
 export function DishTile({ dish, restaurant, restaurantName, inCart, busy, onChange }: DishProps) {
   return (
-    <li className="card flex w-52 shrink-0 snap-start flex-col sm:w-56">
-      <span className="card-media block overflow-hidden rounded-2xl">
-        <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="zoom h-38 w-full" />
+    <li className="card mnc-shadow-sm flex w-54 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-line bg-white sm:w-58">
+      <span className="block overflow-hidden bg-steel">
+        <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="zoom h-36 w-full" />
       </span>
-      <div className="mt-2.5 flex flex-1 flex-col px-0.5">
-        <p className="flex items-start gap-2 leading-snug font-bold">
-          <span className="mt-0.5">
+      <div className="flex flex-1 flex-col p-3">
+        <p className="flex items-start gap-1.5 text-sm leading-snug font-bold text-ink">
+          <span className="mt-0.5 shrink-0">
             <VegMark type={dish.veg_type} />
           </span>
-          {dish.name}
+          <span className="line-clamp-2">{dish.name}</span>
         </p>
-        {restaurantName && <p className="truncate text-[0.95rem] text-soft">{restaurantName}</p>}
-        <div className="mt-1">
+        {restaurantName && <p className="mt-0.5 truncate text-xs text-soft">{restaurantName}</p>}
+        <div className="mt-2">
           <Facts dish={dish} />
         </div>
-        <p className="mb-2.5 text-[0.95rem] text-soft">{allergyLine(dish)}</p>
-        <div className="mt-auto flex items-center justify-between gap-3">
-          <strong className="num text-lg">{rupees(dish.price)}</strong>
-          <div className="w-26">
+        <p className="mt-1.5 mb-3 text-xs text-soft">{allergyLine(dish)}</p>
+        <div className="mt-auto flex items-center justify-between gap-2.5">
+          <strong className="num text-base font-extrabold text-ink">{rupees(dish.price)}</strong>
+          <div className="w-24">
             <AddButton dishName={dish.name} inCart={inCart} busy={busy} onChange={onChange} />
           </div>
         </div>

@@ -18,7 +18,7 @@ export const toFoodProfile = (p: PublicProfile): FoodProfile => ({
 });
 
 const chip =
-  "flex min-h-11 cursor-pointer items-center rounded-lg border-2 border-line px-3.5 font-medium hover:border-leaf has-checked:border-leaf has-checked:bg-leaf has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-turmeric";
+  "flex min-h-10 cursor-pointer items-center rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-ink hover:border-ink/35 has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink";
 
 /** Diet, allergies, budget and address. Used by sign-up and by the profile window. */
 export function ProfileFields({

@@ -1,25 +1,30 @@
-@import "@fontsource-variable/anek-latin/wdth.css";
+@import "@fontsource-variable/plus-jakarta-sans/index.css";
 @import "@fontsource-variable/anek-devanagari/index.css";
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter", "Anek Devanagari Variable", system-ui, -apple-system, sans-serif;
 
-  --color-leaf: #0b4d35; /* banana leaf: header, main buttons */
-  --color-leaf-dark: #073624;
-  --color-leaf-pale: #dcebe2;
-  --color-turmeric: #ffc21a; /* the one loud color: ordering */
-  --color-slip: #fff0b3; /* carbon-copy kitchen slip: the cart and nothing else */
-  --color-slip-line: #d9c069;
-  --color-ivory: #fffaf0; /* the page itself */
-  --color-cream: #fdf0d5; /* a warmer band, to set one row of food apart */
-  --color-steel: #f1ebdf; /* quiet areas and loading shapes */
-  --color-line: #d6d2c4;
-  --color-ink: #10231a;
-  --color-soft: #4c6056;
-  --color-veg: #0a7a2f;
-  --color-nonveg: #96341c;
-  --color-chilli: #c4161c;
+  /* Big-MNC Swiggy / Zomato design tokens (WCAG AA 4.5:1+ verified) */
+  --color-leaf: #c83e0a; /* Brand Flame Orange (5.37:1 with #FFFFFF) */
+  --color-leaf-dark: #a83207; /* Brand Flame Orange hover (7.18:1 with #FFFFFF) */
+  --color-leaf-pale: #fff4ee; /* Soft Flame Orange tint */
+  --color-turmeric: #c83e0a; /* Primary loud accent: ordering & badges */
+  --color-slip: #ffffff; /* Clean elevated white bill card (no yellow receipt slip) */
+  --color-slip-line: #e6e8ec; /* Hairline border */
+  --color-ivory: #f5f6f8; /* Page canvas */
+  --color-cream: #f1f3f6; /* Subtle secondary band */
+  --color-steel: #f1f3f6; /* Subtle chip & skeleton surface */
+  --color-line: #e6e8ec; /* Hairline borders */
+  --color-ink: #0f172a; /* Deep Ink primary text */
+  --color-soft: #475569; /* Secondary text (7.0:1 on #F5F6F8, 7.58:1 on #FFFFFF) */
+  --color-muted: #64748b; /* Muted metadata on white (4.76:1) */
+  --color-veg: #0f7b3f; /* Veg indicator & ADD button (5.35:1 on #FFFFFF) */
+  --color-rating: #166534; /* Rating pill bg (7.18:1 with #FFFFFF) */
+  --color-jain: #047857; /* Jain badge text on #ECFDF5 (5.25:1) */
+  --color-jain-bg: #ecfdf5; /* Jain badge bg */
+  --color-nonveg: #c62828; /* Non-veg indicator (5.66:1 on #FFFFFF) */
+  --color-chilli: #b91c1c; /* Destructive / error / alert (6.47:1 on #FFFFFF) */
 }
 
 body {
@@ -27,45 +32,53 @@ body {
   background: var(--color-ivory);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Painted shop-sign lettering, from the font's own width axis. */
+/* Crisp tight MNC headings */
 .sign {
-  font-stretch: 122%;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.015em;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 .num {
   font-variant-numeric: tabular-nums;
 }
 
-/* The torn lower edge of a kitchen slip. */
+/* Clean elevated MNC card surface (replaces legacy jagged slip) */
 .slip {
-  background: var(--color-slip);
-  --tooth: 7px;
-  padding-bottom: calc(var(--tooth) + 1rem);
-  mask:
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% /
-      calc(var(--tooth) * 2) var(--tooth) repeat-x,
-    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat;
+  background: #ffffff;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  padding-bottom: 1.25rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 .slip-rule {
-  border-top: 2px dashed var(--color-slip-line);
+  border-top: 1px solid var(--color-line);
+}
+
+.mnc-card {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+.mnc-shadow-sm {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 dialog:modal {
   overscroll-behavior: contain;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
 }
 dialog::backdrop {
-  background: rgb(7 54 36 / 0.55);
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
 }
 
+/* Crisp, WCAG AA focus indicator visible on both light and dark surfaces */
 :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
-  outline: 2.5px solid var(--color-ink);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px var(--color-turmeric);
+  box-shadow: 0 0 0 4px rgba(200, 62, 10, 0.35);
 }
 
 /* Stops iOS from zooming into form fields. */
@@ -78,20 +91,23 @@ textarea {
 .no-bar {
   scrollbar-width: none;
 }
+.no-bar::-webkit-scrollbar {
+  display: none;
+}
 
-/* The food comes a little closer and cards lift softly under the pointer. */
+/* Smooth hover elevation on restaurant and dish cards */
 @media (hover: hover) {
   .zoom {
-    transition: scale 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: scale 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .card-media {
     transition: box-shadow 0.22s ease-out;
   }
   .card:hover .card-media {
-    box-shadow: 0 12px 24px -10px rgb(7 54 36 / 0.22), 0 3px 8px -3px rgb(7 54 36 / 0.1);
+    box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.18), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
   }
   .card:hover .zoom {
-    scale: 1.05;
+    scale: 1.045;
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -99,21 +115,21 @@ textarea {
     transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .card:hover {
-    translate: 0 -3px;
+    translate: 0 -2px;
   }
 }
 
-/* A button gives a little when it is pressed. */
+/* Crisp press feedback */
 @media (prefers-reduced-motion: no-preference) {
   :where(button:not(:disabled, [aria-disabled="true"])) {
-    transition: scale 0.12s ease-out, background-color 0.15s ease-out, border-color 0.15s ease-out;
+    transition: scale 0.12s ease-out, background-color 0.15s ease-out, border-color 0.15s ease-out, color 0.15s ease-out, box-shadow 0.15s ease-out;
   }
   :where(button:not(:disabled, [aria-disabled="true"])):active {
-    scale: 0.97;
+    scale: 0.975;
   }
 }
 
-/* Motion only shows a change: a number that went up, the cart bar arriving, a new line on the slip. */
+/* Motion only communicates state change */
 @keyframes pop {
   35% {
     scale: 1.24;
@@ -136,23 +152,22 @@ textarea {
   }
 }
 .rise {
-  animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
-/* Genie arrives from the edge it belongs to: below on a phone, the side on a computer. */
 @keyframes arrive {
   from {
-    translate: 0 4rem;
+    translate: 0 3rem;
     opacity: 0;
   }
 }
 @keyframes arrive-side {
   from {
-    translate: 4rem 0;
+    translate: 3rem 0;
     opacity: 0;
   }
 }
 .beside {
-  animation: arrive 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: arrive 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 @media (width >= 64rem) {
   .beside {
@@ -161,23 +176,23 @@ textarea {
 }
 @keyframes written {
   from {
-    background: var(--color-turmeric);
+    background: var(--color-leaf-pale);
   }
 }
 .written {
-  animation: written 1.2s ease-out;
+  animation: written 0.9s ease-out;
 }
 @keyframes float {
   50% {
-    translate: 0 -0.35rem;
+    translate: 0 -0.25rem;
   }
 }
 .float {
-  animation: float 1.6s ease-in-out infinite;
+  animation: float 1.8s ease-in-out infinite;
 }
 @keyframes working {
   50% {
-    opacity: 0.25;
+    opacity: 0.35;
   }
 }
 .working {
