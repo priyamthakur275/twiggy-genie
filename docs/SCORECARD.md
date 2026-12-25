@@ -1,10 +1,22 @@
 # Scorecard: every official requirement
 
-Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `de04577`, serving `assets/index-J2v1pVGc.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, and `7566e17`.
+Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `9bf6590`, serving `assets/index-Yzn7SPWy.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, and `de04577`.
 
-Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, and `de04577`.
+Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, and `9bf6590`.
 
 ### Checks after each release
+
+**`9bf6590`, 25 December.** Big-website × AccioJob flagship polish (editorial obsidian footer, `.obsidian-glow` depth, compact Browse with 3 full cards above the fold, unified Cart receipt header + ₹0 fee breakdown, obsidian `LIVE TRACKING · SSE` order banner, Connect `Enforced in Server Code` guardrail card, tightened `ProfileDialog`, categorized full-page Genie prompt cards, refreshed README screenshots; zero server changes):
+
+- Bundle split (`vite build`): **zero `>500 kB` chunk warnings** — main entry `index-Yzn7SPWy.js` `463.88 kB` (gzip `138.60 kB`), `icons` `29.48 kB`, `ConnectPanel` `18.17 kB`, `GroupPanel` `9.55 kB`, `OrdersPanel` `7.36 kB`, `ProfileDialog` `5.78 kB`, `react` `4.21 kB`, CSS `92.17 kB`
+- Local checks: `npm run typecheck`, `npm run build`, Vitest `29 files / 309 passed`, local contract `65/65` (`6.20s`), `tests/evals/selftest_evals.py` (`honest 50/50`, all 8 broken agents caught), clean secret scan & zero sparkles
+- Cross-browser Playwright (`tests/browser/` including `axe-core` at 375 px & 1440 px): Chrome `71 passed` (`131.30s`), Firefox `71 passed` (`142.82s`), WebKit `68 passed, 3 skipped` (`132.26s`)
+- GitHub Actions CI run `51781990086`: green (`2m41s`). Render serves `assets/index-Yzn7SPWy.js`
+- Live `/api/health`: `status: "ok"`, `database: "connected"`, `120` restaurants, `3,000` dishes, `ai_configured: true`
+- Live `POST /api/voice/speak` on Render: unauth `HTTP 401`; demo guest returned clean `503 { error: "TTS_UNAVAILABLE", fallback: true }` (no server changes since `de04577`, which returned `200 OK` `audio/wav` `144,570` bytes)
+- Live contract suite (`tests/contract/`): `65 passed` (`85.49s`)
+- Live incognito Chrome check on Desktop (`1440×900`) and Mobile (`375×812`): `0` overflow, `0` page errors, `<footer>` present, `/mcp reachable — 8 of 8 tools verified`, pinned `ProfileDialog` footer
+- The 50-case AI eval was not re-run (remains `fecfb9d`).
 
 **`de04577`, 25 December.** Obsidian × Alabaster Flagship UI v2.0, all 7 live-audit defects fixed, refreshed README screenshots (`docs/images/claude-desktop.png` untouched), and crystal-clear female studio voiceover (`POST /api/voice/speak` via `gemini-2.5-flash-preview-tts`, voice `Aoede`, 8-blob LRU cache, ranked female Web Speech API fallback):
 
@@ -124,7 +136,7 @@ This table gives no points, because only the judges can.
 | Quantities | Verified in production | 24 Dec: 0, -1, 1.5, 51 and 1,000 refused, and the cart did not change |
 | Closed restaurants cannot take orders | Verified in production | Contract suite, 65 of 65 on the live link (`f2a258c`) |
 | PLACED to DELIVERED by a simulator | Verified in production | `ORD-E9A9DE58A7`, and `ORD-72E17BAB84` is DELIVERED |
-| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 25 Dec (`de04577`) |
+| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 25 Dec (`9bf6590`) |
 
 ## 3. MCP server (20 points)
 
@@ -164,7 +176,7 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Public repository, live link, CI | Verified in production | CI green on `de04577` (run `51777337474`); Render serves `assets/index-J2v1pVGc.js` (`457.38 kB`, zero `>500 kB` chunk warnings) |
+| Public repository, live link, CI | Verified in production | CI green on `9bf6590` (run `51781990086`); Render serves `assets/index-Yzn7SPWy.js` (`463.88 kB`, zero `>500 kB` chunk warnings) |
 | No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. None |
 | README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `eae5473` |
 | Tests | Verified locally | `2a683e0`: Vitest `302/302`, local contract `65/65`, eval selftest `50/50`, Chrome `70/70` + `6/6` voice, Firefox `71/71`, WebKit `68 passed, 3 skipped` |
