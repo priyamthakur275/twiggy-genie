@@ -163,7 +163,7 @@ export function CartPanel({
       <div className={`flex items-center justify-between gap-2 rounded-t-2xl border-b px-5 py-2 text-xs font-bold ${verified ? "border-emerald-200 bg-jain-bg text-jain" : "border-red-200 bg-red-50 text-red-900"}`}>
         <span className="inline-flex items-center gap-1.5">
           <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-          {!cart.safety_receipt.eligible ? "Needs attention" : verified ? "Verified safe" : "Needs two confirmations"}
+          {!cart.safety_receipt.eligible ? "Needs attention" : verified ? "Checks passed" : "Needs two confirmations"}
         </span>
         <span className="num font-semibold">{cart.item_count} {cart.item_count === 1 ? "item" : "items"}</span>
       </div>

@@ -13,7 +13,7 @@ interface OrderSummaryProps {
   onChange: () => void;
 }
 
-/** Elevated pure-white Verified Safe Order / Needs Confirmation card popping sharply against the Obsidian dock. */
+/** Elevated pure-white Checks passed / Needs confirmation card popping sharply against the Obsidian dock. */
 export function OrderSummary({ order, expiresAt, warnings, onYes, onChange }: OrderSummaryProps) {
   const verified = order.safety_receipt.eligible && !warnings;
   return (
@@ -24,7 +24,7 @@ export function OrderSummary({ order, expiresAt, warnings, onYes, onChange }: Or
       <div className={`flex items-center justify-between gap-2 border-b px-4 py-2 text-xs font-bold sm:px-5 ${verified ? "border-emerald-200 bg-jain-bg text-jain" : "border-red-200 bg-red-50 text-red-900"}`}>
         <span className="inline-flex items-center gap-1.5">
           <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-          {verified ? "Verified safe" : "Needs confirmation"}
+          {verified ? "Checks passed" : "Needs confirmation"}
         </span>
         <span className="num font-semibold">{order.item_count} {order.item_count === 1 ? "item" : "items"}</span>
       </div>
@@ -70,6 +70,7 @@ export function OrderSummary({ order, expiresAt, warnings, onYes, onChange }: Or
 
         <div className="mt-3 space-y-2 border-t border-dashed border-line pt-3">
           <SafetyChecks order={order} />
+          <p className="text-[0.72rem] leading-tight text-soft">Checked against listed ingredients.</p>
           {warnings ? (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-red-950">
               <p className="text-sm font-bold">Not ordered yet. Please confirm once more.</p>

@@ -12,7 +12,7 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 
 Genie opens beside every page and knows which restaurant you are looking at:
 
-![A restaurant menu with the warm-charcoal Genie concierge beside it, showing a Verified safe Order Summary card, live countdown, and confirmation button](docs/images/genie-beside-menu.jpg)
+![A restaurant menu with the warm-charcoal Genie concierge beside it, showing a Checks passed Order Summary card, live countdown, and confirmation button](docs/images/genie-beside-menu.jpg)
 
 | Read this | For |
 |---|---|
@@ -62,7 +62,7 @@ There are no real payments, restaurants, riders or maps. Deliveries are simulate
 | **Bonus** Group orders | Live | Friends add dishes from a shared link. Tested with two accounts |
 | **Bonus** Hindi and Hinglish | Live | Genie replies in the language and script of the message |
 | **Bonus** Time of day and weather | Live | Suggestions that fit the hour in India and the real weather in the city |
-| **Bonus** Voice | Built | Speak in English or Hindi and hear the reply. **Not proven yet** with a real microphone. Needs Chrome |
+| **Bonus** Voice | Built | Works across Chrome, Edge, Safari, Brave, and Firefox: Web Speech API where supported, automatic `MediaRecorder` → `POST /api/voice/transcribe` fallback in Brave/Firefox, and `POST /api/voice/speak` female neural TTS with ranked natural female browser voice fallback. Tested across 3 browser engines with mocked audio; **not proven yet** with a real microphone |
 | Website extras | Live | Favourites, one-tap reorder, sorting, a link for every menu, and a **Connect** page that sets up other assistants. The dataset has no photos, so the 46 food photos are free ones from Wikimedia Commons, shown as examples, with [credits](client/public/photos.html) |
 | Genie on every page | Live | It opens beside menus, the cart and orders, gets the name of the open restaurant, and offers the next step |
 
@@ -247,7 +247,13 @@ The website uses these. All paths start with `/api`. All need a bearer token, ex
 | Orders | `POST /orders/preview`, `POST /orders`, `GET /orders`, `GET /orders/:id`, `GET /orders/:id/stream`, `POST /orders/:id/cancel`, `POST /orders/:id/reorder` |
 | Group orders | `POST /groups`, `GET /groups/:code`, `GET /groups/:code/menu`, `POST /groups/:code/items`, `POST /groups/:code/close`, `GET /groups/:code/stream` |
 | Extras | `GET /favourites`, `PUT /favourites/:id`, `DELETE /favourites/:id`, `GET /weather` |
+| Voice | `POST /voice/transcribe`, `POST /voice/speak` |
 | Genie | Below |
+
+### Voice
+
+- **Voice input (Chrome, Edge, Safari, Brave, Firefox):** uses the browser Web Speech API where supported and automatically falls back to `MediaRecorder` → `POST /api/voice/transcribe` (English, Hindi, or Hinglish; 2 MB clip cap) in Brave, Firefox, or when browser speech recognition is unavailable.
+- **Voice output:** calls authenticated `POST /api/voice/speak` (500-char cap, markdown/URL/emoji stripping, natural spoken `₹` amounts, 1 retry on transient 5xx/network hiccups) for female neural TTS audio, and smoothly falls back to the best ranked natural female browser voice (skipping robotic/male voices) whenever the server returns `503` (for example, when Free Tier TTS quota is exhausted) with zero error toast.
 
 ---
 
@@ -395,7 +401,7 @@ Priyam built this alone with two AI tools: Antigravity for the first version and
 - The AI can still make mistakes in wording. A grounding check warns when a reply mentions a catalogue dish name or `₹` amount that no tool result, user message, usual dish, budget or ₹2,000 limit supports, and the server's order rules still block unsafe orders.
 - The free server can sleep, so the first visit can take up to a minute.
 - There is no "Forgot password" flow or email verification, because both need an email service.
-- Voice is not proven yet with a real microphone. It needs Chrome, and speech recognition does not work in Brave.
+- Voice works across Chrome, Edge, Safari, Brave, and Firefox (Web Speech API where supported, automatic `MediaRecorder` → `POST /api/voice/transcribe` fallback in Brave/Firefox, plus `POST /api/voice/speak` female neural TTS with ranked natural female browser voice fallback). It is tested across 3 browser engines with mocked audio, but **not proven yet** with a real microphone. Note that Gemini's free-tier TTS quota is capped at 10 requests/day; when exhausted, the server returns `503` and playback automatically uses the ranked female browser voice.
 - Not tested: Cursor, real phones (Safari's engine WebKit was tested in an automated test only, which is not a real iPhone) and a screen reader.
 - Allergens come from the contest dataset. They are not medical advice.
 - The 48 of 50 in the live evaluation belongs to `fecfb9d`. It was not repeated on later versions.

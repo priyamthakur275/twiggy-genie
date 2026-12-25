@@ -313,7 +313,10 @@ it("wraps raw PCM16 responses in a valid RIFF/WAVE header", async () => {
 });
 
 it("returns 503 with fallback:true cleanly when Gemini TTS errors or times out without leaking secrets", async () => {
-  const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("AIzaSECRETKEY999 timeout"));
+  const fetchSpy = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValueOnce(new Error("AIzaSECRETKEY999 timeout"))
+    .mockRejectedValueOnce(new Error("AIzaSECRETKEY999 timeout"));
   try {
     const res = await request(app)
       .post("/api/voice/speak")
@@ -322,7 +325,109 @@ it("returns 503 with fallback:true cleanly when Gemini TTS errors or times out w
     expect(res.status).toBe(503);
     expect(res.body.error).toBe("TTS_UNAVAILABLE");
     expect(res.body.fallback).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(res.body)).not.toContain("AIzaSECRETKEY999");
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
+it("retries once on transient 5xx and succeeds with 200 audio/wav", async () => {
+  const fakeWav = Buffer.from("RIFFretried5xx");
+  const fetchSpy = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response("upstream error", { status: 503 }))
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ inlineData: { mimeType: "audio/wav", data: fakeWav.toString("base64") } }],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+  try {
+    const res = await request(app)
+      .post("/api/voice/speak")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "Retry after 503", lang: "en-IN" })
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (c: Buffer) => chunks.push(c));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("audio/wav");
+    expect(Buffer.isBuffer(res.body) && res.body.equals(fakeWav)).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
+it("retries once on transient network error and succeeds with 200 audio/wav", async () => {
+  const fakeWav = Buffer.from("RIFFretriednet");
+  const fetchSpy = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValueOnce(new Error("ECONNRESET"))
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ inlineData: { mimeType: "audio/wav", data: fakeWav.toString("base64") } }],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+  try {
+    const res = await request(app)
+      .post("/api/voice/speak")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "Retry after network blip", lang: "en-IN" })
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (c: Buffer) => chunks.push(c));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("audio/wav");
+    expect(Buffer.isBuffer(res.body) && res.body.equals(fakeWav)).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
+it("does not retry on 429 quota error and returns 503 fallback:true immediately", async () => {
+  const fetchSpy = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { code: 429, message: "RESOURCE_EXHAUSTED" } }), {
+        status: 429,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+  try {
+    const res = await request(app)
+      .post("/api/voice/speak")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "Quota exceeded check", lang: "en-IN" });
+    expect(res.status).toBe(503);
+    expect(res.body.error).toBe("TTS_UNAVAILABLE");
+    expect(res.body.fallback).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   } finally {
     fetchSpy.mockRestore();
   }

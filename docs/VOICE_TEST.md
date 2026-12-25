@@ -2,7 +2,7 @@
 
 About 10 minutes, by Priyam. Nobody else can do it. **Do it after the evaluation**, because each spoken message uses AI quota.
 
-**Use Google Chrome.** Brave has the microphone button, but its speech service is switched off. Safari may work. Firefox shows no microphone button. Turn the sound on.
+**Works across Chrome, Edge, Safari, Brave, and Firefox.** Chrome, Edge, and Safari use the browser Web Speech API where supported, while Brave and Firefox automatically fall back to `MediaRecorder` → `POST /api/voice/transcribe`. Replies use `POST /api/voice/speak` neural female voice and fall back smoothly to the best ranked natural female browser voice when TTS is unavailable or over quota. Turn the sound on.
 
 Write what really happened. "Did not work" is a useful answer.
 

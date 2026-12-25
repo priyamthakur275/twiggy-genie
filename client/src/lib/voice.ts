@@ -1,4 +1,4 @@
-import { api } from "../api";
+import { api, ApiError } from "../api";
 
 export type VoiceLanguage = "en-IN" | "hi-IN";
 
@@ -146,7 +146,7 @@ export async function fetchSpeechAudio(
   cleanedText: string,
   lang: VoiceLanguage,
   signal?: AbortSignal
-): Promise<Blob> {
+): Promise<Blob | null> {
   const key = `${lang}:${cleanedText}`;
   const cached = ttsCache.get(key);
   if (cached) {
@@ -156,8 +156,15 @@ export async function fetchSpeechAudio(
     return cached;
   }
 
-  const blob = await api.speakVoice(cleanedText, lang, signal);
-  if (blob.size === 0) throw new Error("Empty audio");
+  let blob: Blob;
+  try {
+    blob = await api.speakVoice(cleanedText, lang, signal);
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    if (err instanceof ApiError && err.status === 503) return null;
+    return null;
+  }
+  if (blob.size === 0) return null;
 
   ttsCache.set(key, blob);
   if (ttsCache.size > TTS_CACHE_LIMIT) {

@@ -911,3 +911,88 @@ def test_connect_copy_and_verify_controls(person):
     p.page.wait_for_function("document.querySelectorAll(\"ul[aria-label='Your tokens'] li\").length === 0")
 
 
+def test_empty_search_shows_recovery_controls_and_prefills_genie(person):
+    p = person(1440, "veg", ("peanut",), "Bengaluru")
+    p.go("browse")
+    search = p.page.locator("section[aria-labelledby='browse-title']").get_by_label("Search dishes or restaurants")
+    search.fill("pizza")
+    p.page.wait_for_selector("button:has-text('Ask Genie for \"pizza\"')")
+    assert p.page.get_by_role("button", name="Clear search").is_visible()
+    chips = p.page.locator("ul[aria-label='Popular searches'] button")
+    assert chips.count() == 4
+
+    # Clicking Ask Genie opens Genie pre-filled with the query without auto-sending.
+    p.page.get_by_role("button", name='Ask Genie for "pizza"').click()
+    p.page.wait_for_selector("#chat-input")
+    assert p.page.locator("#chat-input").input_value() == "pizza"
+    p.page.get_by_role("button", name="Close Genie").click()
+    p.page.wait_for_selector("#chat-input", state="hidden")
+
+    # Clicking a popular chip loads real restaurant cards.
+    chips.first.click()
+    p.page.wait_for_selector("main li.card")
+    assert p.page.locator("main li.card").count() > 0
+
+    # Searching pizza again and clicking Clear search restores the full list.
+    search.fill("pizza")
+    p.page.wait_for_selector("button:has-text('Clear search')")
+    p.page.get_by_role("button", name="Clear search").click()
+    p.page.wait_for_selector("main li.card")
+    assert search.input_value() == ""
+
+
+def test_tts_503_falls_back_cleanly_to_female_browser_voice_without_alert(person):
+    p = person(1440, "veg", ("peanut",), "Bengaluru")
+    p.page.add_init_script("""
+      window.__spoken = [];
+      const mockVoices = [
+        { name: 'Rishi', lang: 'en-IN', default: false, localService: true, voiceURI: 'rishi' },
+        { name: 'Samantha', lang: 'en-US', default: false, localService: true, voiceURI: 'samantha' },
+      ];
+      const synth = {
+        getVoices: () => mockVoices,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        cancel: () => {},
+        speak: (u) => {
+          window.__spoken.push({ text: u.text, voice: u.voice?.name || null });
+          window.__lastUtterance = u;
+          setTimeout(() => { if (u.onend) u.onend(); }, 400);
+        },
+      };
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synth });
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    """)
+    p.page.route(
+        "**/api/voice/speak",
+        lambda r: r.fulfill(
+            status=503,
+            content_type="application/json",
+            body=json.dumps({"error": "TTS_UNAVAILABLE", "fallback": True}),
+        ),
+    )
+    p.genie_replies(
+        ("session", {"session_id": "00000000-0000-0000-0000-000000000010"}),
+        ("text", {"delta": "Crispy masala dosa is ready."}),
+        ("done", {"message": "Crispy masala dosa is ready.", "tool_calls": 0, "latency_ms": 1, "usage": []}),
+    )
+    p.page.reload()
+    p.go("genie")
+    assert "aoede" not in p.page.inner_text("body").lower()
+    voice_pill = p.page.get_by_role("button", name="Voice off")
+    assert voice_pill.is_visible()
+    voice_pill.click()
+    p.page.wait_for_selector("button:has-text('Voice on')")
+
+    p.page.fill("#chat-input", "Suggest a dosa")
+    p.page.keyboard.press("Enter")
+    p.page.wait_for_selector("text=Crispy masala dosa is ready.")
+    p.page.wait_for_function("window.__spoken.length > 0")
+    assert p.page.evaluate("window.__spoken[0].voice") == "Samantha"
+    assert p.page.locator("text=Genie speaking").first.is_visible()
+    assert p.page.locator("[role=alert]").count() == 0
+    p.page.wait_for_selector("button:has-text('Voice on')")
+    assert p.page.locator("[role=alert]").count() == 0
+
+
+

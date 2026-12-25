@@ -138,7 +138,7 @@ export function OrdersPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-obsidian px-5 py-2.5 text-white">
                   <span className="micro-label inline-flex items-center gap-2 text-emerald-300">
                     <span aria-hidden="true" className="pulse-live h-2 w-2 rounded-full bg-emerald-400" />
-                    Live tracking · SSE
+                    Live order updates
                   </span>
                   <span className="num flex items-center gap-2 text-xs text-stone-200">
                     <code className="rounded bg-white/10 px-2 py-0.5 font-mono font-semibold text-white">{order.order_id}</code>

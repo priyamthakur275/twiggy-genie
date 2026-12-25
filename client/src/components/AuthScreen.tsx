@@ -25,7 +25,7 @@ function Example() {
         <div className="flex items-center justify-between border-b border-dashed border-line bg-jain-bg px-4 py-2.5">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-jain uppercase">
             <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-            Verified safe
+            Checks passed
           </span>
           <span className="num text-xs font-semibold text-soft">About 19 min</span>
         </div>
@@ -147,7 +147,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
             </li>
             <li className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5">
               <Mic aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" />
-              Aoede voice
+              Voice ordering
             </li>
             <li className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5">
               <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" />

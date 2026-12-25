@@ -56,7 +56,7 @@ function pickAudioMime(): string | undefined {
 /**
  * Speech in and out.
  * - Input: browser SpeechRecognition as instant default, MediaRecorder -> POST /api/voice/transcribe fallback.
- * - Output: Gemini neural female voice (POST /api/voice/speak, "Aoede") via HTML Audio,
+ * - Output: server neural female voice (POST /api/voice/speak) via HTML Audio,
  *   falling back seamlessly to ranked crisp female Web Speech API voices.
  */
 export function useVoice(onHeard: (text: string, isFinal: boolean) => void) {
@@ -290,23 +290,27 @@ export function useVoice(onHeard: (text: string, isFinal: boolean) => void) {
     }
 
     const voice = pickBestFemaleVoice(voices, lang);
-    window.speechSynthesis.cancel();
-    sentences.forEach((sentence, idx) => {
-      const speech = new SpeechSynthesisUtterance(sentence);
-      speech.lang = voice?.lang || lang;
-      speech.rate = 1.03;
-      speech.pitch = 1.05;
-      if (voice) speech.voice = voice;
-      if (idx === sentences.length - 1) {
-        speech.onend = () => {
-          if (mounted.current && seq === speakSeqRef.current) setSpeaking(false);
-        };
-        speech.onerror = () => {
-          if (mounted.current && seq === speakSeqRef.current) setSpeaking(false);
-        };
-      }
-      window.speechSynthesis.speak(speech);
-    });
+    try {
+      window.speechSynthesis.cancel();
+      sentences.forEach((sentence, idx) => {
+        const speech = new SpeechSynthesisUtterance(sentence);
+        speech.lang = voice?.lang || lang;
+        speech.rate = 1.03;
+        speech.pitch = 1.05;
+        if (voice) speech.voice = voice;
+        if (idx === sentences.length - 1) {
+          speech.onend = () => {
+            if (mounted.current && seq === speakSeqRef.current) setSpeaking(false);
+          };
+          speech.onerror = () => {
+            if (mounted.current && seq === speakSeqRef.current) setSpeaking(false);
+          };
+        }
+        window.speechSynthesis.speak(speech);
+      });
+    } catch {
+      if (mounted.current && seq === speakSeqRef.current) setSpeaking(false);
+    }
   }
 
   async function speak(text: string, language: VoiceLanguage) {
@@ -327,6 +331,12 @@ export function useVoice(onHeard: (text: string, isFinal: boolean) => void) {
       clearTimeout(timer);
       if (!mounted.current || seq !== speakSeqRef.current) return;
       ttsAbortRef.current = null;
+
+      if (!blob) {
+        clearAudio();
+        void speakWithBrowser(text, lang, seq);
+        return;
+      }
 
       const url = URL.createObjectURL(blob);
       audioUrlRef.current = url;

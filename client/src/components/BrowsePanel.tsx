@@ -7,9 +7,51 @@ import { GenieStrip } from "./GenieStrip";
 import type { BrowseStart } from "./HomePanel";
 import type { MenuStart } from "./MenuPanel";
 import { cardGrid, LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { allergenName, chip, CUISINES, DIET_NAMES, field, LoadFailed, PillSelect, useAgain } from "./ui";
+import { allergenName, chip, CUISINES, DIET_NAMES, field, LoadFailed, PillSelect, primaryButton, quietButton, useAgain } from "./ui";
 
 const NO_FILTERS = { query: "", cuisine: "", diet: "", max_price: "", min_rating: "", max_eta_minutes: "", spice_min: "" };
+
+type PopularPick = { label: string; query?: string; cuisine?: string };
+
+/** City-verified popular dishes and cuisines from the real dataset. */
+const POPULAR_PICKS: Record<PublicProfile["city"], PopularPick[]> = {
+  Bengaluru: [
+    { label: "Dosa", query: "Dosa" },
+    { label: "Paneer", query: "Paneer" },
+    { label: "South Indian", cuisine: "South Indian" },
+    { label: "North Indian", cuisine: "North Indian" },
+  ],
+  Mumbai: [
+    { label: "Dosa", query: "Dosa" },
+    { label: "Biryani", cuisine: "Biryani" },
+    { label: "South Indian", cuisine: "South Indian" },
+    { label: "Street Food", cuisine: "Street Food" },
+  ],
+  Delhi: [
+    { label: "Paneer", query: "Paneer" },
+    { label: "North Indian", cuisine: "North Indian" },
+    { label: "Chinese", cuisine: "Chinese" },
+    { label: "Street Food", cuisine: "Street Food" },
+  ],
+  Hyderabad: [
+    { label: "Dosa", query: "Dosa" },
+    { label: "Biryani", cuisine: "Biryani" },
+    { label: "South Indian", cuisine: "South Indian" },
+    { label: "Healthy", cuisine: "Healthy" },
+  ],
+  Chennai: [
+    { label: "Dosa", query: "Dosa" },
+    { label: "Biryani", cuisine: "Biryani" },
+    { label: "South Indian", cuisine: "South Indian" },
+    { label: "North Indian", cuisine: "North Indian" },
+  ],
+  Pune: [
+    { label: "Dosa", query: "Dosa" },
+    { label: "Paneer", query: "Paneer" },
+    { label: "South Indian", cuisine: "South Indian" },
+    { label: "North Indian", cuisine: "North Indian" },
+  ],
+};
 
 const SORTS: Record<string, [label: string, order: (a: RestaurantData, b: RestaurantData) => number]> = {
   rating: ["Best rated", (a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes],
@@ -34,10 +76,11 @@ interface BrowsePanelProps {
   onToggleFavourite: (restaurantId: string) => void;
   onOpenMenu: (restaurantId: string, start: MenuStart) => void;
   onAskGenie: (message: string) => void;
+  onPrefillGenie: (message: string) => void;
   asks: string[];
 }
 
-export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onOpenMenu, onAskGenie, asks }: BrowsePanelProps) {
+export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onOpenMenu, onAskGenie, onPrefillGenie, asks }: BrowsePanelProps) {
   const [filters, setFilters] = useState({
     ...NO_FILTERS,
     query: start?.query ?? "",
@@ -86,6 +129,63 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
     setOpenOnly(false);
     setSavedOnly(false);
   }
+
+  function applyPopularPick(pick: PopularPick) {
+    setSort("rating");
+    setOpenOnly(false);
+    setSavedOnly(false);
+    setFilters({ ...NO_FILTERS, query: pick.query ?? "", cuisine: pick.cuisine ?? "" });
+  }
+
+  const trimmedQuery = filters.query.trim();
+  const popularPicks = POPULAR_PICKS[profile.city];
+
+  const renderRecovery = (compact = false) => (
+    <div
+      className={
+        compact
+          ? "mnc-shadow-sm mt-6 flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 sm:p-5"
+          : "mnc-shadow-sm mb-4 space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6"
+      }
+    >
+      <p className={compact ? "text-sm font-semibold text-ink" : "max-w-[60ch] text-base text-soft"}>
+        {compact
+          ? "Looking for more options?"
+          : (found?.empty_reason ??
+            (savedOnly && favourites.length === 0
+              ? "You have no favourites yet. Tap the heart on a restaurant to save it here."
+              : "No restaurant fits all of these filters."))}
+      </p>
+      <div className="flex flex-wrap gap-2.5">
+        <button
+          type="button"
+          onClick={() => onPrefillGenie(trimmedQuery || "What's good and open right now?")}
+          className={primaryButton}
+        >
+          {trimmedQuery ? `Ask Genie for "${trimmedQuery}"` : "Ask Genie for ideas"}
+        </button>
+        <button type="button" onClick={clearAll} className={quietButton}>
+          Clear search
+        </button>
+      </div>
+      <div>
+        <p className="micro-label mb-2 text-muted">Popular searches</p>
+        <ul aria-label="Popular searches" className="flex flex-wrap gap-2">
+          {popularPicks.map((pick) => (
+            <li key={pick.label}>
+              <button
+                type="button"
+                onClick={() => applyPopularPick(pick)}
+                className="min-h-9 rounded-full border border-line bg-ivory px-3.5 text-sm font-semibold text-ink hover:border-obsidian hover:bg-obsidian hover:text-white"
+              >
+                {pick.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
 
   const shown = (found?.restaurants ?? [])
     .filter((r) => (!openOnly || r.is_open) && (!savedOnly || favourites.includes(r.restaurant_id)))
@@ -161,14 +261,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
                 </button>
               )}
             </p>
-            {shown.length === 0 && (
-              <p className="max-w-[60ch] text-base text-soft">
-                {found.empty_reason ??
-                  (savedOnly && favourites.length === 0
-                    ? "You have no favourites yet. Tap the heart on a restaurant to save it here."
-                    : "No restaurant fits all of these filters.")}
-              </p>
-            )}
+            {shown.length === 0 && renderRecovery(false)}
             <div className="@container">
               <ul className={cardGrid}>
                 {shown.map((r) => (
@@ -182,6 +275,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
                 ))}
               </ul>
             </div>
+            {trimmedQuery && shown.length > 0 && shown.length <= 2 && renderRecovery(true)}
           </>
         )}
       </div>

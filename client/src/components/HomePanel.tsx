@@ -53,6 +53,7 @@ interface HomePanelProps {
   onBrowse: (start: BrowseStart) => void;
   onOpenMenu: (restaurantId: string) => void;
   onAskGenie: (message: string) => void;
+  onPrefillGenie: (message: string) => void;
   onChangeAddress: () => void;
   onSeeOrders: () => void;
   onConnect: () => void;
@@ -119,8 +120,8 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
           className="glass-pill inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold text-stone-100 hover:border-emerald-400/50 hover:bg-white/12"
         >
           <VoiceEqualizer active compact />
-          <span className="hidden min-[360px]:inline">Voice: Aoede</span>
-          <span className="min-[360px]:hidden">Aoede</span>
+          <span className="hidden min-[360px]:inline">Voice on</span>
+          <span className="min-[360px]:hidden">Voice</span>
         </button>
       </div>
       <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.09] p-1.5 shadow-[0_16px_44px_-12px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-xl focus-within:border-orange-400/70 focus-within:bg-white/[0.12]">
@@ -390,7 +391,39 @@ export function HomePanel(props: HomePanelProps) {
 
         {error && <LoadFailed message={error} onAgain={again} />}
         {!all && !error && <LoadingCards count={6} />}
-        {all && open.length === 0 && <p className="text-base text-soft">{all.empty_reason}</p>}
+        {all && open.length === 0 && (
+          <div className="mnc-shadow-sm space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
+            <p className="max-w-[60ch] text-base text-soft">{all.empty_reason}</p>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => props.onPrefillGenie("What's good and open right now?")}
+                className={primaryButton}
+              >
+                Ask Genie for ideas
+              </button>
+              <button type="button" onClick={() => onBrowse({})} className={quietButton}>
+                See all restaurants
+              </button>
+            </div>
+            <div>
+              <p className="micro-label mb-2 text-muted">Popular picks</p>
+              <ul aria-label="Popular searches" className="flex flex-wrap gap-2">
+                {CRAVINGS.slice(0, 4).map(({ label, start }) => (
+                  <li key={label}>
+                    <button
+                      type="button"
+                      onClick={() => onBrowse(start)}
+                      className="min-h-9 rounded-full border border-line bg-ivory px-3.5 text-sm font-semibold text-ink hover:border-obsidian hover:bg-obsidian hover:text-white"
+                    >
+                      {label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
 
         {past.length > 0 && (
           <Rail title="Order again">

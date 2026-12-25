@@ -137,6 +137,38 @@ function httpStatusForModelError(code: string): number {
   return 502;
 }
 
+async function fetchTtsWithRetry(
+  url: string,
+  body: string,
+  retryDelayMs: number
+): Promise<Response> {
+  const send = () =>
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
+    });
+
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const upstream = await send();
+      if (upstream.ok || upstream.status < 500 || attempt === 1) {
+        return upstream;
+      }
+      await sleep(retryDelayMs);
+    } catch (err) {
+      lastError = err;
+      if (attempt === 1) throw err;
+      await sleep(retryDelayMs);
+    }
+  }
+  throw lastError ?? new Error("TTS request failed");
+}
+
 export function createVoiceRouter(
   db: DbClient,
   appEnv: AppEnv,
@@ -316,9 +348,10 @@ export function createVoiceRouter(
   /**
    * POST /api/voice/speak
    * Synthesizes a warm, natural female voice (Gemini native TTS, voice "Aoede")
-   * for English, Hindi, or Hinglish text (max 500 chars). Returns 503 cleanly on
-   * missing key, timeout (6s), quota, or provider error so the client falls back
-   * immediately to ranked female Web Speech API.
+   * for English, Hindi, or Hinglish text (max 500 chars). Retries once with a
+   * short backoff on transient 5xx/network hiccups; returns 503 cleanly on
+   * missing key, timeout (15s), 429 quota, or provider error so the client
+   * falls back smoothly to ranked female Web Speech API.
    */
   router.post(
     "/voice/speak",
@@ -359,24 +392,21 @@ export function createVoiceRouter(
       }
 
       try {
-        const upstream = await fetch(
+        const retryDelayMs = appEnv.NODE_ENV === "test" ? 10 : 300;
+        const upstream = await fetchTtsWithRetry(
           `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: cleaned }] }],
-              generationConfig: {
-                responseModalities: ["AUDIO"],
-                speechConfig: {
-                  voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: TTS_VOICE },
-                  },
+          JSON.stringify({
+            contents: [{ parts: [{ text: cleaned }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: TTS_VOICE },
                 },
               },
-            }),
-            signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
-          }
+            },
+          }),
+          retryDelayMs
         );
 
         if (!upstream.ok) {

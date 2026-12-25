@@ -33,6 +33,9 @@ interface ChatPanelProps {
   /** A message sent from the home page. */
   ask: string | null;
   onAsked: () => void;
+  /** A message pre-filled into the input box without auto-sending. */
+  draft?: string | null;
+  onDraftApplied?: () => void;
   aiConfigured: boolean | null;
   profile: PublicProfile;
   cart: CartData | null;
@@ -267,6 +270,13 @@ export function ChatPanel(props: ChatPanelProps) {
     return () => clearTimeout(timer);
   }, [props.ask]);
 
+  useEffect(() => {
+    if (!props.draft) return;
+    setInput(props.draft);
+    props.onDraftApplied?.();
+    setTimeout(() => box.current?.focus());
+  }, [props.draft]);
+
   const refreshSessions = () => api.listSessions().then((r) => setSessions(r.sessions), () => {});
 
   useEffect(() => {
@@ -475,7 +485,7 @@ export function ChatPanel(props: ChatPanelProps) {
           : "h-[calc(100dvh-10.25rem)] min-h-[26rem] lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:border-white/10 lg:shadow-[0_24px_60px_rgba(20,17,15,0.45)]"
       }`}
     >
-      {/* Sticky Obsidian Header with Voice: Aoede equalizer pill */}
+      {/* Sticky Obsidian Header with Voice equalizer pill */}
       <div className="z-10 flex shrink-0 items-center gap-2.5 border-b border-white/10 bg-obsidian/95 px-3.5 py-2.5 backdrop-blur-md sm:px-4">
         <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-inset ring-white/15">
           <Genie bare className="h-5 w-5" />
@@ -498,8 +508,7 @@ export function ChatPanel(props: ChatPanelProps) {
                 }`}
               >
                 <VoiceEqualizer active={voice.speaking} compact />
-                <span className="hidden sm:inline">Voice: Aoede</span>
-                <span className="sm:hidden">Aoede</span>
+                <span>{voice.speaking ? "Genie speaking" : readAloud ? "Voice on" : "Voice off"}</span>
               </button>
             )}
           </div>
@@ -566,7 +575,7 @@ export function ChatPanel(props: ChatPanelProps) {
               {isGuest ? "What do you feel like eating?" : `${firstName}, what do you feel like eating?`}
             </h2>
             <p className="mt-1.5 max-w-[52ch] text-sm text-stone-300 sm:mt-2 sm:text-base">
-              Ask in English, Hindi, or Hinglish. Diet, allergies, and budget are verified in code, and nothing is ordered until you say yes.
+              Ask in English, Hindi, or Hinglish. Diet, listed allergens, and budget are checked in code, and nothing is ordered until you say yes.
             </p>
             <ul className={`grid w-full gap-2 sm:gap-2.5 ${beside ? "mt-4" : "mt-5 sm:mt-6 sm:grid-cols-2"}`}>
               {(beside ? pageAsks : startersFor(orders, new Date().getHours())).map((text) => (
@@ -593,7 +602,7 @@ export function ChatPanel(props: ChatPanelProps) {
                 <span aria-hidden="true" className="text-stone-400">·</span>
                 <span>Preview before every order</span>
                 <span aria-hidden="true" className="text-stone-400">·</span>
-                <span>Aoede voice</span>
+                <span>Voice replies</span>
               </p>
             )}
           </div>
@@ -636,7 +645,7 @@ export function ChatPanel(props: ChatPanelProps) {
           <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/35 bg-emerald-950/45 px-3.5 py-2 text-xs font-semibold text-emerald-100">
             <span className="inline-flex items-center gap-2.5">
               <VoiceEqualizer active />
-              <span>Aoede · Speaking</span>
+              <span>Genie speaking</span>
             </span>
             <button
               type="button"

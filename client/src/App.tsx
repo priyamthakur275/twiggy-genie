@@ -89,6 +89,7 @@ export function App() {
   const [menuStart, setMenuStart] = useState<MenuStart | null>(null);
   const [loginNote, setLoginNote] = useState("");
   const [ask, setAsk] = useState<string | null>(null);
+  const [draftAsk, setDraftAsk] = useState<string | null>(null);
   /** Genie beside the page that is open. */
   const [genieOpen, setGenieOpen] = useState(false);
   const [menuName, setMenuName] = useState("");
@@ -379,6 +380,12 @@ export function App() {
     if (view === "home") go("genie");
     else setGenieOpen(true);
   };
+  const prefillGenie = (message: string) => {
+    setDraftAsk(message);
+    if (view === "home") go("genie");
+    else setGenieOpen(true);
+    setTimeout(() => document.getElementById("chat-input")?.focus());
+  };
   const openGenie = () => {
     if (view === "home") return go("genie");
     setGenieOpen(true);
@@ -456,6 +463,7 @@ export function App() {
             onBrowse={browse}
             onOpenMenu={openMenu}
             onAskGenie={askGenie}
+            onPrefillGenie={prefillGenie}
             onReorder={askReorder}
             onChangeAddress={openProfile}
             onSeeOrders={() => go("orders")}
@@ -491,6 +499,8 @@ export function App() {
                 pageAsks={pageAsks}
                 ask={ask}
                 onAsked={() => setAsk(null)}
+                draft={draftAsk}
+                onDraftApplied={() => setDraftAsk(null)}
                 firstName={firstName}
                 isGuest={isGuest}
                 aiConfigured={aiConfigured}
@@ -506,7 +516,7 @@ export function App() {
                     Back to your group order
                   </a>
                 )}
-                <BrowsePanel key={JSON.stringify(browseStart)} start={browseStart} {...saveProps} profile={profile} onOpenMenu={openMenu} onAskGenie={askGenie} asks={pageAsks} />
+                <BrowsePanel key={JSON.stringify(browseStart)} start={browseStart} {...saveProps} profile={profile} onOpenMenu={openMenu} onAskGenie={askGenie} onPrefillGenie={prefillGenie} asks={pageAsks} />
               </div>
             )}
             {view === "menu" && (
@@ -668,7 +678,7 @@ export function App() {
                   <li>6 Indian cities · 120 restaurants · 3,000 dishes</li>
                   <li>Streamable HTTP MCP · 8 typed tools</li>
                   <li>Code-enforced diet, allergy &amp; ₹2,000 guardrails</li>
-                  <li>Aoede voice · Hinglish · Group orders · Live weather</li>
+                  <li>Voice ordering · Hinglish · Group orders · Live weather</li>
                 </ul>
               </div>
             </div>
