@@ -22,6 +22,7 @@ import { Header } from "./components/Header";
 import { HomePanel, type BrowseStart } from "./components/HomePanel";
 import { MenuPanel, type MenuStart } from "./components/MenuPanel";
 import { STATUS_TEXT } from "./components/OrderTrack";
+import { TwiggyLogo } from "./components/TwiggyLogo";
 import { page, primaryButton, quietButton, rupees } from "./components/ui";
 
 const ConnectPanel = lazy(() => import("./components/ConnectPanel").then((m) => ({ default: m.ConnectPanel })));
@@ -584,8 +585,8 @@ export function App() {
         </div>
       </main>
 
-      {/* Fix #7: Never show duplicate floating Ask Genie pill on Home (inline hero bar visible) or when dock is open */}
-      {!["home", "genie", "cart", "connect", "group"].includes(view) && !beside && (
+      {/* Hide duplicate floating Ask Genie pill on Home, Genie dock, Cart, Connect, Group, and populated Orders */}
+      {!["home", "genie", "cart", "connect", "group"].includes(view) && !(view === "orders" && orders.length > 0) && !beside && (
         <button
           ref={launcher}
           type="button"
@@ -624,6 +625,61 @@ export function App() {
             Close
           </button>
         </div>
+      )}
+
+      {view === "home" && (
+        <footer className="obsidian-glow border-t border-white/10 bg-obsidian text-stone-300">
+          <div className={`${page} py-12`}>
+            <div className="grid gap-10 md:grid-cols-[1.4fr_0.8fr_1.1fr]">
+              <div>
+                <TwiggyLogo tone="dark" />
+                <p className="mt-3 max-w-[38ch] text-sm leading-relaxed text-stone-300">
+                  Order food by asking — on the web or from any MCP-capable assistant. Every diet, allergy, budget, and confirmation check is enforced in server code.
+                </p>
+                <p className="micro-label mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-orange-300">
+                  India AI Open 2026 · AccioJob Submission
+                </p>
+              </div>
+              <div>
+                <h2 className="micro-label text-white">Explore</h2>
+                <ul className="mt-3 space-y-2 text-sm">
+                  {([
+                    ["home", "Home"],
+                    ["genie", "Genie chat"],
+                    ["browse", "Restaurants"],
+                    ["orders", "Orders"],
+                    ["connect", "Connect MCP"],
+                  ] as const).map(([target, label]) => (
+                    <li key={target}>
+                      <button
+                        type="button"
+                        onClick={() => (target === "browse" ? browse(null) : go(target))}
+                        className="text-stone-300 underline-offset-4 hover:text-white hover:underline"
+                      >
+                        {label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h2 className="micro-label text-white">Built &amp; Verified</h2>
+                <ul className="num mt-3 space-y-2 text-sm text-stone-300">
+                  <li>6 Indian cities · 120 restaurants · 3,000 dishes</li>
+                  <li>Streamable HTTP MCP · 8 typed tools</li>
+                  <li>Code-enforced diet, allergy &amp; ₹2,000 guardrails</li>
+                  <li>Aoede voice · Hinglish · Group orders · Live weather</li>
+                </ul>
+              </div>
+            </div>
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-xs text-stone-300">
+              <p>Contest demo using sample restaurant data and simulated order tracking — nobody is charged.</p>
+              <a href="/photos.html" className="text-stone-200 underline underline-offset-4 hover:text-white">
+                Wikimedia photo credits
+              </a>
+            </div>
+          </div>
+        </footer>
       )}
 
       {cartBar && (

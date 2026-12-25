@@ -84,6 +84,20 @@ body {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 50px -12px rgba(20, 17, 15, 0.45);
 }
 
+/* Atmospheric warm vermilion + emerald edge glow for flagship dark surfaces */
+.obsidian-glow {
+  background-image:
+    radial-gradient(60% 55% at 12% 8%, rgba(200, 62, 10, 0.16) 0%, transparent 65%),
+    radial-gradient(45% 45% at 88% 92%, rgba(22, 101, 52, 0.18) 0%, transparent 65%);
+}
+
+/* Translucent frosted pill on dark obsidian surfaces */
+.glass-pill {
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+}
+
 /* Native <dialog> scroll containment & backdrop */
 dialog:modal {
   overscroll-behavior: contain;

@@ -201,6 +201,16 @@ function concisePreviewText(content: string, isSecondYes: boolean): string {
     : "Here is your order summary below. Review it and confirm when ready.";
 }
 
+/** Categorized micro-label for empty-state prompt cards. */
+function promptTag(text: string): string {
+  const lower = text.toLowerCase();
+  if (lower.includes("where is")) return "Order status";
+  if (lower.includes("usual")) return "Reorder";
+  if (lower.includes("meetha") || lower.includes("kuch")) return "Hinglish";
+  if (lower.includes("spicy")) return "Spicy & fast";
+  return "Meal idea";
+}
+
 const LANGUAGE_KEY = "twiggy-voice-language";
 
 function savedLanguage(): VoiceLanguage {
@@ -540,7 +550,7 @@ export function ChatPanel(props: ChatPanelProps) {
         onClickCapture={(e) => {
           if ((e.target as Element).closest("summary")) follow.current = false;
         }}
-        className="flex-1 scroll-pt-4 overflow-y-auto px-4 pt-4 pb-5 sm:px-6"
+        className={`flex-1 scroll-pt-4 overflow-y-auto px-4 pt-4 pb-5 sm:px-6 ${!beside && messages.length === 0 ? "obsidian-glow" : ""}`}
       >
         {aiConfigured === false && (
           <div className="mb-4 rounded-xl border border-orange-400/30 bg-orange-950/40 px-3.5 py-2.5 text-sm text-orange-100">
@@ -548,7 +558,7 @@ export function ChatPanel(props: ChatPanelProps) {
           </div>
         )}
         {messages.length === 0 ? (
-          <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-start py-2 sm:justify-center sm:py-6">
+          <div className={`mx-auto flex min-h-full max-w-3xl flex-col justify-start py-2 sm:justify-center sm:py-6 ${!beside ? "sm:items-center sm:text-center" : ""}`}>
             <span aria-hidden="true" className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15">
               <Genie bare className="h-6 w-6" />
             </span>
@@ -558,20 +568,34 @@ export function ChatPanel(props: ChatPanelProps) {
             <p className="mt-1.5 max-w-[52ch] text-sm text-stone-300 sm:mt-2 sm:text-base">
               Ask in English, Hindi, or Hinglish. Diet, allergies, and budget are verified in code, and nothing is ordered until you say yes.
             </p>
-            <ul className={`grid gap-2 sm:gap-2.5 ${beside ? "mt-4" : "mt-4 sm:mt-6 sm:grid-cols-2"}`}>
+            <ul className={`grid w-full gap-2 sm:gap-2.5 ${beside ? "mt-4" : "mt-5 sm:mt-6 sm:grid-cols-2"}`}>
               {(beside ? pageAsks : startersFor(orders, new Date().getHours())).map((text) => (
-                <li key={text}>
+                <li key={text} className={beside ? "" : "last:odd:sm:col-span-2"}>
                   <button
                     type="button"
                     onClick={() => void sendMessage(text)}
-                    className="flex h-full min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-2.5 text-left text-sm leading-snug font-semibold text-stone-100 hover:border-orange-400/60 hover:bg-white/[0.11] sm:min-h-13 sm:px-4 sm:py-3 sm:text-base"
+                    className="flex h-full min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 py-2.5 text-left text-sm leading-snug font-semibold text-stone-100 hover:border-orange-400/60 hover:bg-white/[0.11] sm:min-h-14 sm:px-4 sm:py-3 sm:text-[0.95rem]"
                   >
-                    {text}
+                    <span className="min-w-0">
+                      {!beside && (
+                        <span className="micro-label mb-1 block text-orange-300">{promptTag(text)}</span>
+                      )}
+                      <span className="block">{text}</span>
+                    </span>
                     <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 text-orange-300" />
                   </button>
                 </li>
               ))}
             </ul>
+            {!beside && (
+              <p className="mt-5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-medium text-stone-300">
+                <span>Diet &amp; allergies enforced in code</span>
+                <span aria-hidden="true" className="text-stone-400">·</span>
+                <span>Preview before every order</span>
+                <span aria-hidden="true" className="text-stone-400">·</span>
+                <span>Aoede voice</span>
+              </p>
+            )}
           </div>
         ) : (
           <div ref={written} className="space-y-5">

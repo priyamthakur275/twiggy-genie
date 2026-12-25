@@ -122,8 +122,8 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
       </div>
 
       {/* Scrollable Middle Body */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
-        <form id="profile-form" onSubmit={handleSave} className="space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3.5 sm:px-6 sm:py-4">
+        <form id="profile-form" onSubmit={handleSave} className="space-y-4">
           <label className="block">
             <span className="mb-1 block text-sm font-semibold">Name</span>
             <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} />
@@ -132,7 +132,7 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
           {error && <Notice tone="error">{error}</Notice>}
         </form>
 
-        <div className="mt-5 border-t border-line pt-4">
+        <div className="mt-4 border-t border-line pt-3">
           {canChangePassword ? (
             <>
               <button

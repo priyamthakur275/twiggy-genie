@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Check, Eye, EyeOff, Mic, Plug, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Mic, Plug, ShieldCheck } from "lucide-react";
 import { api, ApiError, type AuthResponse } from "../api";
+import { DishPic } from "./DishPic";
 import { ProfileFields, type FoodProfile } from "./ProfileFields";
 import { TwiggyLogo } from "./TwiggyLogo";
 import { field, Notice, primaryButton, VegMark } from "./ui";
@@ -101,18 +102,33 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
       type="button"
       disabled={busy !== null}
       onClick={() => void run("demo", () => api.startDemo())}
-      className="min-h-12 w-full rounded-xl bg-leaf px-5 text-base font-bold text-white shadow-sm hover:bg-leaf-dark disabled:opacity-50"
+      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-leaf px-5 text-base font-bold text-white shadow-sm hover:bg-leaf-dark disabled:opacity-50"
     >
-      {busy === "demo" ? "Opening…" : "Try the demo"}
+      {busy === "demo" ? "Opening…" : (
+        <>
+          <span>Try the demo</span>
+          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </>
+      )}
     </button>
   );
 
   return (
     <main className="grid min-h-dvh bg-ivory lg:grid-cols-[1.15fr_1fr]">
-      {/* Dark Obsidian Editorial Culinary Left Panel */}
-      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-obsidian px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
-        <TwiggyLogo tone="dark" />
-        <div>
+      {/* Dark Obsidian Editorial Culinary Left Panel with atmospheric glow & food photography */}
+      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} obsidian-glow relative flex-col justify-between gap-10 overflow-hidden bg-obsidian px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <DishPic name="Paneer Biryani" big now className="h-full w-full opacity-[0.18]" />
+          <div className="absolute inset-0 bg-linear-to-t from-obsidian via-obsidian/80 to-obsidian/65" />
+          <div className="absolute inset-0 bg-linear-to-r from-obsidian/85 via-obsidian/60 to-transparent" />
+        </div>
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <TwiggyLogo tone="dark" />
+          <span className="glass-pill micro-label rounded-full px-3 py-1 text-stone-200">
+            India AI Open 2026
+          </span>
+        </div>
+        <div className="relative">
           <h1 className="sign max-w-[13ch] text-[clamp(2.1rem,5.4vw,4.25rem)] text-white">
             Say what you feel like eating.
           </h1>
@@ -140,7 +156,9 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
           </ul>
           <div className="mt-6 max-w-sm lg:hidden">{demoButton}</div>
         </div>
-        <Example />
+        <div className="relative">
+          <Example />
+        </div>
       </section>
 
       {/* Pure-White Right Login & Demo Spotlight */}
@@ -156,7 +174,8 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
               You are joining a group order. Log in or sign up to add your dishes.
             </p>
           )}
-          <h2 className="sign text-2xl sm:text-3xl">{signingUp ? "Create your account" : "Log in"}</h2>
+          <p className="micro-label text-leaf">{signingUp ? "Get started" : "Welcome back"}</p>
+          <h2 className="sign mt-1 text-2xl sm:text-3xl">{signingUp ? "Create your account" : "Log in"}</h2>
           <p className="mt-1.5 text-sm text-soft">
             {signingUp ? "Already have one?" : "New here?"}{" "}
             <button
@@ -225,10 +244,17 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
           </form>
 
           {!signingUp && (
-            <div className="mt-8 rounded-2xl border border-line bg-ivory p-5">
-              <p className="micro-label text-muted">Instant Preview</p>
-              <p className="mt-1 text-sm font-medium text-soft">No sign-up · Private 24-hour guest session</p>
-              <div className="mt-3">{demoButton}</div>
+            <div className="mt-7">
+              <div className="mb-5 flex items-center gap-3">
+                <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                <span className="micro-label text-muted">Or explore instantly</span>
+                <span aria-hidden="true" className="h-px flex-1 bg-line" />
+              </div>
+              <div className="mnc-shadow-sm rounded-2xl border border-line bg-ivory p-5">
+                <p className="micro-label text-ink">Instant Preview</p>
+                <p className="mt-1 text-sm font-medium text-soft">No sign-up · Private 24-hour guest session</p>
+                <div className="mt-3">{demoButton}</div>
+              </div>
             </div>
           )}
         </div>

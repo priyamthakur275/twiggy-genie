@@ -115,15 +115,15 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
         </label>
       </div>
 
-      <div className="mt-5">
-        <GenieStrip title="Tell me what you feel like eating." asks={asks} placeholder="Something crispy that arrives fast" onAsk={onAskGenie} />
+      <div className="mt-3.5">
+        <GenieStrip compact title="Tell me what you feel like eating." asks={asks} placeholder="Something crispy that arrives fast" onAsk={onAskGenie} />
       </div>
 
-      <div className="mt-5">
+      <div className="mt-3.5">
         <CuisineRow selected={filters.cuisine} onPick={(c) => toggle("cuisine", c)} />
       </div>
 
-      <div role="group" aria-label="Filters" className="no-bar sticky top-16 z-10 -mx-4 mt-2 flex gap-2 overflow-x-auto border-b border-line bg-ivory/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:gap-1.5 lg:px-0">
+      <div role="group" aria-label="Filters" className="no-bar sticky top-16 z-10 -mx-4 mt-1.5 flex gap-2 overflow-x-auto border-b border-line bg-ivory/95 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:gap-1.5 lg:px-0">
         <PillSelect label="Sort restaurants" value={sort} on={false} onChange={setSort} options={Object.entries(SORTS).map(([value, [label]]) => [value, label])} />
         {pill("cuisine", "Any cuisine", CUISINES.map((c) => [c, c]))}
         <button type="button" aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)} className={chip(openOnly)}>

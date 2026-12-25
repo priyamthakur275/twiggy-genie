@@ -49,7 +49,7 @@ export function ProfileFields({
             return (
               <label
                 key={diet}
-                className={`flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-3 text-left transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink ${
+                className={`flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-2.5 text-left transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink ${
                   active
                     ? "border-obsidian bg-obsidian text-white shadow-sm"
                     : "border-line bg-white text-ink hover:border-ink/35"

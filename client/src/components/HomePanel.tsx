@@ -7,7 +7,7 @@ import { DishTile } from "./DishRow";
 import { Genie } from "./Genie";
 import { STATUS_TEXT } from "./OrderTrack";
 import { LoadingCards, RestaurantCard } from "./RestaurantCard";
-import { allergenName, DIET_NAMES, LoadFailed, page, PhotoNote, primaryButton, quietButton, Rail, rupees, useAgain, VoiceEqualizer } from "./ui";
+import { allergenName, DIET_NAMES, LoadFailed, page, primaryButton, quietButton, Rail, rupees, useAgain, VoiceEqualizer } from "./ui";
 
 /** Filters that a tap on the home page sets in the restaurant list. */
 export type BrowseStart = Partial<
@@ -107,19 +107,20 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
   );
 
   return (
-    <form role="search" onSubmit={submit} className="relative mt-5 max-w-2xl">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex gap-1 rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md">
+    <form role="search" onSubmit={submit} className="relative mt-4 max-w-2xl sm:mt-5">
+      <div className="mb-2 flex flex-nowrap items-center justify-between gap-2">
+        <div className="inline-flex shrink-0 gap-1 rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md">
           {tab("ask", "Ask Genie", MessageSquare)}
-          {tab("search", "Search menus", Search)}
+          {tab("search", "Search", Search)}
         </div>
         <button
           type="button"
           onClick={() => onAskGenie("What's popular and safe for me right now?")}
-          className="inline-flex min-h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-stone-100 backdrop-blur-md hover:border-emerald-400/50 hover:bg-white/12"
+          className="glass-pill inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold text-stone-100 hover:border-emerald-400/50 hover:bg-white/12"
         >
           <VoiceEqualizer active compact />
-          <span>Voice: Aoede</span>
+          <span className="hidden min-[360px]:inline">Voice: Aoede</span>
+          <span className="min-[360px]:hidden">Aoede</span>
         </button>
       </div>
       <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.09] p-1.5 shadow-[0_16px_44px_-12px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-xl focus-within:border-orange-400/70 focus-within:bg-white/[0.12]">
@@ -132,8 +133,8 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
           maxLength={asking ? 2000 : 100}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={asking ? "Ask for veg dinner under ₹350, or spicy biryani…" : "Search dosa, biryani, or a restaurant…"}
-          className="min-h-12 min-w-0 flex-1 bg-transparent px-1.5 text-base text-white !shadow-none !outline-none placeholder:text-stone-300/80 sm:text-[1.05rem]"
+          placeholder={asking ? "Ask for veg dinner, dosa, biryani…" : "Search dosa, biryani, or a restaurant…"}
+          className="min-h-12 min-w-0 flex-1 bg-transparent px-1.5 text-base text-white !shadow-none !outline-none placeholder:text-stone-300/85 sm:text-[1.05rem]"
         />
         <button
           type="submit"
@@ -235,16 +236,15 @@ export function HomePanel(props: HomePanelProps) {
 
   return (
     <div>
-      {/* Compact Dark Obsidian Editorial Hero with curated Indian food photography softly gradient-masked on the right */}
-      <section aria-labelledby="home-title" className="relative overflow-hidden bg-obsidian text-white">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 hidden w-[56%] lg:block">
-          <DishPic name={heroPhoto} big now className="h-full w-full opacity-65" />
-          <div className="absolute inset-0 bg-linear-to-r from-obsidian via-obsidian/75 to-transparent" />
-          <div className="absolute inset-0 bg-linear-to-t from-obsidian via-transparent to-obsidian/35" />
+      {/* Compact Dark Obsidian Editorial Hero with atmospheric glow & curated food photography */}
+      <section aria-labelledby="home-title" className="obsidian-glow relative overflow-hidden bg-obsidian text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[56%]">
+          <DishPic name={heroPhoto} big now className="h-full w-full opacity-25 lg:opacity-65" />
+          <div className="absolute inset-0 bg-linear-to-r from-obsidian via-obsidian/78 to-obsidian/35 lg:to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-t from-obsidian via-transparent to-obsidian/45" />
         </div>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-linear-to-b from-obsidian/40 via-transparent to-obsidian/90 lg:hidden" />
 
-        <div className={`${page} relative pt-6 pb-8 lg:pt-9 lg:pb-10`}>
+        <div className={`${page} relative pt-5 pb-6 sm:pt-6 sm:pb-8 lg:pt-9 lg:pb-10`}>
           <div className="max-w-2xl min-w-0">
             <button
               type="button"
@@ -291,19 +291,31 @@ export function HomePanel(props: HomePanelProps) {
 
             <AskBox onAskGenie={onAskGenie} onBrowse={onBrowse} />
 
-            <ul aria-label="Things to ask Genie" className="mt-3.5 flex flex-wrap gap-2">
+            <ul aria-label="Things to ask Genie" className="mt-3 flex flex-wrap gap-2 sm:mt-3.5">
               {HERO_INTENTS.map((ask) => (
                 <li key={ask}>
                   <button
                     type="button"
                     onClick={() => onAskGenie(ask)}
-                    className="min-h-9 rounded-full border border-white/15 bg-white/[0.08] px-3.5 py-1.5 text-left text-xs font-semibold text-stone-100 backdrop-blur-md hover:border-orange-300/60 hover:bg-white/15 sm:text-sm"
+                    className="glass-pill min-h-9 rounded-full px-3.5 py-1.5 text-left text-xs font-semibold text-stone-100 hover:border-orange-300/60 hover:bg-white/15 sm:text-sm"
                   >
                     {ask}
                   </button>
                 </li>
               ))}
             </ul>
+
+            <p className="num mt-4 hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-stone-300 sm:flex">
+              <span>6 Indian cities</span>
+              <span aria-hidden="true" className="text-stone-400">·</span>
+              <span>120 restaurants</span>
+              <span aria-hidden="true" className="text-stone-400">·</span>
+              <span>3,000 dishes</span>
+              <span aria-hidden="true" className="text-stone-400">·</span>
+              <span>8 MCP tools</span>
+              <span aria-hidden="true" className="text-stone-400">·</span>
+              <span className="text-emerald-300">Code-verified safety</span>
+            </p>
           </div>
         </div>
       </section>
@@ -466,12 +478,6 @@ export function HomePanel(props: HomePanelProps) {
             Connect an assistant
           </button>
         </section>
-        <div>
-          <p className="text-sm text-soft">Twiggy Genie is a contest demo. Restaurants, prices, and deliveries use sample data; nobody is charged.</p>
-          <div className="-mt-8">
-            <PhotoNote />
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -501,6 +501,25 @@ export function ConnectPanel() {
               Nothing is ordered until you say yes, and the order shows up here too.
             </p>
           </div>
+
+          <div className="mnc-shadow-sm rounded-2xl border border-line bg-white p-5">
+            <p className="micro-label text-muted">Enforced in Server Code</p>
+            <ul className="mt-3 space-y-2.5 text-sm text-ink">
+              {[
+                "Per-user bearer token isolation on every tool call",
+                "Diet & allergen filtering before dishes ever reach the AI",
+                "Unexpired confirmation_id required before place_order",
+                "Two confirmations required above ₹2,000 or usual budget",
+              ].map((rule) => (
+                <li key={rule} className="flex items-start gap-2.5">
+                  <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-jain-bg text-jain">
+                    <Check className="h-3 w-3" strokeWidth={3} />
+                  </span>
+                  <span className="leading-snug">{rule}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 

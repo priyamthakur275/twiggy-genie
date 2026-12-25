@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ORDER_PENDING_TEXT, placeOrderProblem } from "@twiggy/shared";
-import { MapPin, Minus, Plus, Trash2 } from "lucide-react";
+import { MapPin, Minus, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import {
   api,
   ApiError,
@@ -156,13 +156,23 @@ export function CartPanel({
 
   const waiting = secondStep ?? preview;
   const stepper = "flex h-8 w-8 items-center justify-center rounded-lg text-ink hover:bg-steel aria-disabled:opacity-50";
+  const verified = cart.safety_receipt.eligible && !cart.over_budget && !cart.requires_high_value_approval;
 
   return (
-    <section aria-label="Your cart" className="slip px-5 pt-5">
+    <section aria-label="Your cart" className="mnc-card rounded-2xl border border-black/[0.08] bg-white">
+      <div className={`flex items-center justify-between gap-2 rounded-t-2xl border-b px-5 py-2 text-xs font-bold ${verified ? "border-emerald-200 bg-jain-bg text-jain" : "border-red-200 bg-red-50 text-red-900"}`}>
+        <span className="inline-flex items-center gap-1.5">
+          <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          {!cart.safety_receipt.eligible ? "Needs attention" : verified ? "Verified safe" : "Needs two confirmations"}
+        </span>
+        <span className="num font-semibold">{cart.item_count} {cart.item_count === 1 ? "item" : "items"}</span>
+      </div>
+      <div className="px-5 pt-4 pb-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="sign text-xl text-ink">{cart.restaurant?.name}</h2>
-          <p className="num mt-0.5 text-sm text-soft">
+          <p className="micro-label text-muted">Order summary</p>
+          <h2 className="sign mt-0.5 text-xl text-ink">{cart.restaurant?.name}</h2>
+          <p className="num mt-0.5 text-xs text-soft">
             {cart.eta_minutes ? `Arrives in about ${cart.eta_minutes} min` : cart.restaurant?.cuisine}
           </p>
         </div>
@@ -209,11 +219,24 @@ export function CartPanel({
         ))}
       </ul>
 
-      <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
+      <dl className="num mt-3 space-y-1.5 border-t border-dashed border-line pt-3 text-xs text-soft">
+        <div className="flex justify-between">
+          <dt>Item total</dt>
+          <dd className="font-semibold text-ink">{rupees(cart.subtotal)}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt>Delivery fee</dt>
+          <dd className="font-semibold text-rating">{cart.delivery_fee === 0 ? "₹0" : rupees(cart.delivery_fee)}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt>Taxes &amp; charges</dt>
+          <dd className="font-semibold text-rating">{cart.tax_amount === 0 ? "₹0" : rupees(cart.tax_amount)}</dd>
+        </div>
+      </dl>
+      <div className="mt-2.5 flex items-baseline justify-between border-t border-dashed border-line pt-2.5">
         <span className="text-sm font-semibold text-ink">To pay</span>
         <strong className="sign num text-2xl text-ink">{rupees(cart.total_amount)}</strong>
       </div>
-      <p className="text-xs text-soft">No delivery fee or tax added.</p>
       <BudgetBar order={cart} />
       <p className="mt-3 flex gap-2 text-sm text-soft">
         <MapPin aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
@@ -228,7 +251,7 @@ export function CartPanel({
         Allergies are checked against listed ingredients. If an allergy is severe, confirm with the restaurant too.
       </p>
 
-      <div className="sticky bottom-[calc(6.75rem+env(safe-area-inset-bottom))] mt-3 space-y-2 rounded-b-2xl bg-white pt-2 lg:bottom-0 lg:-mb-5 lg:pb-5">
+      <div className="sticky bottom-[calc(6.75rem+env(safe-area-inset-bottom))] mt-3 space-y-2 rounded-b-2xl bg-white pt-2 pb-1 lg:bottom-0">
         {!secondStep && <TwoYeses order={preview ?? cart} />}
         {error && <Notice tone="error">{error}</Notice>}
         {secondStep && (
@@ -270,6 +293,7 @@ export function CartPanel({
             {busy ? "Checking…" : "Review order"}
           </button>
         )}
+      </div>
       </div>
     </section>
   );

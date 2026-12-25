@@ -134,27 +134,39 @@ export function OrdersPanel({
           </h3>
           <ul className="mt-3 space-y-5">
             {moving.map((order) => (
-              <li key={order.order_id} className="mnc-card rounded-2xl border border-line bg-white p-5 sm:p-6">
-                <OrderHead order={order} />
-                <div className="mt-5 border-t border-line pt-5">
-                  <OrderTrack order={order} />
+              <li key={order.order_id} className="mnc-card overflow-hidden rounded-2xl border border-line bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-obsidian px-5 py-2.5 text-white">
+                  <span className="micro-label inline-flex items-center gap-2 text-emerald-300">
+                    <span aria-hidden="true" className="pulse-live h-2 w-2 rounded-full bg-emerald-400" />
+                    Live tracking · SSE
+                  </span>
+                  <span className="num flex items-center gap-2 text-xs text-stone-200">
+                    <code className="rounded bg-white/10 px-2 py-0.5 font-mono font-semibold text-white">{order.order_id}</code>
+                    <span className="hidden sm:inline">~{order.eta_minutes} min est.</span>
+                  </span>
                 </div>
-                <p className="num mt-4 text-xs text-soft">
-                  Simulated demo lifecycle — a real delivery to {order.delivery_address} would take about {order.eta_minutes} min.
-                </p>
-                <div className="mt-3 flex items-start justify-between gap-4 border-t border-line pt-3">
-                  <div className="min-w-0 flex-1">
-                    <Bill order={order} />
+                <div className="p-5 sm:p-6">
+                  <OrderHead order={order} />
+                  <div className="mt-5 border-t border-dashed border-line pt-5">
+                    <OrderTrack order={order} />
                   </div>
-                  {order.cancellable && (
-                    <button
-                      type="button"
-                      onClick={() => openCancel(order)}
-                      className="min-h-10 shrink-0 rounded-xl border border-red-200 bg-white px-4 text-sm font-semibold text-chilli hover:border-chilli hover:bg-red-50"
-                    >
-                      Cancel order
-                    </button>
-                  )}
+                  <p className="num mt-4 text-xs text-soft">
+                    Simulated demo lifecycle — a real delivery to {order.delivery_address} would take about {order.eta_minutes} min.
+                  </p>
+                  <div className="mt-3 flex items-start justify-between gap-4 border-t border-dashed border-line pt-3">
+                    <div className="min-w-0 flex-1">
+                      <Bill order={order} />
+                    </div>
+                    {order.cancellable && (
+                      <button
+                        type="button"
+                        onClick={() => openCancel(order)}
+                        className="min-h-10 shrink-0 rounded-xl border border-red-200 bg-white px-4 text-sm font-semibold text-chilli hover:border-chilli hover:bg-red-50"
+                      >
+                        Cancel order
+                      </button>
+                    )}
+                  </div>
                 </div>
               </li>
             ))}

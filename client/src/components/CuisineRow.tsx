@@ -19,9 +19,9 @@ export function CuisineRow({ counts, selected, onPick }: CuisineRowProps) {
             type="button"
             aria-pressed={selected === undefined ? undefined : selected === c}
             onClick={() => onPick(c)}
-            className={`card flex flex-col items-center rounded-2xl px-1.5 pt-2 pb-2 text-center ${
+            className={`card mnc-shadow-sm flex flex-col items-center rounded-2xl border px-1.5 pt-2 pb-2 text-center ${
               small ? "w-22 sm:w-26" : "w-26 sm:w-32"
-            } ${selected === c ? "bg-leaf-pale ring-1 ring-leaf/30" : "hover:bg-white"}`}
+            } ${selected === c ? "border-leaf bg-leaf-pale ring-1 ring-leaf/30" : "border-black/[0.06] bg-white hover:border-stone-300"}`}
           >
             <span
               className={`block overflow-hidden rounded-full border-2 ${
