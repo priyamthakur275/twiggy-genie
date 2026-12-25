@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { Check, Copy, Eye, EyeOff } from "lucide-react";
-import { api, ApiError, type McpToken } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { Activity, AlertTriangle, Check, Copy, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { api, ApiError, type McpToken, type McpVerifyResult } from "../api";
 import { chip, Notice, primaryButton, quietButton } from "./ui";
 
 const KINDS = {
@@ -23,8 +23,45 @@ const TOOLS: Array<[name: string, does: string, kind: keyof typeof KINDS]> = [
   ["cancel_order", "Cancels an order while that is still possible", "order"],
 ];
 
+const EXPECTED_TOOLS = TOOLS.map(([name]) => name);
+const PLACEHOLDER_TOKEN = "<YOUR_TOKEN>";
 const CLIENTS = ["Claude Desktop", "Cursor", "Another assistant"] as const;
 const EXPIRY_OPTIONS = [1, 7, 30] as const;
+
+function copyLabelFor(client: (typeof CLIENTS)[number], withRealToken: boolean) {
+  const base =
+    client === "Another assistant" ? "Copy setup details" : `Copy ${client} config`;
+  return withRealToken ? `${base} (with token)` : base;
+}
+
+function legacyCopy(text: string): boolean {
+  const previous = document.activeElement as HTMLElement | null;
+  const field = Object.assign(document.createElement("textarea"), { value: text });
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
+  document.body.append(field);
+  field.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    field.remove();
+    previous?.focus({ preventScroll: true });
+  }
+}
+
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to legacy synchronous copy for restricted contexts.
+  }
+  return legacyCopy(text);
+}
 
 function setupFor(client: (typeof CLIENTS)[number], url: string, token: string) {
   const header = `Bearer ${token}`;
@@ -56,12 +93,28 @@ export function ConnectPanel() {
   const [days, setDays] = useState<(typeof EXPIRY_OPTIONS)[number]>(7);
   const [token, setToken] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [urlCopied, setUrlCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const [configCopied, setConfigCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const [urlNotice, setUrlNotice] = useState("");
+  const [configNotice, setConfigNotice] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [verification, setVerification] = useState<McpVerifyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tokens, setTokens] = useState<McpToken[]>([]);
+  const urlTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const configTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAnnounced = useRef("");
+
   useEffect(() => {
     api.listMcpTokens().then((r) => setTokens(r.tokens), () => {});
   }, [token]);
+
+  useEffect(() => {
+    return () => {
+      if (urlTimer.current) clearTimeout(urlTimer.current);
+      if (configTimer.current) clearTimeout(configTimer.current);
+    };
+  }, []);
 
   async function cancelToken(id: string) {
     setError(null);
@@ -73,28 +126,80 @@ export function ConnectPanel() {
   }
 
   const url = `${window.location.origin}/mcp`;
-  // Hidden until asked for, so the token does not end up in a screenshot.
-  const shownToken = token ? (visible ? token : "••••••••••••") : "YOUR_TOKEN";
+  const useRealToken = Boolean(token && visible);
+  // Always keep a safe <YOUR_TOKEN> placeholder unless the user explicitly clicks Reveal token.
+  const shownToken = useRealToken ? token! : PLACEHOLDER_TOKEN;
+
+  function announceCopy(target: "url" | "config", ok: boolean) {
+    const base = ok ? "Copied" : "Copy failed";
+    // Append a no-break space when repeating so VoiceOver re-announces the status.
+    const message = base === lastAnnounced.current ? `${base}\u00A0` : base;
+    lastAnnounced.current = message;
+    if (target === "url") {
+      if (urlTimer.current) clearTimeout(urlTimer.current);
+      setUrlCopied(ok ? "copied" : "failed");
+      setUrlNotice(message);
+      urlTimer.current = setTimeout(() => {
+        setUrlCopied("idle");
+        setUrlNotice("");
+      }, 2500);
+    } else {
+      if (configTimer.current) clearTimeout(configTimer.current);
+      setConfigCopied(ok ? "copied" : "failed");
+      setConfigNotice(message);
+      configTimer.current = setTimeout(() => {
+        setConfigCopied("idle");
+        setConfigNotice("");
+      }, 2500);
+    }
+  }
 
   async function createToken() {
     setError(null);
     try {
       setToken((await api.createMcpToken("Web app MCP token", days)).token);
-      setCopied(false);
+      setVisible(false);
+      setConfigCopied("idle");
+      setConfigNotice("");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The token was not created. Try again.");
     }
   }
 
-  async function copy() {
+  async function copyUrl() {
+    setError(null);
+    const ok = await writeClipboard(url);
+    announceCopy("url", ok);
+    if (!ok) setError("Your browser blocked copying. Select the MCP URL and copy it yourself.");
+  }
+
+  async function copyConfig() {
+    setError(null);
+    const ok = await writeClipboard(setupFor(client, url, shownToken));
+    announceCopy("config", ok);
+    if (!ok) setError("Your browser blocked copying. Select the text and copy it yourself.");
+  }
+
+  async function verifyEndpoint() {
+    setVerifying(true);
     try {
-      await navigator.clipboard.writeText(setupFor(client, url, token ?? "YOUR_TOKEN"));
-      setCopied(true);
+      setVerification(await api.verifyMcp());
     } catch {
-      setVisible(true);
-      setError("Your browser blocked copying. Select the text and copy it yourself.");
+      setVerification({
+        ok: false,
+        status: 0,
+        latency_ms: 0,
+        tools: [],
+        error: "Could not reach /mcp right now.",
+      });
+    } finally {
+      setVerifying(false);
     }
   }
+
+  const verifiedTools = new Set(verification?.ok ? verification.tools : []);
+  const missingTools = verification?.ok ? EXPECTED_TOOLS.filter((t) => !verifiedTools.has(t)) : [];
+  const allVerified = Boolean(verification?.ok && missingTools.length === 0 && verification.tools.length === EXPECTED_TOOLS.length);
 
   const step = "sign flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-turmeric text-xl";
   return (
@@ -106,10 +211,66 @@ export function ConnectPanel() {
         Twiggy is an MCP server. Claude, Cursor and other assistants can use it with your account. They get the same menus, cart and safety checks as Genie.
       </p>
 
-      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-white px-4 py-3">
-        <span className="font-semibold">Address</span>
-        <code className="min-w-0 flex-1 break-all">{url}</code>
-        <span className="text-soft">Streamable HTTP, with your own token</span>
+      <div className="mt-5 space-y-3 rounded-2xl border border-line bg-white p-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="font-semibold">MCP URL</span>
+          <code id="mcp-endpoint-url" className="min-w-0 flex-1 break-all font-medium">
+            {url}
+          </code>
+          <span className="text-[0.95rem] text-soft">Streamable HTTP, bearer token auth</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => void copyUrl()} className={quietButton}>
+            {urlCopied === "copied" ? <Check aria-hidden="true" className="h-4 w-4 text-veg" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+            Copy MCP URL
+          </button>
+          <span role="status" className={`min-w-0 text-[0.95rem] font-semibold ${urlCopied === "failed" ? "text-chilli" : "text-veg"}`}>
+            {urlNotice}
+          </span>
+          <button
+            type="button"
+            onClick={() => void verifyEndpoint()}
+            disabled={verifying}
+            className={`${primaryButton} sm:ml-auto`}
+          >
+            {verifying ? (
+              <LoaderCircle aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+            ) : (
+              <Activity aria-hidden="true" className="h-4 w-4" />
+            )}
+            {verifying ? "Checking /mcp…" : "Verify /mcp endpoint"}
+          </button>
+        </div>
+        {verification && (
+          <div
+            role={verification.ok && missingTools.length === 0 ? "status" : "alert"}
+            className={`rounded-xl border-l-4 px-3.5 py-2.5 text-[0.95rem] ${
+              allVerified
+                ? "border-veg bg-leaf-pale/60 text-ink"
+                : "border-chilli bg-red-50 text-red-950"
+            }`}
+          >
+            {allVerified ? (
+              <p className="num flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-veg">
+                  <Check aria-hidden="true" className="h-4 w-4" strokeWidth={3} />
+                  /mcp reachable — {verification.tools.length} of {EXPECTED_TOOLS.length} tools verified
+                </span>
+                <span className="font-normal text-soft">HTTP {verification.status} in {verification.latency_ms} ms</span>
+              </p>
+            ) : verification.ok ? (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-chilli" />
+                Found {verification.tools.length} tools; missing: {missingTools.join(", ")}.
+              </p>
+            ) : (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-chilli" />
+                {verification.error ?? "Could not verify /mcp endpoint."}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <ol className="mt-8 space-y-9">
@@ -160,7 +321,8 @@ export function ConnectPanel() {
                   aria-pressed={client === name}
                   onClick={() => {
                     setClient(name);
-                    setCopied(false);
+                    setConfigCopied("idle");
+                    setConfigNotice("");
                   }}
                   className={chip(client === name)}
                 >
@@ -173,15 +335,23 @@ export function ConnectPanel() {
             <pre tabIndex={0} aria-label={`Setup for ${client}`} className="mt-3 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-white">
               {setupFor(client, url, shownToken)}
             </pre>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => void copy()} className={quietButton}>
-                {copied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
-                {copied ? "Copied" : token ? "Copy with my token" : "Copy"}
+            {token && !visible && (
+              <p className="mt-2 text-[0.95rem] text-soft">
+                Token is hidden. Copy uses <code>{PLACEHOLDER_TOKEN}</code> unless you click Reveal token.
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => void copyConfig()} className={quietButton}>
+                {configCopied === "copied" ? <Check aria-hidden="true" className="h-4 w-4 text-veg" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+                {copyLabelFor(client, useRealToken)}
               </button>
+              <span role="status" className={`min-w-0 text-[0.95rem] font-semibold ${configCopied === "failed" ? "text-chilli" : "text-veg"}`}>
+                {configNotice}
+              </span>
               {token && (
                 <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)} className={quietButton}>
                   {visible ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
-                  {visible ? "Hide token" : "Show token"}
+                  {visible ? "Hide token" : "Reveal token"}
                 </button>
               )}
             </div>
@@ -231,7 +401,15 @@ export function ConnectPanel() {
         {TOOLS.map(([name, does, kind]) => (
           <div key={name} className="rounded-xl border border-line bg-white px-4 py-3.5">
             <dt className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <code className="font-bold">{name}</code>
+              <span className="inline-flex items-center gap-1.5">
+                <code className="font-bold">{name}</code>
+                {verifiedTools.has(name) && (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-leaf-pale px-1.5 text-xs leading-5 font-semibold text-leaf">
+                    <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
+                    Live
+                  </span>
+                )}
+              </span>
               <span className={`rounded-md px-2 text-sm leading-6 font-semibold ${KINDS[kind][1]}`}>{KINDS[kind][0]}</span>
             </dt>
             <dd className="mt-1 text-soft">{does}</dd>

@@ -219,6 +219,14 @@ export interface McpToken {
   expires_at: string | null;
 }
 
+export interface McpVerifyResult {
+  ok: boolean;
+  status: number;
+  latency_ms: number;
+  tools: string[];
+  error?: string;
+}
+
 export interface ToolTraceItem {
   id: string;
   name: string;
@@ -407,6 +415,58 @@ export const api = {
   listMcpTokens: () => apiFetch<{ tokens: McpToken[] }>("/api/auth/tokens"),
 
   cancelMcpToken: (id: string) => apiFetch<{ tokens: McpToken[] }>(`/api/auth/tokens/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  verifyMcp: async (): Promise<McpVerifyResult> => {
+    const started = performance.now();
+    const token = getStoredToken();
+    const res = await fetch("/mcp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/list",
+        params: {},
+      }),
+    });
+    const latency_ms = Math.round(performance.now() - started);
+    noteStatus(res.status);
+    const raw = await res.text();
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        latency_ms,
+        tools: [],
+        error: `Endpoint returned HTTP ${res.status}.`,
+      };
+    }
+    let payload: { result?: { tools?: Array<{ name?: string }> }; error?: { message?: string } } = {};
+    const dataLine = raw.split(/\r?\n/).find((line) => line.startsWith("data:"));
+    const jsonText = dataLine ? dataLine.slice(5).trim() : raw;
+    try {
+      payload = jsonText ? JSON.parse(jsonText) : {};
+    } catch {
+      return { ok: false, status: res.status, latency_ms, tools: [], error: "Invalid MCP response format." };
+    }
+    if (payload.error) {
+      return {
+        ok: false,
+        status: res.status,
+        latency_ms,
+        tools: [],
+        error: payload.error.message ?? "MCP server returned an error.",
+      };
+    }
+    const tools = (payload.result?.tools ?? [])
+      .map((t) => t.name)
+      .filter((n): n is string => typeof n === "string");
+    return { ok: true, status: res.status, latency_ms, tools };
+  },
 
   getCart: () => apiFetch<CartData>("/api/cart"),
 

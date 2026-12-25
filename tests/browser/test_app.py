@@ -791,3 +791,87 @@ def test_the_cuisine_filter_and_the_pictures_agree(person):
     p.page.wait_for_function("document.querySelectorAll('main li.card').length && [...document.querySelectorAll('main li.card')].every(c => c.innerText.includes('Desserts:'))")
     assert p.page.locator("ul[aria-label=Cuisines] button[aria-pressed=true]").inner_text().strip() == "Desserts"
 
+
+# --- Quick-filter strip, concise order preview bubble, and Connect copy/verify controls ---
+
+
+@pytest.mark.parametrize("width", [375, 1440])
+def test_home_quick_filters_open_browse_without_overflow(person, width):
+    p = person(width, "veg", ("peanut",), "Bengaluru")
+    p.go("home")
+    strip = p.page.locator("ul[aria-label='Quick filters']")
+    strip.wait_for()
+    assert strip.locator("button").all_inner_texts() == [
+        "Open now",
+        "Top rated 4.3+",
+        "Under ₹200",
+        "Fastest delivery",
+    ]
+    assert p.page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+
+    strip.get_by_role("button", name="Open now").click()
+    p.page.wait_for_selector("#browse-title")
+    assert p.page.locator("button:has-text('Open now')").get_attribute("aria-pressed") == "true"
+
+    p.go("home")
+    p.page.locator("ul[aria-label='Quick filters']").get_by_role("button", name="Top rated 4.3+").click()
+    p.page.wait_for_selector("#browse-title")
+    assert p.page.get_by_label("Any rating").input_value() == "4.3"
+
+    p.go("home")
+    p.page.locator("ul[aria-label='Quick filters']").get_by_role("button", name="Under ₹200").click()
+    p.page.wait_for_selector("#browse-title")
+    assert p.page.get_by_label("Any price").input_value() == "200"
+
+    p.go("home")
+    p.page.locator("ul[aria-label='Quick filters']").get_by_role("button", name="Fastest delivery").click()
+    p.page.wait_for_selector("#browse-title")
+    assert p.page.get_by_label("Sort restaurants").input_value() == "time"
+
+
+def test_genie_preview_bubble_stays_concise_above_summary_card(person):
+    p = person(1440, "veg", ("peanut",), "Bengaluru", 1500)
+    dish, card = genie_summary(p, 2)
+    reply_article = p.page.locator("article[aria-label='Genie']").last
+    bubble = reply_article.locator("div.max-w-\\[44rem\\]").inner_text()
+    assert "Here is your order summary below" in bubble
+    assert dish["name"] not in bubble
+    assert "2 ×" not in bubble
+    assert "2 ×" in card.inner_text()
+
+
+def test_connect_copy_and_verify_controls(person):
+    p = person(1440)
+    # Stub clipboard so copy behavior is deterministic across headless engines.
+    p.page.evaluate(
+        "() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copied.push(t); } } }); }"
+    )
+    p.go("connect")
+    p.page.get_by_role("button", name="Copy MCP URL").click()
+    p.page.wait_for_function("window.__copied.length === 1")
+    assert p.page.evaluate("window.__copied[0]") == f"{BASE}/mcp"
+
+    # Default config copy uses safe placeholder.
+    p.page.get_by_role("button", name="Copy Claude Desktop config").click()
+    p.page.wait_for_function("window.__copied.length === 2")
+    assert "<YOUR_TOKEN>" in p.page.evaluate("window.__copied[1]")
+
+    # Even after creating a token, preview & copy still use <YOUR_TOKEN> until Reveal token is clicked.
+    p.page.get_by_role("button", name="Create a token").click()
+    p.page.wait_for_selector("button:has-text('Reveal token')")
+    assert "<YOUR_TOKEN>" in p.page.locator("pre[aria-label='Setup for Claude Desktop']").inner_text()
+    p.page.get_by_role("button", name="Copy Claude Desktop config").click()
+    p.page.wait_for_function("window.__copied.length === 3")
+    copied_hidden = p.page.evaluate("window.__copied[2]")
+    assert "<YOUR_TOKEN>" in copied_hidden and "twg_" not in copied_hidden
+
+    # Verify /mcp endpoint pings the real server and confirms all 8 tools.
+    p.page.get_by_role("button", name="Verify /mcp endpoint").click()
+    p.page.wait_for_selector("text=/mcp reachable — 8 of 8 tools verified")
+    assert p.page.locator("dl").get_by_text("Live", exact=True).count() == 8
+
+    # Clean up the created token.
+    p.page.locator("ul[aria-label='Your tokens'] li").first.get_by_role("button").click()
+    p.page.wait_for_function("document.querySelectorAll(\"ul[aria-label='Your tokens'] li\").length === 0")
+
+
