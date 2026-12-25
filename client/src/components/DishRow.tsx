@@ -22,7 +22,7 @@ interface DishProps {
 const allergyLine = (dish: DishData) =>
   dish.allergens.length > 0 ? `Contains ${dish.allergens.map(allergenName).join(", ")}` : "No listed allergens";
 
-function Facts({ dish }: { dish: DishData }) {
+function Facts({ dish, showJain = true }: { dish: DishData; showJain?: boolean }) {
   return (
     <div className="num flex flex-wrap items-center gap-1.5 text-xs text-soft">
       <span className="inline-flex items-center gap-1 rounded-md bg-steel px-2 py-0.5 font-semibold text-ink">
@@ -37,7 +37,7 @@ function Facts({ dish }: { dish: DishData }) {
       <span className="inline-flex items-center gap-1 rounded-md bg-steel px-2 py-0.5 font-medium">
         <Spice level={dish.spice_level} />
       </span>
-      {dish.jain_friendly && (
+      {showJain && dish.jain_friendly && (
         <span className="rounded-md bg-jain-bg px-2 py-0.5 font-bold text-jain">Jain</span>
       )}
     </div>
@@ -61,7 +61,7 @@ export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listNa
         {restaurantName && <p className="text-sm text-soft">{restaurantName}</p>}
         <p className="num mt-1 text-base font-extrabold text-ink">{rupees(dish.price)}</p>
         <div className="mt-2">
-          <Facts dish={dish} />
+          <Facts dish={dish} showJain={false} />
         </div>
         <p className="mt-1.5 text-xs text-soft">{allergyLine(dish)}</p>
       </div>

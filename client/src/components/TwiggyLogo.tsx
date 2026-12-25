@@ -51,7 +51,7 @@ export function TwiggyLogo({ tone = "light", compact = false, className = "" }: 
         </span>
         {!compact && (
           <span
-            className={`rounded-md px-1.5 py-[0.18rem] text-[10px] leading-none font-bold tracking-[0.08em] uppercase ${
+            className={`hidden rounded-md px-1.5 py-[0.18rem] text-[10px] leading-none font-bold tracking-[0.08em] uppercase min-[360px]:inline-block ${
               dark ? "bg-white/15 text-stone-200" : "bg-[#F1F3F6] text-[#475569]"
             }`}
           >

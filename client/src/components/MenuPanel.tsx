@@ -117,9 +117,9 @@ export function MenuPanel(props: MenuPanelProps) {
         ) : (
           <div key="loading" role="status" className="working mt-2 space-y-4">
             <span className="sr-only">Opening the menu…</span>
-            <div className="h-52 rounded-2xl bg-steel" />
+            <div className="shimmer h-52 rounded-2xl" />
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-28 rounded-2xl bg-steel" />
+              <div key={i} className="shimmer h-28 rounded-2xl" />
             ))}
           </div>
         )}
@@ -189,7 +189,7 @@ export function MenuPanel(props: MenuPanelProps) {
       )}
 
       {/* Sticky frosted white search and diet filter bar on desktop and mobile */}
-      <div className="sticky top-16 z-10 -mx-4 mt-4 flex flex-col gap-2 border-b border-line bg-white/[0.94] px-4 py-2 backdrop-blur-md sm:mx-0 sm:rounded-t-xl sm:px-3 lg:flex-row lg:items-center">
+      <div className="sticky top-16 z-20 -mx-4 mt-4 flex flex-col gap-2 border-b border-line bg-white px-4 py-2.5 shadow-2xs sm:mx-0 sm:rounded-t-xl sm:px-3 lg:z-10 lg:flex-row lg:items-center">
         <p className="truncate text-sm font-extrabold text-ink lg:hidden">{restaurant.name}</p>
         <div className="flex flex-col gap-2 lg:flex-1 lg:flex-row lg:items-center">
           <label className="relative block lg:w-64 lg:shrink-0">

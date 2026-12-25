@@ -61,7 +61,7 @@ export function ProfileFields({
         </div>
         <p className="mt-1.5 text-[0.95rem] text-soft">Dishes that list these can never be added to your cart.</p>
       </fieldset>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block font-semibold">City</span>
           <select

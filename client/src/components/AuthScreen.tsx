@@ -106,13 +106,13 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
       <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} flex-col justify-between gap-10 bg-charcoal px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
         <TwiggyLogo tone="dark" />
         <div>
-          <h1 className="sign max-w-[13ch] text-[clamp(2.4rem,5.4vw,4.25rem)] text-white">
+          <h1 className="sign max-w-[13ch] text-[clamp(2rem,5.4vw,4.25rem)] text-white">
             Say what you feel like eating.
           </h1>
           <ul className="mt-5 max-w-[46ch] space-y-2.5 text-sm text-stone-300 sm:text-base">
             {[
               "Diet, allergies, and budget verified in backend code",
-              "Real dataset dishes across 8 Indian cities with live tracking",
+              "Real dataset dishes across 6 Indian cities with live tracking",
               "Nothing is placed until you review the bill and say yes",
             ].map((point) => (
               <li key={point} className="flex items-start gap-2.5">
@@ -210,7 +210,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
 
           {!signingUp && (
             <div className="mt-8 border-t border-line pt-6">
-              <p className="text-sm text-soft">Just exploring? Start a private 24-hour guest session with no sign-up.</p>
+              <p className="text-sm font-medium text-soft">No sign-up · Instant private 24-hour guest session</p>
               <div className="mt-3">{demoButton}</div>
             </div>
           )}

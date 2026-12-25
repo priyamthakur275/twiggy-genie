@@ -3,6 +3,7 @@ import { Eye, EyeOff, KeyRound, LogOut, Plug, X } from "lucide-react";
 import { isGuestEmail, type PublicProfile, type PublicUser } from "@twiggy/shared";
 import { api, ApiError } from "../api";
 import { ProfileFields, toFoodProfile } from "./ProfileFields";
+import { TwiggyMark } from "./TwiggyLogo";
 import { field, Notice, primaryButton, quietButton } from "./ui";
 
 interface ProfileDialogProps {
@@ -99,13 +100,16 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
       ref={dialogRef}
       aria-labelledby="profile-dialog-title"
       onClose={onClose}
-      className="m-auto max-h-[92dvh] w-[min(94vw,36rem)] rounded-xl bg-white p-0 text-ink"
+      className="m-auto max-h-[92dvh] w-[min(94vw,36rem)] overflow-y-auto rounded-2xl border border-line bg-white p-0 text-ink"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-6 py-3">
-        <h2 id="profile-dialog-title" className="sign text-2xl">
-          Your food profile
-        </h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-steel">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white/[0.96] px-5 py-3.5 backdrop-blur-md sm:px-6">
+        <div className="flex items-center gap-2.5">
+          <TwiggyMark className="h-7 w-7" />
+          <h2 id="profile-dialog-title" className="sign text-xl sm:text-2xl">
+            Your food profile
+          </h2>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-soft hover:border-line hover:bg-steel hover:text-ink">
           <X aria-hidden="true" className="h-5 w-5" />
         </button>
       </div>
@@ -202,7 +206,7 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
           </p>
         )}
       </div>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-line px-6 py-4">
+      <div className="flex flex-wrap justify-between gap-2 border-t border-line bg-ivory/60 px-5 py-4 sm:px-6">
         <button type="button" onClick={onConnect} className={quietButton}>
           <Plug aria-hidden="true" className="h-4 w-4" />
           Connect an assistant

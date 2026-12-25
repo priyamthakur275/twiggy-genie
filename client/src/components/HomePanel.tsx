@@ -128,7 +128,7 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
         />
         <button
           type="submit"
-          className="min-h-12 shrink-0 rounded-xl bg-leaf px-5 text-base font-bold text-white hover:bg-leaf-dark sm:px-7"
+          className="min-h-12 shrink-0 rounded-xl bg-leaf px-4 text-sm font-bold text-white hover:bg-leaf-dark sm:px-7 sm:text-base"
         >
           {asking ? "Ask" : "Search"}
         </button>
@@ -328,12 +328,12 @@ export function HomePanel(props: HomePanelProps) {
                   </button>
                 ))
               : [0, 1, 2, 3].map((i) => (
-                  <div key={i} aria-hidden="true" className="working overflow-hidden rounded-2xl border border-line bg-white">
-                    <div className="aspect-[16/10] w-full bg-steel" />
+                  <div key={i} aria-hidden="true" className="overflow-hidden rounded-2xl border border-line bg-white">
+                    <div className="shimmer aspect-[16/10] w-full" />
                     <div className="space-y-2 p-3">
-                      <div className="h-4 w-2/3 rounded bg-steel" />
-                      <div className="h-3 w-1/2 rounded bg-steel" />
-                      <div className="h-5 w-12 rounded bg-steel" />
+                      <div className="shimmer h-4 w-2/3 rounded" />
+                      <div className="shimmer h-3 w-1/2 rounded" />
+                      <div className="shimmer h-5 w-12 rounded" />
                     </div>
                   </div>
                 ))}

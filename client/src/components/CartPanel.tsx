@@ -146,9 +146,9 @@ export function CartPanel({
         <p className="mt-2 max-w-[34ch] text-sm text-soft">
           It is empty. Ask Genie for something, or add a dish from any restaurant.
         </p>
-        <div aria-hidden="true" className="mt-5 space-y-4 border-t border-dashed border-line pt-5">
-          <div className="h-3 w-3/4 rounded bg-steel" />
-          <div className="h-3 w-1/2 rounded bg-steel" />
+        <div aria-hidden="true" className="mt-5 space-y-3 border-t border-dashed border-line pt-5">
+          <div className="shimmer h-3 w-3/4 rounded" />
+          <div className="shimmer h-3 w-1/2 rounded" />
         </div>
       </section>
     );

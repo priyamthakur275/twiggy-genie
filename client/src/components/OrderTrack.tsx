@@ -51,7 +51,7 @@ export function OrderTrack({ order }: { order: OrderData }) {
             const done = i <= reached;
             const current = i === reached && order.status !== "DELIVERED";
             return (
-              <li key={status} aria-current={current ? "step" : undefined} className="relative text-center">
+              <li key={status} aria-current={current ? "step" : undefined} className="relative px-0.5 text-center">
                 {i > 0 && (
                   <span aria-hidden="true" className="absolute top-[1.15rem] right-1/2 h-1 w-full bg-line">
                     <span className={`block h-full origin-left bg-rating transition-transform duration-700 ${done ? "" : "scale-x-0"}`} />
@@ -69,7 +69,7 @@ export function OrderTrack({ order }: { order: OrderData }) {
                 >
                   <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
                 </span>
-                <span className={`mt-2 block text-xs leading-tight sm:text-sm ${done ? "font-bold text-ink" : "text-soft"}`}>
+                <span className={`mt-2 block text-[0.62rem] leading-tight sm:text-sm ${done ? "font-bold text-ink" : "text-soft"}`}>
                   {label}
                 </span>
               </li>

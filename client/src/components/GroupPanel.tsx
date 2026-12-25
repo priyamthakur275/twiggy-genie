@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Check, Copy, Minus, Plus, Share2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, Minus, Plus, Share2, Users } from "lucide-react";
 import { api, ApiError, followGroup, type CartData, type GroupData, type MenuData } from "../api";
 import { DishRow } from "./DishRow";
 import { field, Notice, primaryButton, quietButton, rupees } from "./ui";
@@ -18,6 +18,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [leftOut, setLeftOut] = useState<{ names: string[]; cart: CartData } | null>(null);
 
@@ -27,13 +28,26 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
       if (!stop.signal.aborted) setError(problem(err));
     });
     api.getGroupMenu(code).then(setMenu, () => {});
-    return () => stop.abort();
+    return () => {
+      stop.abort();
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    };
   }, [code]);
 
   if (!group) {
     return (
-      <section aria-label="Group order">
-        {error ? <Notice tone="error">{error}</Notice> : <p className="working text-soft">Opening the group order…</p>}
+      <section aria-label="Group order" className="space-y-4">
+        {error ? (
+          <Notice tone="error">{error}</Notice>
+        ) : (
+          <div role="status" className="working space-y-4">
+            <span className="sr-only">Opening the group order…</span>
+            <div className="shimmer h-9 w-64 max-w-full rounded-xl" />
+            <div className="shimmer h-4 w-80 max-w-full rounded-lg" />
+            <div className="shimmer h-32 rounded-2xl" />
+            <div className="shimmer h-48 rounded-2xl" />
+          </div>
+        )}
       </section>
     );
   }
@@ -75,6 +89,8 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2500);
     } catch {
       setError("Copying was blocked. Select the link and copy it yourself.");
     }
@@ -104,26 +120,42 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
       )}
 
       {group.is_host && open && (
-        <div className="mnc-shadow-sm mt-5 rounded-2xl border border-line bg-white p-4 sm:p-5">
-          <label htmlFor="group-link" className="text-base font-bold text-ink">
-            Send this link to your friends
-          </label>
-          <div className="mt-2 flex flex-wrap gap-2 sm:flex-nowrap">
-            <input id="group-link" readOnly value={link} onFocus={(e) => e.target.select()} className={`${field} !w-auto min-w-40 flex-1`} />
-            <button type="button" onClick={() => void copy()} className={`${primaryButton} shrink-0`}>
-              {copied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-            {"share" in navigator && (
-              <button type="button" onClick={() => void share()} className={`${quietButton} shrink-0`}>
-                <Share2 aria-hidden="true" className="h-4 w-4" />
-                Share
-              </button>
-            )}
+        <div className="mnc-card mt-5 overflow-hidden rounded-2xl border border-line bg-white">
+          <div className="flex items-center justify-between gap-2 bg-charcoal px-4 py-2.5 text-white sm:px-5">
+            <span className="inline-flex items-center gap-2 text-xs font-bold tracking-wide uppercase">
+              <Users aria-hidden="true" className="h-3.5 w-3.5 text-orange-300" />
+              Host share link
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[0.68rem] font-semibold text-stone-200">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Live sync
+            </span>
           </div>
-          <p className="mt-2 text-xs text-soft">
-            Friends sign in first and see only first names and dishes. Your diet and allergy rules apply to every dish in this group, without exposing your address, diet, or allergies.
-          </p>
+          <div className="p-4 sm:p-5">
+            <label htmlFor="group-link" className="text-sm font-bold text-ink sm:text-base">
+              Send this link to your friends
+            </label>
+            <div className="mt-2.5 flex flex-wrap gap-2 sm:flex-nowrap">
+              <input id="group-link" readOnly value={link} onFocus={(e) => e.target.select()} className={`${field} !w-auto min-w-0 flex-1 bg-[#F6F7F9] font-mono text-sm`} />
+              <button
+                type="button"
+                onClick={() => void copy()}
+                className={`${copied ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-rating px-4 font-semibold text-white shadow-sm" : primaryButton} shrink-0`}
+              >
+                {copied ? <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.75} /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+                {copied ? "Copied" : "Copy"}
+              </button>
+              {"share" in navigator && (
+                <button type="button" onClick={() => void share()} className={`${quietButton} shrink-0`}>
+                  <Share2 aria-hidden="true" className="h-4 w-4" />
+                  Share
+                </button>
+              )}
+            </div>
+            <p role="status" className="mt-2 text-xs text-soft">
+              {copied ? "Link copied — paste it into WhatsApp or chat so friends can add their dishes." : "Friends sign in first and see only first names and dishes. Your diet and allergy rules apply to every dish in this group, without exposing your address, diet, or allergies."}
+            </p>
+          </div>
         </div>
       )}
 
@@ -140,7 +172,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
         {group.people.map((person, i) => (
           <div key={i} className="mt-3 border-t border-line pt-3">
             <p className="flex items-center gap-2.5 text-sm font-bold">
-              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-xs text-white uppercase">
+              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white uppercase">
                 {person.name[0]}
               </span>
               <span className="min-w-0 flex-1 truncate">{person.is_me ? "You" : person.name}</span>

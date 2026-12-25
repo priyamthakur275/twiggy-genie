@@ -14,20 +14,20 @@ const day = (iso: string) =>
 function OrderHead({ order }: { order: OrderData }) {
   const names = [...new Set(order.items.map((i) => baseName(i.name)))].slice(0, 3);
   return (
-    <div className="flex items-start gap-3.5">
+    <div className="flex flex-wrap items-start gap-3">
       <span className="flex shrink-0 -space-x-8">
         {names.map((name) => (
           <DishPic key={name} name={name} restaurant={order.restaurant_name} className="h-14 w-14 rounded-xl ring-2 ring-white" />
         ))}
       </span>
       <div className="min-w-0 flex-1">
-        <h4 className="text-lg leading-tight font-bold text-ink">{order.restaurant_name}</h4>
+        <h4 className="text-base leading-tight font-bold text-ink sm:text-lg">{order.restaurant_name}</h4>
         <p className="num mt-0.5 text-xs text-soft">
           {day(order.placed_at)} · <span className="whitespace-nowrap">{order.order_id}</span>
         </p>
         <p className="mt-1 text-sm leading-snug text-ink">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
       </div>
-      <p className="num text-lg font-extrabold text-ink">{rupees(order.total_amount)}</p>
+      <p className="num shrink-0 text-base font-extrabold text-ink sm:text-lg">{rupees(order.total_amount)}</p>
     </div>
   );
 }

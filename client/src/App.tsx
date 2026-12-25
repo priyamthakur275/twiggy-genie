@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, House, MessageSquare, Package, ReceiptText, Store } from "lucide-react";
 import { isGuestEmail, type PublicProfile, type PublicUser } from "@twiggy/shared";
 import {
@@ -17,16 +17,36 @@ import { BrowsePanel } from "./components/BrowsePanel";
 import { CartPanel } from "./components/CartPanel";
 import { CartSide } from "./components/CartSide";
 import { ChatPanel, startersFor } from "./components/ChatPanel";
-import { ConnectPanel } from "./components/ConnectPanel";
-import { GroupPanel } from "./components/GroupPanel";
 import { Genie } from "./components/Genie";
 import { Header } from "./components/Header";
 import { HomePanel, type BrowseStart } from "./components/HomePanel";
 import { MenuPanel, type MenuStart } from "./components/MenuPanel";
 import { STATUS_TEXT } from "./components/OrderTrack";
-import { OrdersPanel } from "./components/OrdersPanel";
-import { ProfileDialog } from "./components/ProfileDialog";
 import { page, primaryButton, quietButton, rupees } from "./components/ui";
+
+const ConnectPanel = lazy(() => import("./components/ConnectPanel").then((m) => ({ default: m.ConnectPanel })));
+const GroupPanel = lazy(() => import("./components/GroupPanel").then((m) => ({ default: m.GroupPanel })));
+const OrdersPanel = lazy(() => import("./components/OrdersPanel").then((m) => ({ default: m.OrdersPanel })));
+const ProfileDialog = lazy(() => import("./components/ProfileDialog").then((m) => ({ default: m.ProfileDialog })));
+
+function SectionSkeleton({ label, rows = 3 }: { label: string; rows?: number }) {
+  return (
+    <section role="status" aria-label={label} className="working mx-auto max-w-5xl space-y-4">
+      <span className="sr-only">{label}</span>
+      <div className="shimmer h-9 w-56 rounded-xl" />
+      <div className="shimmer h-4 w-80 max-w-full rounded-lg" />
+      <div className="space-y-4 pt-2">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="mnc-shadow-sm rounded-2xl border border-line bg-white p-5">
+            <div className="shimmer h-5 w-1/3 rounded-md" />
+            <div className="shimmer mt-3 h-4 w-2/3 rounded-md" />
+            <div className="shimmer mt-4 h-10 w-full rounded-xl" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 const VIEWS = [
   ["home", "Home", House],
@@ -74,6 +94,7 @@ export function App() {
   /** The top of the home page already has a box for Genie, so the button waits until that is gone. */
   const [farDown, setFarDown] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileMounted, setProfileMounted] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [addingDish, setAddingDish] = useState<string | null>(null);
   const [addProblem, setAddProblem] = useState<string | null>(null);
@@ -386,7 +407,10 @@ export function App() {
   const firstName = user.name.split(" ")[0]!;
   // A guest who has typed a name is greeted by it.
   const isGuest = isGuestEmail(user.email) && user.name === "Guest";
-  const openProfile = () => setProfileOpen(true);
+  const openProfile = () => {
+    setProfileMounted(true);
+    setProfileOpen(true);
+  };
 
   return (
     <div className={`flex min-h-dvh flex-col ${cartBar ? "pb-[calc(10rem+env(safe-area-inset-bottom))]" : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]"} lg:pb-0`}>
@@ -509,20 +533,30 @@ export function App() {
               />
             )}
             {view === "group" && groupCode && (
-              <GroupPanel
-                key={groupCode}
-                code={groupCode}
-                cartHasItems={count > 0}
-                onFinished={(nextCart) => {
-                  setCart(nextCart);
-                  setGroupCode(null);
-                  setAnnouncement("Everyone's dishes are in your cart.");
-                  go("cart");
-                }}
-              />
+              <Suspense fallback={<SectionSkeleton label="Opening group order…" rows={2} />}>
+                <GroupPanel
+                  key={groupCode}
+                  code={groupCode}
+                  cartHasItems={count > 0}
+                  onFinished={(nextCart) => {
+                    setCart(nextCart);
+                    setGroupCode(null);
+                    setAnnouncement("Everyone's dishes are in your cart.");
+                    go("cart");
+                  }}
+                />
+              </Suspense>
             )}
-            {view === "orders" && <OrdersPanel orders={orders} onReorder={askReorder} onOrdersChanged={refresh} onAnnounce={setAnnouncement} onBrowse={() => browse(null)} onAskGenie={askGenie} asks={pageAsks} />}
-            {view === "connect" && <ConnectPanel />}
+            {view === "orders" && (
+              <Suspense fallback={<SectionSkeleton label="Loading your orders…" rows={2} />}>
+                <OrdersPanel orders={orders} onReorder={askReorder} onOrdersChanged={refresh} onAnnounce={setAnnouncement} onBrowse={() => browse(null)} onAskGenie={askGenie} asks={pageAsks} />
+              </Suspense>
+            )}
+            {view === "connect" && (
+              <Suspense fallback={<SectionSkeleton label="Loading assistant setup…" rows={3} />}>
+                <ConnectPanel />
+              </Suspense>
+            )}
           </div>
           <aside
             aria-label="Cart"
@@ -561,10 +595,10 @@ export function App() {
       )}
 
       {orderNews && view !== "orders" && !addProblem && (
-        <div role="status" className="fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-white shadow-xl lg:bottom-6">
+        <div role="status" className="toast-in fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-charcoal px-4 py-3 text-sm text-white shadow-xl lg:bottom-6">
           <p className="min-w-0 flex-1">
             <strong className="block truncate">{orderNews.restaurant_name}</strong>
-            <span className="text-slate-300">{STATUS_TEXT[orderNews.status]}</span>
+            <span className="text-stone-300">{STATUS_TEXT[orderNews.status]}</span>
           </p>
           <button
             type="button"
@@ -580,7 +614,7 @@ export function App() {
       )}
 
       {addProblem && (
-        <div role="alert" className="fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-white shadow-xl lg:bottom-6">
+        <div role="alert" className="toast-in fixed inset-x-4 bottom-44 z-30 mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-charcoal px-4 py-3 text-sm text-white shadow-xl lg:bottom-6">
           <p className="flex-1">{addProblem}</p>
           <button type="button" onClick={() => setAddProblem(null)} className="min-h-10 font-bold text-orange-300 hover:text-white">
             Close
@@ -660,23 +694,27 @@ export function App() {
         </div>
       </dialog>
 
-      <ProfileDialog
-        open={profileOpen}
-        user={user}
-        profile={profile}
-        onClose={() => setProfileOpen(false)}
-        onConnect={() => {
-          setProfileOpen(false);
-          go("connect");
-        }}
-        onLogout={() => void handleLogout()}
-        onSaved={(nextUser, nextProfile) => {
-          setUser(nextUser);
-          setProfile(nextProfile);
-          void refresh();
-          setAnnouncement("Your profile is saved.");
-        }}
-      />
+      {profileMounted && (
+        <Suspense fallback={null}>
+          <ProfileDialog
+            open={profileOpen}
+            user={user}
+            profile={profile}
+            onClose={() => setProfileOpen(false)}
+            onConnect={() => {
+              setProfileOpen(false);
+              go("connect");
+            }}
+            onLogout={() => void handleLogout()}
+            onSaved={(nextUser, nextProfile) => {
+              setUser(nextUser);
+              setProfile(nextProfile);
+              void refresh();
+              setAnnouncement("Your profile is saved.");
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
