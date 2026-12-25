@@ -59,6 +59,34 @@ it("never orders English for a message that may be Hinglish, and ends the prompt
   }
 });
 
+it("enforces Roman Hinglish script-matching so Latin messages never trigger Devanagari", () => {
+  const hinglishPrompt = buildGenieSystemPrompt(
+    profile,
+    "MCP rules",
+    [],
+    new Date(),
+    null,
+    "Yaar veg dinner under 350 batao"
+  );
+  expect(hinglishPrompt).toMatch(/Script-matching rule/i);
+  expect(hinglishPrompt).toContain("Latin script only");
+  expect(hinglishPrompt).toContain("NEVER output Devanagari script unless the user explicitly wrote in Devanagari script");
+
+  const latestRule = buildLatestLanguageInstruction("Yaar veg dinner under 350 batao");
+  expect(latestRule).toContain("Latin script only");
+  expect(latestRule).toContain("NEVER output Devanagari script");
+  expect(hinglishPrompt.endsWith(latestRule)).toBe(true);
+
+  const plainEnglishRule = buildLatestLanguageInstruction(
+    "Can you please show my cart and remove the expensive dish for me?"
+  );
+  expect(plainEnglishRule).toContain("Latin script only");
+  expect(plainEnglishRule).toContain("NEVER output Devanagari script");
+
+  // Genuine Devanagari Hindi still gets Devanagari Hindi.
+  expect(buildLatestLanguageInstruction("यार वेज डिनर 350 के अंदर बताओ")).toContain("Devanagari");
+});
+
 it("sends the language rule to the model after a Hindi exchange", async () => {
   const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
   await runMigrations(testEnv.TEST_DATABASE_URL);

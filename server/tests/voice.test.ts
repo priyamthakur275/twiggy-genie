@@ -139,11 +139,20 @@ it("maps quota and provider errors safely without leaking secrets", async () => 
   expect(JSON.stringify(res.body)).not.toContain("AIzaSECRETKEY123");
 });
 
-it("cleans markdown, URLs, emojis, and formats ₹ prices naturally for speech", () => {
+it("cleans markdown, URLs, emojis, pipes, IDs, and formats ₹ / Rs. / order IDs naturally for speech", () => {
   expect(
     cleanTextForSpeech("**Masala Dosa** costs ₹272! See https://example.com 😋 ORD-12345\n- Crisp & hot", "en-IN")
-  ).toBe("Masala Dosa costs 272 rupees! See. Crisp & hot");
+  ).toBe("Masala Dosa costs 272 rupees! See your order. Crisp & hot");
   expect(cleanTextForSpeech("आपका ऑर्डर ₹1,250 का है।", "hi-IN")).toBe("आपका ऑर्डर 1250 रुपये का है।");
+  expect(
+    cleanTextForSpeech(
+      "- `Masala Dosa` (D042) | Sweet Corner 85 (R007) — Rs. 310, total ₹2,150 for ORD-72E17BAB84!",
+      "en-IN"
+    )
+  ).toBe("Masala Dosa, Sweet Corner 85 — 310 rupees, total 2150 rupees for your order!");
+  expect(
+    cleanTextForSpeech("Placed ORD-72E17BAB84 for ₹310 at Sweet Corner 85.", "en-IN")
+  ).toBe("Placed your order for 310 rupees at Sweet Corner 85.");
 });
 
 it("requires authentication on POST /api/voice/speak", async () => {
@@ -166,7 +175,7 @@ it("rejects empty or symbols-only text on POST /api/voice/speak with 400", async
   expect(symbolsOnly.status).toBe(400);
 });
 
-it("strips markdown and caps speech text at 500 chars before calling gemini-2.5-flash-preview-tts", async () => {
+it("strips markdown and caps speech text at 480 chars on a sentence boundary before calling gemini-2.5-flash-preview-tts", async () => {
   const fakeWav = Buffer.from("RIFFfakewavdata");
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
     new Response(
@@ -190,7 +199,7 @@ it("strips markdown and caps speech text at 500 chars before calling gemini-2.5-
     )
   );
   try {
-    const longText = `**Intro** https://example.com 😋 ` + "crispy dosa ".repeat(80);
+    const longText = `**Intro** https://example.com 😋 ` + "Crispy masala dosa is hot and ready. ".repeat(20);
     const res = await request(app)
       .post("/api/voice/speak")
       .set("Authorization", `Bearer ${token}`)
@@ -207,7 +216,8 @@ it("strips markdown and caps speech text at 500 chars before calling gemini-2.5-
     expect(sentUrl).toContain("gemini-2.5-flash-preview-tts");
     const sentBody = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
     const spokenText = String(sentBody.contents[0].parts[0].text);
-    expect(spokenText.length).toBeLessThanOrEqual(500);
+    expect(spokenText.length).toBeLessThanOrEqual(480);
+    expect(spokenText.endsWith(".")).toBe(true);
     expect(spokenText).not.toContain("**");
     expect(spokenText).not.toContain("https://");
     expect(sentBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Aoede");
@@ -427,6 +437,56 @@ it("does not retry on 429 quota error and returns 503 fallback:true immediately"
     expect(res.status).toBe(503);
     expect(res.body.error).toBe("TTS_UNAVAILABLE");
     expect(res.body.fallback).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
+it("serves repeated normalized phrases from the 64-entry LRU cache with X-Voice-Cache: hit and zero second provider call", async () => {
+  const fakeWav = Buffer.from("RIFFcachedwavdata");
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [{ inlineData: { mimeType: "audio/wav", data: fakeWav.toString("base64") } }],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    )
+  );
+  try {
+    const parseBuf = (r: NodeJS.ReadableStream, cb: (err: Error | null, data?: Buffer) => void) => {
+      const chunks: Buffer[] = [];
+      r.on("data", (c: Buffer) => chunks.push(c));
+      r.on("end", () => cb(null, Buffer.concat(chunks)));
+    };
+    const first = await request(app)
+      .post("/api/voice/speak")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "**Your cart total is ₹310** (D042)!", lang: "en-IN" })
+      .buffer(true)
+      .parse(parseBuf);
+    expect(first.status).toBe(200);
+    expect(first.headers["x-voice-cache"]).toBe("miss");
+    expect(Buffer.isBuffer(first.body) && first.body.equals(fakeWav)).toBe(true);
+
+    // Same normalized text (different case, Rs. format, markdown stripped) hits cache.
+    const second = await request(app)
+      .post("/api/voice/speak")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "your cart total is Rs. 310!", lang: "en-IN" })
+      .buffer(true)
+      .parse(parseBuf);
+    expect(second.status).toBe(200);
+    expect(second.headers["content-type"]).toContain("audio/wav");
+    expect(second.headers["x-voice-provider"]).toBe("gemini-tts");
+    expect(second.headers["x-voice-cache"]).toBe("hit");
+    expect(Buffer.isBuffer(second.body) && second.body.equals(fakeWav)).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   } finally {
     fetchSpy.mockRestore();

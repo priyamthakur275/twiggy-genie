@@ -1,8 +1,9 @@
+import { MAX_SPEAK_CHARS, normalizeTextForSpeech, trimSpeechText } from "@twiggy/shared";
 import { api, ApiError } from "../api";
 
 export type VoiceLanguage = "en-IN" | "hi-IN";
 
-export const MAX_SPEAK_CHARS = 500;
+export { MAX_SPEAK_CHARS };
 const TTS_CACHE_LIMIT = 8;
 
 /** Ranked crisp female voices for English (en-IN / English fallback). */
@@ -113,30 +114,18 @@ export function waitForVoices(): Promise<SpeechSynthesisVoice[]> {
   });
 }
 
-/** Genie's reply as sentences to say aloud: no markdown, URLs, emojis, or order codes, and prices spoken naturally. */
+/** Genie's reply as sentences to say aloud: normalized prices/order IDs, no markdown, URLs, pipes, IDs, or emojis. */
 export function forSpeech(text: string, language: VoiceLanguage): string[] {
-  const isHindi = language === "hi-IN" || /[\u0900-\u097F]/.test(text);
-  return text
-    .replace(/https?:\/\/\S+/gi, "")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[*`#_~>]/g, "")
-    .replace(/ORD-\w+/g, "")
-    .replace(/₹\s?([\d,]+(?:\.\d{1,2})?)/g, (_match, amount: string) => {
-      const clean = amount.replace(/,/g, "");
-      return isHindi ? `${clean} रुपये` : `${clean} rupees`;
-    })
-    .replace(/\p{Extended_Pictographic}/gu, "")
-    .split(/\n+|(?<=[.!?।])\s+/)
-    .map((line) => line.replace(/^\s*(\d+\.|[-•*])\s*/, "").trim())
+  const normalized = normalizeTextForSpeech(text, language);
+  if (!normalized) return [];
+  return normalized
+    .split(/(?<=[.!?।])\s+/)
+    .map((line) => line.trim())
     .filter((line) => /[\p{L}\p{N}]/u.test(line));
 }
 
 export function trimForSpeakApi(text: string, language: VoiceLanguage): string {
-  const joined = forSpeech(text, language).join(". ").replace(/\.\s*\./g, ".").trim();
-  if (joined.length <= MAX_SPEAK_CHARS) return joined;
-  const sliced = joined.slice(0, MAX_SPEAK_CHARS);
-  const lastBreak = Math.max(sliced.lastIndexOf(". "), sliced.lastIndexOf(" "));
-  return (lastBreak > 120 ? sliced.slice(0, lastBreak) : sliced).trim();
+  return trimSpeechText(normalizeTextForSpeech(text, language), MAX_SPEAK_CHARS);
 }
 
 /** In-memory 8-entry LRU cache of synthesized audio blobs for instant replay. */

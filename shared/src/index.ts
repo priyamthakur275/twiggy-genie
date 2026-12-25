@@ -480,3 +480,57 @@ export const ORDER_PENDING_TEXT =
 export function placeOrderProblem(answer: { status: number; message: string } | null): string {
   return answer && answer.status >= 400 && answer.status < 500 ? answer.message : ORDER_PENDING_TEXT;
 }
+
+// --- Speech Normalization (shared across server TTS and browser fallback) ---
+
+export const MAX_SPEAK_CHARS = 480;
+
+/**
+ * Normalizes a Genie reply into crisp, human-sounding spoken text for both
+ * Gemini TTS and browser SpeechSynthesis fallback:
+ * - ₹310 / Rs. 310 / ₹2,150 -> "310 rupees" / "2150 rupees" (or रुपये in Devanagari text)
+ * - ORD-72E17BAB84 -> "your order" (or आपका ऑर्डर in Devanagari text)
+ * - Strips markdown bullets, backticks, pipes, URLs, emojis, and parenthetical IDs like (R007) / (D042)
+ */
+export function normalizeTextForSpeech(text: string, lang: "en-IN" | "hi-IN" = "en-IN"): string {
+  const hasDevanagari = /[\u0900-\u097F]/.test(text);
+  const isHindi = lang === "hi-IN" || hasDevanagari;
+  return text
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\(\s*(?:(?:dish|restaurant)?_?id\s*[:=]?\s*)?[RD]\d{3,4}(?:\s*[,;/]\s*[RD]\d{3,4})*\s*\)/gi, "")
+    .replace(/\bORD-[A-Za-z0-9-]+\b/gi, hasDevanagari ? "आपका ऑर्डर" : "your order")
+    .replace(/(?:₹|(?:\bRs\.?|\bINR)\s*)\s?(\d(?:[\d,]*\d)?(?:\.\d{1,2})?)/gi, (_match, amount: string) => {
+      const clean = amount.replace(/,/g, "");
+      return isHindi ? `${clean} रुपये` : `${clean} rupees`;
+    })
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/^\s*(?:\d+\.|[-•*])\s*/gm, "")
+    .replace(/\s*\|\s*/g, ", ")
+    .replace(/[*`#_~>]+/g, "")
+    .replace(/\n+/g, ". ")
+    .replace(/\s+([.,!?।])/g, "$1")
+    .replace(/([.,!?।])\s*\1+/g, "$1")
+    .replace(/,\s*\./g, ".")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/** Trims normalized speech text cleanly at a sentence boundary under maxChars. */
+export function trimSpeechText(text: string, maxChars = MAX_SPEAK_CHARS): string {
+  if (text.length <= maxChars) return text;
+  const sliced = text.slice(0, maxChars);
+  let lastSentenceEnd = -1;
+  for (let i = sliced.length - 1; i >= 80; i--) {
+    const ch = sliced[i]!;
+    if (ch === "." || ch === "!" || ch === "?" || ch === "।") {
+      if (i === sliced.length - 1 || /\s/.test(sliced[i + 1]!)) {
+        lastSentenceEnd = i + 1;
+        break;
+      }
+    }
+  }
+  if (lastSentenceEnd > 0) return sliced.slice(0, lastSentenceEnd).trim();
+  const lastSpace = sliced.lastIndexOf(" ");
+  return (lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trim();
+}

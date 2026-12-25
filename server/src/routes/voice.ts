@@ -3,7 +3,12 @@ import { rateLimit } from "express-rate-limit";
 import { streamText, type LanguageModel } from "ai";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { isGuestEmail } from "@twiggy/shared";
+import {
+  isGuestEmail,
+  MAX_SPEAK_CHARS,
+  normalizeTextForSpeech,
+  trimSpeechText,
+} from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
 import { auditEvents, users } from "../db/schema.js";
 import type { AppEnv } from "../config/env.js";
@@ -12,12 +17,21 @@ import { visitorKey } from "../middleware/visitor.js";
 import { classifyModelError, resolveLanguageModel } from "../agent/provider.js";
 
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024; // 2 MB
-const MAX_SPEAK_CHARS = 500;
 const TTS_TIMEOUT_MS = 15_000;
 const TTS_MODEL = "gemini-2.5-flash-preview-tts";
 const TTS_VOICE = "Aoede"; // Warm, natural female prebuilt Gemini voice
+const TTS_CACHE_MAX_ENTRIES = 64;
 const GUEST_MAX_AI_MESSAGES = 40;
 const CHAT_AI_TURN_EVENT = "CHAT_AI_TURN";
+
+interface CachedTtsAudio {
+  buffer: Buffer;
+  mime: string;
+}
+
+function ttsCacheKey(lang: "en-IN" | "hi-IN", text: string): string {
+  return `${lang}:${text.toLowerCase().replace(/\s+/g, " ").trim()}`;
+}
 
 const ALLOWED_AUDIO_MIMES = new Set([
   "audio/webm",
@@ -38,13 +52,6 @@ const SpeakBodySchema = z.object({
   lang: z.enum(["en-IN", "hi-IN"]).optional().default("en-IN"),
 });
 
-function capSpeakText(text: string, maxChars = MAX_SPEAK_CHARS): string {
-  if (text.length <= maxChars) return text;
-  const sliced = text.slice(0, maxChars);
-  const lastBreak = Math.max(sliced.lastIndexOf(". "), sliced.lastIndexOf(" "));
-  return (lastBreak > 120 ? sliced.slice(0, lastBreak) : sliced).trim();
-}
-
 function baseMimeType(contentType: string | undefined): string {
   return (contentType ?? "").split(";")[0]!.trim().toLowerCase();
 }
@@ -56,25 +63,9 @@ function normalizeMime(mime: string): string {
   return mime;
 }
 
-/** Strips markdown, URLs, emojis, order codes, and converts ₹ prices into natural spoken form. */
+/** Strips markdown, URLs, emojis, IDs, order codes, and converts ₹ / Rs. prices into natural spoken form. */
 export function cleanTextForSpeech(text: string, lang: "en-IN" | "hi-IN"): string {
-  const isHindi = lang === "hi-IN" || /[\u0900-\u097F]/.test(text);
-  return text
-    .replace(/https?:\/\/\S+/gi, "")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[*`#_~>]+/g, "")
-    .replace(/ORD-\w+/g, "")
-    .replace(/₹\s?([\d,]+(?:\.\d{1,2})?)/g, (_match, amount: string) => {
-      const clean = amount.replace(/,/g, "");
-      return isHindi ? `${clean} रुपये` : `${clean} rupees`;
-    })
-    .replace(/\p{Extended_Pictographic}/gu, "")
-    .replace(/^\s*(?:\d+\.|[-•*])\s*/gm, "")
-    .replace(/\n+/g, ". ")
-    .replace(/\s{2,}/g, " ")
-    .replace(/\s+\./g, ".")
-    .replace(/\.\s*\./g, ".")
-    .trim();
+  return normalizeTextForSpeech(text, lang);
 }
 
 /** Wraps raw 16-bit signed little-endian PCM bytes into a playable RIFF/WAVE buffer. */
@@ -176,6 +167,7 @@ export function createVoiceRouter(
 ): Router {
   const router = Router();
   const requireAuth = createRequireAuth(db);
+  const ttsCache = new Map<string, CachedTtsAudio>();
 
   const userLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -348,7 +340,9 @@ export function createVoiceRouter(
   /**
    * POST /api/voice/speak
    * Synthesizes a warm, natural female voice (Gemini native TTS, voice "Aoede")
-   * for English, Hindi, or Hinglish text (max 500 chars). Retries once with a
+   * for English, Hindi, or Hinglish text (max 480 chars). Uses a 64-entry LRU
+   * in-memory cache keyed by normalized spoken text so repeated replies never
+   * burn the 10-request/day Gemini TTS free-tier quota. Retries once with a
    * short backoff on transient 5xx/network hiccups; returns 503 cleanly on
    * missing key, timeout (15s), 429 quota, or provider error so the client
    * falls back smoothly to ranked female Web Speech API.
@@ -369,7 +363,7 @@ export function createVoiceRouter(
         return;
       }
 
-      const cleaned = capSpeakText(cleanTextForSpeech(parsed.data.text, parsed.data.lang), MAX_SPEAK_CHARS);
+      const cleaned = trimSpeechText(cleanTextForSpeech(parsed.data.text, parsed.data.lang), MAX_SPEAK_CHARS);
       if (!cleaned) {
         res.status(400).json({
           error: "VALIDATION_ERROR",
@@ -388,6 +382,19 @@ export function createVoiceRouter(
           fallback: true,
           message: "Neural voice is not configured on this server.",
         });
+        return;
+      }
+
+      const cacheKey = ttsCacheKey(parsed.data.lang, cleaned);
+      const cached = ttsCache.get(cacheKey);
+      if (cached) {
+        ttsCache.delete(cacheKey);
+        ttsCache.set(cacheKey, cached);
+        res.setHeader("Content-Type", cached.mime);
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Voice-Provider", "gemini-tts");
+        res.setHeader("X-Voice-Cache", "hit");
+        res.status(200).send(cached.buffer);
         return;
       }
 
@@ -463,9 +470,16 @@ export function createVoiceRouter(
           outMime = "audio/wav";
         }
 
+        ttsCache.set(cacheKey, { buffer: outBuffer, mime: outMime });
+        if (ttsCache.size > TTS_CACHE_MAX_ENTRIES) {
+          const oldestKey = ttsCache.keys().next().value;
+          if (oldestKey !== undefined) ttsCache.delete(oldestKey);
+        }
+
         res.setHeader("Content-Type", outMime);
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("X-Voice-Provider", "gemini-tts");
+        res.setHeader("X-Voice-Cache", "miss");
         res.status(200).send(outBuffer);
       } catch {
         res.status(503).json({
