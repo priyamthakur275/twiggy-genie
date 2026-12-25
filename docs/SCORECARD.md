@@ -1,10 +1,22 @@
 # Scorecard: every official requirement
 
-Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `b4b47b8`, serving `assets/index-CYKALnPn.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, and `8482076`.
+Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `7566e17`, serving `assets/index-BvVYDI3M.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, and `b4b47b8`.
 
-Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, and `b4b47b8`.
+Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, and `7566e17`.
 
 ### Checks after each release
+
+**`7566e17` (`e4f37d0` + CI test key fix), 25 December.** Crystal-clear female neural TTS (`POST /api/voice/speak` via `gemini-3.8-flash-lite-tts`, voice `Aoede`) with ranked female Web Speech API fallback:
+
+- Provider probe (key read in memory, never printed, script deleted): `gemini-3.8-flash-lite-tts` returned `200 OK` direct `audio/wav` (`207,440` bytes) in `3.1 s`, vs `gemini-3.1-flash-tts-preview` (`4.3 s`, PCM) and `gemini-2.5-flash-preview-tts` (`9.0 s`, PCM)
+- Local real smoke test on `POST /api/voice/speak`: unauthenticated `HTTP 401`; authenticated `HTTP 200 OK`, `Content-Type: audio/wav`, `X-Voice-Provider: gemini-tts`, `204,080` bytes
+- Local checks: `npm run typecheck`, `npm run build` (zero `>500 kB` chunk warnings, `index-BvVYDI3M.js` `481.60 kB`), Vitest `29 files / 308 passed` (`13/13` in `voice.test.ts` including empty-key CI mode), local contract `65/65` (`4.29s`), `tests/evals/selftest_evals.py` (`honest 50/50`, all 8 broken agents caught)
+- Cross-browser Playwright (`tests/browser/` including `axe-core` at 375 px & 1440 px): Chrome `71 passed` (`133.21s`), Firefox `71 passed` (`137.62s`), WebKit `68 passed, 3 skipped` (`132.75s`; the 3 documented macOS WebKit skips)
+- GitHub Actions CI run `51767156572`: green (`2m47s`). Render serves `assets/index-BvVYDI3M.js`
+- Live `/api/health`: `status: "ok"`, `database: "connected"`, `120` restaurants, `3,000` dishes, `ai_configured: true`
+- Live unauthenticated `POST /api/voice/speak`: `HTTP 401`
+- Live contract suite (`tests/contract/`): `65 passed` (`75.46s`)
+- The 50-case AI eval was not re-run (remains `fecfb9d`).
 
 **`b4b47b8` (`0737d0e` + docs), 25 December.** Lazy-loaded secondary views, shimmer skeletons, 320 px edge-screen polish, and refreshed flagship README screenshots (`docs/images/claude-desktop.png` untouched):
 
@@ -99,7 +111,7 @@ This table gives no points, because only the judges can.
 | Quantities | Verified in production | 24 Dec: 0, -1, 1.5, 51 and 1,000 refused, and the cart did not change |
 | Closed restaurants cannot take orders | Verified in production | Contract suite, 65 of 65 on the live link (`f2a258c`) |
 | PLACED to DELIVERED by a simulator | Verified in production | `ORD-E9A9DE58A7`, and `ORD-72E17BAB84` is DELIVERED |
-| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 25 Dec (`b4b47b8`) |
+| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 25 Dec (`7566e17`) |
 
 ## 3. MCP server (20 points)
 
@@ -139,7 +151,7 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Public repository, live link, CI | Verified in production | CI green on `b4b47b8` (run `51763713297`); Render serves `assets/index-CYKALnPn.js` (`477.75 kB`, zero `>500 kB` chunk warnings) |
+| Public repository, live link, CI | Verified in production | CI green on `7566e17` (run `51767156572`); Render serves `assets/index-BvVYDI3M.js` (`481.60 kB`, zero `>500 kB` chunk warnings) |
 | No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. None |
 | README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `eae5473` |
 | Tests | Verified locally | `2a683e0`: Vitest `302/302`, local contract `65/65`, eval selftest `50/50`, Chrome `70/70` + `6/6` voice, Firefox `71/71`, WebKit `68 passed, 3 skipped` |
