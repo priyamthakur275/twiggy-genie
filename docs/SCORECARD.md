@@ -1,10 +1,21 @@
 # Scorecard: every official requirement
 
-Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `bb8a56b`, serving `assets/index-RXRh1-L4.js`). Earlier live checks on 24 December covered `d0e63cb`, `63343d3`, and `eae5473`.
+Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `2a683e0`, serving `assets/index-R1vOeWRa.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, and `bb8a56b`.
 
-Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at both `dd7ee5a` (baseline) and `bb8a56b` (current).
+Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, and `2a683e0`.
 
 ### Checks after each release
+
+**`2a683e0`, 25 December.** MNC Swiggy/Zomato visual overhaul (`816377f`) and universal `MediaRecorder` → `POST /api/voice/transcribe` fallback (`2a683e0`):
+
+- Local checks: `npm run typecheck`, `npm run build`, Vitest `29 files / 302 passed` (includes `7/7` voice transcription tests), local contract `65/65` (`4.68s`), `tests/evals/selftest_evals.py` (`honest 50/50`, all 8 broken agents caught)
+- Cross-browser Playwright (`tests/browser/` including `axe-core` at 375 px & 1440 px and new Brave `network` fallback test): Chrome `70/70` on full run + `6/6` voice (`71/71`), Firefox `71 passed` (`128.41s`), WebKit `68 passed, 3 skipped` (`117.44s`; the 3 documented macOS WebKit skips)
+- GitHub Actions CI run `51757137590`: green (`3m32s`). Render serves `assets/index-R1vOeWRa.js`
+- Live `/api/health`: `status: "ok"`, `database: "connected"`, `120` restaurants, `3,000` dishes, `ai_configured: true`
+- Live `POST /api/voice/transcribe` without bearer token: `HTTP 401`
+- Live contract suite (`tests/contract/`): `65 passed` (`80.49s`)
+- Fresh incognito Chrome check on Desktop (`1440 px`) and Mobile (`375 px`): `0` horizontal overflow across Home, Browse, Menu, Genie, Cart, Orders, and Connect; `8` `Live` MCP badges verified; `0` page errors
+- Real microphone recording in Brave/Firefox/Chrome was **not** tested live (only mocked in Vitest and Playwright). The 50-case AI eval was not re-run (remains `fecfb9d`).
 
 **`bb8a56b`, 25 December.** Baseline on `dd7ee5a` passed Chrome `66/66`, Firefox `66/66`, WebKit `63 passed, 3 skipped`, and live contract `65/65` (`77.49s`). After adding the Home quick-filter strip, concise Genie preview bubble, safe Connect copy controls, live `/mcp` verifier, and micro-interactions (`2c0272d`, `bb8a56b`):
 
@@ -64,7 +75,7 @@ This table gives no points, because only the judges can.
 | Quantities | Verified in production | 24 Dec: 0, -1, 1.5, 51 and 1,000 refused, and the cart did not change |
 | Closed restaurants cannot take orders | Verified in production | Contract suite, 65 of 65 on the live link (`f2a258c`) |
 | PLACED to DELIVERED by a simulator | Verified in production | `ORD-E9A9DE58A7`, and `ORD-72E17BAB84` is DELIVERED |
-| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 25 Dec (`bb8a56b`) |
+| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 25 Dec (`2a683e0`) |
 
 ## 3. MCP server (20 points)
 
@@ -104,10 +115,10 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Public repository, live link, CI | Verified in production | CI green on `bb8a56b` (run `51753354341`); stale branch `rebuild/clean-room` deleted |
+| Public repository, live link, CI | Verified in production | CI green on `2a683e0` (run `51757137590`); stale branch `rebuild/clean-room` deleted |
 | No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. None |
 | README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `eae5473` |
-| Tests | Verified locally | `bb8a56b`: Vitest `295/295`, local contract `65/65`, eval selftest `50/50`, Chrome `70/70`, Firefox `70/70`, WebKit `67 passed, 3 skipped` |
+| Tests | Verified locally | `2a683e0`: Vitest `302/302`, local contract `65/65`, eval selftest `50/50`, Chrome `70/70` + `6/6` voice, Firefox `71/71`, WebKit `68 passed, 3 skipped` |
 | Many users at once | Verified locally | 24 Dec, by Antigravity on a laptop, not on Render: 50 users for 60 seconds, 55,516 requests, 0 errors, half within 49 ms and 95% within 85 ms. 20 confirmations at the same moment made one order. `tests/load/load.mjs` |
 | Accessibility | Verified locally | axe finds nothing serious on seven views at 375 and 1440 px. No screen reader was used |
 | Commits across the days | Partly verified | 22, 23, 24 and 25 December |
@@ -124,7 +135,7 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Voice | Blocked | Needs a real microphone, Chrome and Priyam: [VOICE_TEST.md](VOICE_TEST.md). Messages and settings are tested with a stand-in |
+| Voice | Partly verified | `MediaRecorder` → `POST /api/voice/transcribe` fallback is live (`2a683e0`, unauth `401` verified live) and covered by Vitest (`7/7`) and 3-engine Playwright tests. Real-microphone test still needed: [VOICE_TEST.md](VOICE_TEST.md) |
 | Hinglish and Hindi | Verified in production | Hindi search live. 24 Dec, `d0e63cb`: three Hinglish messages answered in Hinglish, all inside the profile and the price |
 | Group orders | Verified in production | 24 Dec, two throwaway users: 401 without login, 404 for a wrong code, own menus, live updates, a friend cannot change the host's dish or close the group |
 | Time of day and weather | Verified in production | 24 Dec: Bengaluru 24°C, Delhi 20°C, Chennai 29°C. No invented weather when it is down: tested locally |

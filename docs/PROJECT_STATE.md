@@ -2,7 +2,7 @@
 
 **Updated:** 25 December 2026
 
-**Live on 25 December:** `bb8a56b` (UI refinements from `2c0272d` + Connect copy/verify & browser tests in `bb8a56b`). GitHub Actions CI run `51753354341` is green (`2m52s`), and Render serves the matching bundle (`assets/index-RXRh1-L4.js`). Stale branch `rebuild/clean-room` (0 commits ahead of `main`) was deleted locally and on `origin`. What was checked after each release is in [SCORECARD.md](SCORECARD.md#checks-after-each-release). The 50-case eval was not re-run; it remains `fecfb9d`.
+**Live on 25 December:** `2a683e0` (MNC Swiggy/Zomato visual overhaul in `816377f` + universal `MediaRecorder` voice fallback and `POST /api/voice/transcribe` in `2a683e0`). GitHub Actions CI run `51757137590` is green (`3m32s`), and Render serves `assets/index-R1vOeWRa.js`. Stale branch `rebuild/clean-room` (0 commits ahead of `main`) was deleted locally and on `origin`. What was checked after each release is in [SCORECARD.md](SCORECARD.md#checks-after-each-release). The 50-case eval was not re-run; it remains `fecfb9d`.
 
 | Work | State |
 |---|---|
@@ -14,7 +14,8 @@
 | Weaknesses, batch 1: safer tokens, private guests, changing the password | Live |
 | Weaknesses, batch 2: replies without AI, AI limits, check for wrong dishes and prices | Live |
 | Weaknesses, batch 3: shorter menus, three browser engines, accessibility, load test, human check | Live |
-| 25 Dec UI & Connect polish (`2c0272d`, `bb8a56b`): Home quick-filter strip, concise preview bubble, safe Connect copy buttons, live `/mcp` verifier, card/badge/focus micro-interactions | Live (`bb8a56b`), verified across Chrome (70/70), Firefox (70/70), WebKit (67 passed, 3 skipped), live contract (65/65), and incognito 1440 px / 375 px checks |
+| 25 Dec UI & Connect polish (`2c0272d`, `bb8a56b`): Home quick-filter strip, concise preview bubble, safe Connect copy buttons, live `/mcp` verifier, card/badge/focus micro-interactions | Live |
+| 25 Dec MNC visual overhaul (`816377f`) & universal voice fallback (`2a683e0`): Plus Jakarta Sans, `#C83E0A` / `#F5F6F8` design system, frosted navbar, geometric mark, Swiggy split dish cards, elevated bill/order cards, `MediaRecorder` → `POST /api/voice/transcribe` | Live (`2a683e0`), verified across Vitest (`302/302`), Chrome (`70/70` + `6/6` voice), Firefox (`71/71`), WebKit (`68 passed, 3 skipped`), live contract (`65/65`), and incognito 1440 px / 375 px checks. Real-microphone test still needed |
 | Check of 15 eval conversations by a person | Not done. Needs Priyam: `tests/human-check/SHEET.md` |
 | Order, tracking and cancelling through Claude Desktop | Done: `ORD-D9D54F5D76`. Three screenshots are missing |
 | Voice with a real microphone | Not tested. Needs Priyam: [VOICE_TEST.md](VOICE_TEST.md) |
