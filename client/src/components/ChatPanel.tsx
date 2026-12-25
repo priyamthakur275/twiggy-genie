@@ -170,6 +170,30 @@ function nextSteps(trace: ToolTraceItem[]): string[] {
   return [];
 }
 
+/** When the structured OrderSummary card is shown right below, keep the bubble concise instead of repeating the itemized bill. Raw API text stays untouched in state and history. */
+function concisePreviewText(content: string, isSecondYes: boolean): string {
+  const trimmed = content.trim();
+  const looksDetailed =
+    trimmed.length > 100 ||
+    trimmed.includes("₹") ||
+    trimmed.includes("\n") ||
+    /\d+\s*[×x]\s*/i.test(trimmed);
+  if (!looksDetailed) return trimmed;
+  if (/[\u0900-\u097F]/.test(trimmed)) {
+    return isSecondYes
+      ? "अभी ऑर्डर नहीं हुआ है। नीचे पूरा विवरण देखकर फिर से पुष्टि करें।"
+      : "आपका ऑर्डर सारांश नीचे तैयार है। कृपया देखकर पुष्टि करें।";
+  }
+  if (/\b(aapka|kar doon|lagbhag|order place|confirm karein|neeche|abhi|rupaye|mein)\b/i.test(trimmed)) {
+    return isSecondYes
+      ? "Abhi order place nahi hua hai. Neeche details check karke dobara confirm karein."
+      : "Aapka order summary neeche taiyaar hai. Check karke confirm karein.";
+  }
+  return isSecondYes
+    ? "No order has been placed yet. Review the details below and confirm once more."
+    : "Here is your order summary below. Review it and confirm when ready.";
+}
+
 const LANGUAGE_KEY = "twiggy-voice-language";
 
 function savedLanguage(): VoiceLanguage {
@@ -360,13 +384,15 @@ export function ChatPanel(props: ChatPanelProps) {
     const orderId = placed?.placed ? placed.order_id : lastResult(trace, "track_order")?.order_id;
     const order = orders.find((o) => o.order_id === orderId);
     const idle = isLast && !sending && !outdated;
+    const showSummary = Boolean(idle && waiting && summary && summary.items?.length > 0);
+    const bubbleText = showSummary && m.content ? concisePreviewText(m.content, Boolean(placed)) : m.content;
 
     return (
       <article key={m.id} aria-label="Genie" className="space-y-3">
         {trace.length > 0 && <Steps items={trace} />}
-        {m.content ? (
+        {bubbleText ? (
           <div className="max-w-[44rem] text-lg">
-            <RichText text={m.content} />
+            <RichText text={bubbleText} />
             {isLast && sending && (
               <span aria-hidden="true" className="working mt-2 flex gap-1">
                 {[0, 1, 2].map((i) => (
@@ -398,7 +424,7 @@ export function ChatPanel(props: ChatPanelProps) {
             ))}
           </ul>
         )}
-        {idle && waiting && summary && summary.items?.length > 0 && (
+        {showSummary && waiting && summary && (
           <OrderSummary
             order={summary}
             expiresAt={waiting.expires_at}

@@ -44,7 +44,11 @@ export function Header({ name, profile, cart, links, onGo, onOpenProfile }: Head
               ) : (
                 label
               )}
-              {badge > 0 && <span className="num ml-2 rounded-full bg-turmeric px-2 text-sm font-bold text-ink">{badge}</span>}
+              {badge > 0 && (
+                <span key={badge} className="badge-pop num ml-2 inline-block rounded-full bg-turmeric px-2 text-sm font-bold text-ink">
+                  {badge}
+                </span>
+              )}
             </button>
           ))}
         </nav>

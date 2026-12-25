@@ -32,7 +32,7 @@ export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, cl
   const cover = names[Number(r.restaurant_id.slice(1)) % names.length] ?? CUISINE_DISH[r.cuisine] ?? "";
   return (
     <li className={`card relative ${className}`}>
-      <div className={`relative overflow-hidden rounded-2xl ${r.is_open ? "" : "opacity-60 grayscale"}`}>
+      <div className={`card-media relative overflow-hidden rounded-2xl ${r.is_open ? "" : "opacity-60 grayscale"}`}>
         <DishPic name={cover} big restaurant={r.name} className="zoom aspect-[16/10] w-full" />
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-ink/85 to-transparent" />
         <p className="num absolute bottom-2 left-3.5 text-lg font-bold text-white">From {rupees(r.min_dish_price)}</p>

@@ -66,7 +66,7 @@ export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listNa
 export function DishTile({ dish, restaurant, restaurantName, inCart, busy, onChange }: DishProps) {
   return (
     <li className="card flex w-52 shrink-0 snap-start flex-col sm:w-56">
-      <span className="block overflow-hidden rounded-2xl">
+      <span className="card-media block overflow-hidden rounded-2xl">
         <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="zoom h-38 w-full" />
       </span>
       <div className="mt-2.5 flex flex-1 flex-col px-0.5">

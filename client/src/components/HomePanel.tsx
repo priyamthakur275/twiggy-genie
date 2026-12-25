@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { CloudRain, Heart, Leaf, MapPin, MessageSquare, Plug, Search, Sun, Wallet } from "lucide-react";
+import { Clock, CloudRain, Heart, Leaf, MapPin, MessageSquare, Plug, Search, Star, Sun, Tag, Wallet, Zap } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import { api, ApiError, type CartData, type OrderData, type SearchData, type Weather } from "../api";
 import { CuisineRow } from "./CuisineRow";
@@ -12,7 +12,16 @@ import { LoadingCards, RestaurantCard } from "./RestaurantCard";
 import { allergenName, DIET_NAMES, LoadFailed, page, PhotoNote, primaryButton, quietButton, Rail, rupees, useAgain } from "./ui";
 
 /** Filters that a tap on the home page sets in the restaurant list. */
-export type BrowseStart = Partial<Record<"query" | "cuisine", string>>;
+export type BrowseStart = Partial<
+  Record<"query" | "cuisine" | "min_rating" | "max_price" | "max_eta_minutes" | "sort", string>
+> & { open_only?: boolean };
+
+const QUICK_FILTERS: Array<{ label: string; start: BrowseStart; Icon: typeof Clock }> = [
+  { label: "Open now", start: { open_only: true }, Icon: Clock },
+  { label: "Top rated 4.3+", start: { min_rating: "4.3" }, Icon: Star },
+  { label: "Under ₹200", start: { max_price: "200" }, Icon: Tag },
+  { label: "Fastest delivery", start: { sort: "time" }, Icon: Zap },
+];
 
 interface HomePanelProps {
   firstName: string;
@@ -90,7 +99,7 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
       <Genie className="pointer-events-none absolute right-1 bottom-[3.55rem] h-22 w-20 sm:right-6 sm:h-28 sm:w-28" />
       {tab("ask", "Ask Genie", MessageSquare)}
       {tab("search", "Search menus", Search)}
-      <div className={`relative flex items-center gap-2 rounded-xl bg-white p-2 ${asking ? "rounded-tl-none" : ""}`}>
+      <div className={`relative flex items-center gap-2 rounded-xl bg-white p-2 focus-within:ring-2 focus-within:ring-turmeric ${asking ? "rounded-tl-none" : ""}`}>
         <input
           type={asking ? "text" : "search"}
           aria-label={asking ? "Ask Genie for food" : "Search dishes or restaurants"}
@@ -252,7 +261,24 @@ export function HomePanel(props: HomePanelProps) {
               )}
             </p>
             <AskBox onAskGenie={onAskGenie} onBrowse={onBrowse} />
-            <ul aria-label="Things to ask Genie" className="mt-4 flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
+            <ul
+              aria-label="Quick filters"
+              className="no-bar -mx-4 mt-3 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:max-w-2xl sm:flex-wrap sm:px-0"
+            >
+              {QUICK_FILTERS.map(({ label, start, Icon }) => (
+                <li key={label} className="shrink-0 snap-start">
+                  <button
+                    type="button"
+                    onClick={() => onBrowse(start)}
+                    className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/30 bg-leaf-dark/75 px-3.5 text-[0.95rem] font-semibold text-white transition-colors hover:border-turmeric hover:bg-leaf-dark"
+                  >
+                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-turmeric" />
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <ul aria-label="Things to ask Genie" className="mt-2.5 flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
               {asks.map((ask) => (
                 <li key={ask}>
                   <button type="button" onClick={() => onAskGenie(ask)} className="min-h-11 rounded-full border border-white/40 px-4 py-1.5 text-left font-medium hover:border-turmeric hover:bg-leaf-dark">

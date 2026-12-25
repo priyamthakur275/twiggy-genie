@@ -62,10 +62,10 @@ dialog::backdrop {
   background: rgb(7 54 36 / 0.55);
 }
 
-:where(a, button, input, select, textarea, summary):focus-visible {
-  outline: 3px solid var(--color-turmeric);
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2.5px solid var(--color-ink);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-ink);
+  box-shadow: 0 0 0 5px var(--color-turmeric);
 }
 
 /* Stops iOS from zooming into form fields. */
@@ -79,32 +79,56 @@ textarea {
   scrollbar-width: none;
 }
 
-/* The food comes a little closer under the pointer. */
+/* The food comes a little closer and cards lift softly under the pointer. */
 @media (hover: hover) {
   .zoom {
-    transition: scale 0.45s ease-out;
+    transition: scale 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .card-media {
+    transition: box-shadow 0.22s ease-out;
+  }
+  .card:hover .card-media {
+    box-shadow: 0 12px 24px -10px rgb(7 54 36 / 0.22), 0 3px 8px -3px rgb(7 54 36 / 0.1);
   }
   .card:hover .zoom {
-    scale: 1.06;
+    scale: 1.05;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card {
+    transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .card:hover {
+    translate: 0 -3px;
   }
 }
 
 /* A button gives a little when it is pressed. */
-:where(button:not(:disabled, [aria-disabled="true"])) {
-  transition: scale 0.12s ease-out;
-}
-:where(button:not(:disabled, [aria-disabled="true"])):active {
-  scale: 0.97;
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:not(:disabled, [aria-disabled="true"])) {
+    transition: scale 0.12s ease-out, background-color 0.15s ease-out, border-color 0.15s ease-out;
+  }
+  :where(button:not(:disabled, [aria-disabled="true"])):active {
+    scale: 0.97;
+  }
 }
 
 /* Motion only shows a change: a number that went up, the cart bar arriving, a new line on the slip. */
 @keyframes pop {
-  40% {
-    scale: 1.25;
+  35% {
+    scale: 1.24;
+  }
+  70% {
+    scale: 0.96;
   }
 }
-.pop {
-  animation: pop 0.3s ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  .pop {
+    animation: pop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .badge-pop {
+    animation: pop 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 @keyframes rise {
   from {

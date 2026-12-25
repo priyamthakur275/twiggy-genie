@@ -38,14 +38,21 @@ interface BrowsePanelProps {
 }
 
 export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onOpenMenu, onAskGenie, asks }: BrowsePanelProps) {
-  const [filters, setFilters] = useState({ ...NO_FILTERS, ...start });
-  const [sort, setSort] = useState("rating");
-  const [openOnly, setOpenOnly] = useState(false);
+  const [filters, setFilters] = useState({
+    ...NO_FILTERS,
+    query: start?.query ?? "",
+    cuisine: start?.cuisine ?? "",
+    min_rating: start?.min_rating ?? "",
+    max_price: start?.max_price ?? "",
+    max_eta_minutes: start?.max_eta_minutes ?? "",
+  });
+  const [sort, setSort] = useState(start?.sort && start.sort in SORTS ? start.sort : "rating");
+  const [openOnly, setOpenOnly] = useState(Boolean(start?.open_only));
   const [savedOnly, setSavedOnly] = useState(false);
   const [found, setFound] = useState<SearchData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, again] = useAgain(error !== null);
-  const filtered = openOnly || savedOnly || Object.values(filters).some(Boolean);
+  const filtered = openOnly || savedOnly || sort !== "rating" || Object.values(filters).some(Boolean);
 
   // The old city's restaurants must not stay on screen under the new city's name.
   useEffect(() => setFound(null), [profile]);
@@ -74,6 +81,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
 
   function clearAll() {
     setFilters(NO_FILTERS);
+    setSort("rating");
     setOpenOnly(false);
     setSavedOnly(false);
   }
@@ -126,8 +134,8 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
           </button>
         ))}
         {pill("max_eta_minutes", "Any time", [["30", "Within 30 min"], ["45", "Within 45 min"], ["60", "Within 60 min"]])}
-        {pill("max_price", "Any price", [["150", "Up to ₹150"], ["250", "Up to ₹250"], ["400", "Up to ₹400"]])}
-        {pill("min_rating", "Any rating", [["4", "Rated 4+"], ["4.5", "Rated 4.5+"]])}
+        {pill("max_price", "Any price", [["150", "Up to ₹150"], ["200", "Up to ₹200"], ["250", "Up to ₹250"], ["400", "Up to ₹400"]])}
+        {pill("min_rating", "Any rating", [["4", "Rated 4+"], ["4.3", "Rated 4.3+"], ["4.5", "Rated 4.5+"]])}
         {pill("spice_min", "Any spice", [["2", "A little spicy"], ["3", "Spicy"], ["4", "Very spicy"]])}
         <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)} className={`${chip(savedOnly)} inline-flex items-center gap-1.5`}>
           <Heart aria-hidden="true" className="h-4 w-4" />

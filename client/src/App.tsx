@@ -616,7 +616,7 @@ export function App() {
             )}
             {label}
             {badge(id) > 0 && (
-              <span className="num absolute top-1.5 left-1/2 ml-2 min-w-5 rounded-full bg-turmeric px-1 text-center text-xs leading-5 font-bold text-ink">
+              <span key={badge(id)} className="badge-pop num absolute top-1.5 left-1/2 ml-2 min-w-5 rounded-full bg-turmeric px-1 text-center text-xs leading-5 font-bold text-ink">
                 {badge(id)}
               </span>
             )}
