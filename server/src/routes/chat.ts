@@ -33,12 +33,16 @@ const UuidParamSchema = z.string().uuid();
 const GUEST_MAX_AI_MESSAGES = 40;
 const CHAT_AI_TURN_EVENT = "CHAT_AI_TURN";
 
-/** True when a validated chat request will call an AI model (excludes eval users, quick replies and Place order button). */
-function countsTowardAiLimit(req: import("express").Request): boolean {
-  if (req.auth?.user.is_eval_user) return false;
+/** True when a validated chat request will call an AI model (excludes quick replies and the Place order button). */
+function callsAi(req: import("express").Request): boolean {
   const body = req.body as z.infer<typeof ChatRequestSchema> | undefined;
   if (!body || body.confirmation_id) return false;
   return !matchQuickRequest(body.message);
+}
+
+/** Test accounts may send messages quickly, but the daily limit still counts them. */
+function countsTowardAiLimit(req: import("express").Request): boolean {
+  return !req.auth?.user.is_eval_user && callsAi(req);
 }
 
 /** Atomically reserves one of a guest's 40 total AI messages. Survives restarts and deleted chats. */
@@ -99,6 +103,21 @@ export function createChatRouter(
       error: "RATE_LIMITED",
       message:
         "Too many AI chat messages from this address in 10 minutes. Please wait a while and try again — menus, search and the cart still work.",
+    },
+  });
+
+  // The free quota is a few hundred replies a day for everybody, so no address may use most of it.
+  const dailyAiLimiter = rateLimit({
+    keyGenerator: visitorKey,
+    windowMs: 24 * 60 * 60 * 1000,
+    max: appEnv.AI_DAILY_LIMIT_PER_ADDRESS,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => !callsAi(req),
+    message: {
+      error: "RATE_LIMITED",
+      message:
+        "This address has used its AI chat messages for today. Please try again tomorrow. Menus, search and the cart still work.",
     },
   });
 
@@ -214,7 +233,7 @@ export function createChatRouter(
    * POST /api/chat (H-10 SSE contract)
    * Events: session, text, tool_call, tool_result, done, error
    */
-  router.post("/chat", requireAuth, chatLimiter, validateChatRequest, ipAiLimiter, guestAiLimit, async (req, res, next) => {
+  router.post("/chat", requireAuth, chatLimiter, validateChatRequest, ipAiLimiter, dailyAiLimiter, guestAiLimit, async (req, res, next) => {
     try {
       const data = req.body as z.infer<typeof ChatRequestSchema>;
       const rawToken = extractBearerToken(req.headers.authorization);

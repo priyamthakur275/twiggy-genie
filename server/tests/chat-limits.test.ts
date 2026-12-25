@@ -149,7 +149,7 @@ it("limits AI messages to 40 per 10 minutes per address, without blocking quick 
   const orders = await request(baseIp).get("/api/orders").set("Authorization", `Bearer ${u2.token}`);
   expect(orders.body.orders).toHaveLength(1);
 
-  // Eval users are never limited by the new IP rule.
+  // Eval users are not held back by the 10-minute rule.
   const evalTok = await request(baseIp)
     .post("/api/eval/token")
     .send({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 });
@@ -237,4 +237,27 @@ it("limits each guest account to 40 AI messages total, while keeping quick repli
   expect(placeRes.status).toBe(200);
   const orders = await request(baseGuest).get("/api/orders").set("Authorization", `Bearer ${token}`);
   expect(orders.body.orders).toHaveLength(1);
+});
+
+it("counts test accounts in the daily limit of an address, and keeps everything without AI working", async () => {
+  const app = createApp(conn.db, { ...testEnv, AI_DAILY_LIMIT_PER_ADDRESS: 3 }, { modelOverride: okModel() });
+  const server = await new Promise<Server>((resolve) => {
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const chat = async (message: string) => {
+      // A new test account each time must not start a new limit.
+      const { body } = await request(base).post("/api/eval/token").send({ diet: "veg", allergens: [], city: "Bengaluru", budget: 500 });
+      return request(base).post("/api/chat").set("Authorization", `Bearer ${body.token}`).send({ message });
+    };
+    for (let i = 0; i < 3; i++) expect((await chat("something tasty")).status).toBe(200);
+    const blocked = await chat("something tasty");
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.message).toContain("tomorrow");
+    expect((await chat("show my cart")).status).toBe(200);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });

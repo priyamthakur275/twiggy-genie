@@ -30,5 +30,10 @@
     "db:migrate:prod": "node server/dist/db/migrate.js",
     "db:seed:prod": "node server/dist/db/seed.js",
     "test": "npm --workspace=server run test"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }
