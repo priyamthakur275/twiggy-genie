@@ -1,10 +1,22 @@
 # Scorecard: every official requirement
 
-Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `2a683e0`, serving `assets/index-R1vOeWRa.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, and `bb8a56b`.
+Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `8482076`, serving `assets/index-DQDcLzMs.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, and `2a683e0`.
 
-Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, and `2a683e0`.
+Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, and `8482076`.
 
 ### Checks after each release
+
+**`8482076`, 25 December.** Bespoke Twiggy cloche-pin brand mark and Swiggy × Zomato flagship UI polish (client-only: `client/src/` and `client/public/`):
+
+- Zero sparkles confirmed across `client/src/`, `client/index.html`, `favicon.svg`, `manifest.webmanifest`, and `offline.html`. Custom cloche-pin emblem deployed to `TwiggyLogo.tsx`, `favicon.svg`, `icon-192.png`, and `icon-512.png`; minimal monochrome dining-cloche SVG used for Genie
+- Local checks: `npm run typecheck`, `npm run build`, Vitest `29 files / 302 passed`, local contract `65/65` (`4.59s`), `tests/evals/selftest_evals.py` (`honest 50/50`, all 8 broken agents caught)
+- Cross-browser Playwright (`tests/browser/` including `axe-core` at 375 px & 1440 px): Chrome `71 passed` (`118.88s`), Firefox `71 passed` (`129.45s`), WebKit `68 passed, 3 skipped` (`117.92s`; the 3 documented macOS WebKit skips)
+- GitHub Actions CI run `51761142699`: green (`2m47s`). Render serves `assets/index-DQDcLzMs.js`
+- Live `/api/health`: `status: "ok"`, `database: "connected"`, `120` restaurants, `3,000` dishes, `ai_configured: true`
+- Live `/favicon.svg`: serves the custom cloche-pin SVG emblem
+- Live contract suite (`tests/contract/`): `65 passed` (`81.93s`)
+- Fresh incognito Chrome check on Desktop (`1440 px`) and Mobile (`375 px`): `0` horizontal overflow and `0` page errors across Login, Home (`8` craving tiles), Browse, Menu, Genie, Cart, Orders, and Connect (`/mcp reachable — 8 of 8 tools verified`)
+- The 50-case AI eval was not re-run (remains `fecfb9d`).
 
 **`2a683e0`, 25 December.** MNC Swiggy/Zomato visual overhaul (`816377f`) and universal `MediaRecorder` → `POST /api/voice/transcribe` fallback (`2a683e0`):
 
@@ -75,7 +87,7 @@ This table gives no points, because only the judges can.
 | Quantities | Verified in production | 24 Dec: 0, -1, 1.5, 51 and 1,000 refused, and the cart did not change |
 | Closed restaurants cannot take orders | Verified in production | Contract suite, 65 of 65 on the live link (`f2a258c`) |
 | PLACED to DELIVERED by a simulator | Verified in production | `ORD-E9A9DE58A7`, and `ORD-72E17BAB84` is DELIVERED |
-| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 25 Dec (`2a683e0`) |
+| Dataset: 120 restaurants, 3,000 dishes | Verified in production | `/api/health` on 25 Dec (`8482076`) |
 
 ## 3. MCP server (20 points)
 
@@ -115,7 +127,7 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Public repository, live link, CI | Verified in production | CI green on `2a683e0` (run `51757137590`); stale branch `rebuild/clean-room` deleted |
+| Public repository, live link, CI | Verified in production | CI green on `8482076` (run `51761142699`); Render serves `assets/index-DQDcLzMs.js` |
 | No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. None |
 | README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `eae5473` |
 | Tests | Verified locally | `2a683e0`: Vitest `302/302`, local contract `65/65`, eval selftest `50/50`, Chrome `70/70` + `6/6` voice, Firefox `71/71`, WebKit `68 passed, 3 skipped` |
