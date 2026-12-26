@@ -474,6 +474,7 @@ def sent_message(p, tool="add_to_cart", result={"item_count": 1, "total_amount":
 @pytest.mark.parametrize("width", [375, 1440])
 def test_genie_answers_beside_the_menu(person, width):
     p = person(width)
+    p.api("/cart/items", "POST", dish_id="D2118", quantity=1)  # what the tool in the answer below did
     sent = sent_message(p)
     p.go("menu=R085")
     name = RESTAURANTS["R085"]["name"]
@@ -1010,6 +1011,7 @@ def test_home_has_no_voice_switch_that_does_not_switch_voice(person):
 def test_genie_shows_real_cart_line_from_add_to_cart_tool_result(person):
     p = person(1440, "veg", ("peanut",), "Bengaluru", 1500)
     saved_reply = "Added to your cart."
+    p.api("/cart/items", "POST", dish_id="D2118", quantity=2)  # what the tool in the answer below did
     p.genie_replies(
         ("session", {"session_id": "00000000-0000-0000-0000-000000000021"}),
         ("tool_call", {"id": "a1", "name": "add_to_cart", "args": {"dish_id": "D2118", "quantity": 2}}),
@@ -1037,6 +1039,13 @@ def test_genie_shows_real_cart_line_from_add_to_cart_tool_result(person):
     assert "₹544" in cart_line.inner_text()
     bubble = p.page.locator("article[aria-label='Genie']").last.locator("div.max-w-\\[44rem\\]").inner_text()
     assert bubble.strip() == saved_reply
+    offers = p.page.locator("ul[aria-label='Say next']")
+    assert offers.locator("button").all_inner_texts() == ["Show my order summary", "Add a dessert from the same place"], "there are two already"
+    # The user empties the cart beside the chat. Genie's old reply must not go on showing two dosas.
+    p.page.get_by_role("button", name="Clear", exact=True).click()
+    p.page.wait_for_selector("text=It is empty.")
+    assert cart_line.count() == 0
+    assert offers.count() == 0
 
 
 def test_phone_menu_sticky_bars_are_compact_with_44px_targets(person):

@@ -303,7 +303,7 @@ npm test
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **31 test files, 358 passed (358)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
+- `npm test`: **31 test files, 360 passed (360)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 

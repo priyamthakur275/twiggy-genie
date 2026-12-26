@@ -1,11 +1,13 @@
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { and, eq } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { getActiveDataDir, loadEnv } from "../src/config/env.js";
 import { createDbConnection, type DbConnection } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
+import { auditEvents } from "../src/db/schema.js";
 import { seedDataset } from "../src/db/seed.js";
 import { cleanTextForSpeech, pcm16ToWav } from "../src/routes/voice.js";
 
@@ -491,4 +493,38 @@ it("serves repeated normalized phrases from the 64-entry LRU cache with X-Voice-
   } finally {
     fetchSpy.mockRestore();
   }
+});
+
+it("counts a guest's spoken message once, and still limits clips", async () => {
+  const guest = (await request(app).post("/api/auth/demo").expect(200)).body as { token: string; user: { id: string } };
+  const speak = () =>
+    request(app)
+      .post("/api/voice/transcribe?lang=en-IN")
+      .set("Authorization", `Bearer ${guest.token}`)
+      .set("Content-Type", "audio/webm")
+      .send(Buffer.from("clip"));
+  const count = async (eventType: string) =>
+    (await conn.db.select().from(auditEvents).where(and(eq(auditEvents.userId, guest.user.id), eq(auditEvents.eventType, eventType)))).length;
+  const add = (eventType: string, times: number) =>
+    conn.db.insert(auditEvents).values(Array.from({ length: times }, () => ({ userId: guest.user.id, eventType, source: "agent" as const })));
+
+  expect((await speak()).status).toBe(200);
+  expect(await count("CHAT_AI_TURN")).toBe(0);
+  await request(app).post("/api/chat").set("Authorization", `Bearer ${guest.token}`).send({ message: "Two masala dosas under 300" }).expect(200);
+  expect(await count("CHAT_AI_TURN")).toBe(1);
+
+  // A clip uses the AI even when its text is never sent, so clips have their own cap of 40.
+  await add("VOICE_CLIP", 39);
+  expect((await speak()).body.error).toBe("GUEST_AI_LIMIT");
+});
+
+it("refuses a clip from a guest who has no AI message left to send it with", async () => {
+  const guest = (await request(app).post("/api/auth/demo").expect(200)).body as { token: string; user: { id: string } };
+  await conn.db.insert(auditEvents).values(Array.from({ length: 40 }, () => ({ userId: guest.user.id, eventType: "CHAT_AI_TURN", source: "agent" as const })));
+  const res = await request(app)
+    .post("/api/voice/transcribe?lang=en-IN")
+    .set("Authorization", `Bearer ${guest.token}`)
+    .set("Content-Type", "audio/webm")
+    .send(Buffer.from("clip"));
+  expect(res.status).toBe(429);
 });

@@ -6,6 +6,14 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
+**Four last fixes, 26 December** (the commit after `5ed9a08`). Checked on a local production build, not yet live when this was written:
+
+- Genie's cart line and its "Say next" buttons follow the real cart. On the live site, an old reply had still said "1 × Masala Dosa" after the cart was emptied
+- The description of `cancel_order` tells every assistant to ask the user first. The tool itself works as before, so in Claude Desktop this is an instruction and not a server rule
+- With the voice fallback, a spoken message counts as one of a guest's 40 AI messages, not two. Clips have their own limit of 40
+- `npm test`: 31 files, 360 passed. `tests/contract/`: 65 passed. Eval self-test: 9 of 9. Chrome browser tests: 78 passed. Firefox and WebKit were last run on `912f0a1`
+- The 50-case AI eval was not re-run (remains `fecfb9d`)
+
 **Cancel question and tighter screens, 26 December** (`912f0a1` and the commit after it). Checked on a local production build, not yet live when this was written:
 
 - Genie asks "Are you sure you want to cancel ORD-...?" and the server cancels only after a clear yes in the next message. The second commit fixes three cases that the first one got wrong: "Can you cancel my order?" was taken as a refusal, Genie could ask twice, and "Yes, I'm sure" was not accepted. The MCP tool and the Orders page work as before

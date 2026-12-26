@@ -291,7 +291,7 @@ export function createMcpServer(
     "cancel_order",
     {
       description:
-        "Cancel one of the user's orders while it is in PLACED or ACCEPTED status. Orders in PREPARING, OUT_FOR_DELIVERY, or DELIVERED cannot be cancelled.",
+        "Cancel one of the user's orders while it is in PLACED or ACCEPTED status. This cannot be undone. First ask the user \"Are you sure you want to cancel <order_id>?\" and call this only after a clear yes in their next message. Orders in PREPARING, OUT_FOR_DELIVERY, or DELIVERED cannot be cancelled.",
       inputSchema: CancelOrderToolInput,
       outputSchema: CancelOrderToolOutput,
       annotations: AFFECTS_ORDER,

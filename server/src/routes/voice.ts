@@ -23,6 +23,7 @@ const TTS_VOICE = "Aoede"; // Warm, natural female prebuilt Gemini voice
 const TTS_CACHE_MAX_ENTRIES = 64;
 const GUEST_MAX_AI_MESSAGES = 40;
 const CHAT_AI_TURN_EVENT = "CHAT_AI_TURN";
+const VOICE_CLIP_EVENT = "VOICE_CLIP";
 
 interface CachedTtsAudio {
   buffer: Buffer;
@@ -101,21 +102,26 @@ function parsePcmParams(mimeType: string): { sampleRate: number; channels: numbe
   };
 }
 
-/** Shares the guest 40-turn AI quota with /api/chat so voice cannot bypass the cap. */
-async function consumeGuestAiTurn(db: DbClient, userId: string): Promise<boolean> {
+/**
+ * Lets a guest turn a clip into text while they have an AI message left. The message itself is counted by /api/chat,
+ * so a spoken one counts once. Clips have a cap of their own, because each clip uses the AI even if nothing is sent.
+ */
+async function reserveGuestClip(db: DbClient, userId: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
-    const [row] = await tx
-      .select({ count: sql<number>`count(*)::int` })
-      .from(auditEvents)
-      .where(and(eq(auditEvents.userId, userId), eq(auditEvents.eventType, CHAT_AI_TURN_EVENT)));
-    if ((row?.count ?? 0) >= GUEST_MAX_AI_MESSAGES) return false;
+    for (const eventType of [CHAT_AI_TURN_EVENT, VOICE_CLIP_EVENT]) {
+      const [row] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(auditEvents)
+        .where(and(eq(auditEvents.userId, userId), eq(auditEvents.eventType, eventType)));
+      if ((row?.count ?? 0) >= GUEST_MAX_AI_MESSAGES) return false;
+    }
     await tx.insert(auditEvents).values({
       userId,
-      eventType: CHAT_AI_TURN_EVENT,
+      eventType: VOICE_CLIP_EVENT,
       severity: "info",
       source: "agent",
-      details: { channel: "voice_transcribe" },
+      details: {},
     });
     return true;
   });
@@ -232,7 +238,7 @@ export function createVoiceRouter(
         next();
         return;
       }
-      const allowed = await consumeGuestAiTurn(db, req.auth!.userId);
+      const allowed = await reserveGuestClip(db, req.auth!.userId);
       if (!allowed) {
         res.status(429).json({
           error: "GUEST_AI_LIMIT",

@@ -169,13 +169,28 @@ function foundDishes(trace: ToolTraceItem[]): Array<DishData & { restaurantName:
   return restaurants.slice(0, 4).flatMap((r) => r.dishes.slice(0, 1).map((d) => ({ ...d, restaurantName: r.name })));
 }
 
-/** What people usually say next, from what Genie has just done. */
-function nextSteps(trace: ToolTraceItem[]): string[] {
+type CartLine = { dish_id: string; name: string; quantity: number };
+
+/** True while the cart still holds just what this add_to_cart answer said. The user can change the cart anywhere on the site. */
+function isStillTheCart(answer: Result, cart: CartData | null): boolean {
+  const lines = answer.items as CartLine[] | undefined;
+  return (
+    cart !== null &&
+    Array.isArray(lines) &&
+    lines.length === cart.items.length &&
+    answer.total_amount === cart.total_amount &&
+    lines.every((line) => cart.items.some((i) => i.dish_id === line.dish_id && i.quantity === line.quantity))
+  );
+}
+
+/** What people usually say next, from what Genie has just done and what the cart holds now. */
+function nextSteps(trace: ToolTraceItem[], cart: CartData | null): string[] {
   const last = trace.filter((t) => !t.is_error && t.data).at(-1);
   const data = (last?.data ?? {}) as Result;
   if (last?.name === "search_restaurants" && data.total > 0) return ["Something cheaper", "Less spicy", "What arrives fastest?"];
-  if (last?.name === "add_to_cart" && data.item_count > 0) return ["Show my order summary", "Make it two", "Add a dessert from the same place"];
-  if (last?.name === "view_cart" && data.item_count > 0) return ["Show my order summary", "Make it cheaper"];
+  const inCart = cart?.item_count ?? 0;
+  if (last?.name === "add_to_cart" && inCart > 0) return ["Show my order summary", ...(inCart === 1 ? ["Make it two"] : []), "Add a dessert from the same place"];
+  if (last?.name === "view_cart" && inCart > 0) return ["Show my order summary", "Make it cheaper"];
   if (last?.name === "place_order" && data.placed) return ["Where is my order?"];
   return [];
 }
@@ -407,10 +422,8 @@ export function ChatPanel(props: ChatPanelProps) {
     const showSummary = Boolean(idle && waiting && summary && summary.items?.length > 0);
     const bubbleText = showSummary && m.content ? concisePreviewText(m.content, Boolean(placed)) : m.content;
     const addedCart = !showSummary && !placed?.placed ? lastResult(trace, "add_to_cart") : null;
-    const cartLineItems = Array.isArray(addedCart?.items)
-      ? (addedCart.items as Array<{ dish_id?: string; name?: string; quantity?: number }>)
-      : null;
-    const showCartLine = Boolean(addedCart && cartLineItems && typeof addedCart.total_amount === "number");
+    // An older reply must not go on showing a cart that has changed since.
+    const cartLines = isLast && addedCart && isStillTheCart(addedCart, cart) ? (addedCart.items as CartLine[]) : null;
 
     return (
       <article key={m.id} aria-label="Genie" className="space-y-3">
@@ -434,16 +447,14 @@ export function ChatPanel(props: ChatPanelProps) {
             </p>
           )
         )}
-        {showCartLine && cartLineItems && addedCart && (
+        {cartLines && cart && (
           <p
             data-testid="real-cart-line"
             className="num max-w-[44rem] rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-stone-200"
           >
             <span className="font-semibold text-white">Cart:</span>{" "}
-            {cartLineItems.length > 0
-              ? cartLineItems.map((item) => `${item.quantity ?? 0} × ${item.name ?? "Item"}`).join(", ")
-              : "empty"}{" "}
-            · <strong className="font-semibold text-white">{rupees(addedCart.total_amount as number)}</strong>
+            {cartLines.length > 0 ? cartLines.map((line) => `${line.quantity} × ${line.name}`).join(", ") : "empty"} ·{" "}
+            <strong className="font-semibold text-white">{rupees(cart.total_amount)}</strong>
           </p>
         )}
         {idle && dishes.length > 0 && (
@@ -485,7 +496,7 @@ export function ChatPanel(props: ChatPanelProps) {
   }
 
   const lastReply = messages.at(-1);
-  const next = !sending && !outdated && !error && lastReply?.role === "assistant" ? nextSteps(lastReply.tool_trace ?? []) : [];
+  const next = !sending && !outdated && !error && lastReply?.role === "assistant" ? nextSteps(lastReply.tool_trace ?? [], cart) : [];
   const waitsForYes = ["preview_order", "place_order"].includes((lastReply?.tool_trace ?? []).at(-1)?.name ?? "") && next.length === 0;
   const notAsked = pageAsks.filter((ask) => !messages.some((message) => message.role === "user" && message.content === ask));
   const offers = messages.length === 0 || sending || error || waitsForYes ? [] : next.length > 0 ? next : beside ? notAsked.slice(0, 3) : [];
