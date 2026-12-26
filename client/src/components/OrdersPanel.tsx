@@ -134,7 +134,7 @@ export function OrdersPanel({
           </h3>
           <ul className="mt-3 space-y-5">
             {moving.map((order) => (
-              <li key={order.order_id} className="mnc-card overflow-hidden rounded-2xl border border-line bg-white">
+              <li key={order.order_id} className="mnc-card overflow-hidden rounded-2xl border border-line border-t-[3px] border-t-brand-bright bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-obsidian px-5 py-2.5 text-white">
                   <span className="micro-label inline-flex items-center gap-2 text-emerald-300">
                     <span aria-hidden="true" className="pulse-live h-2 w-2 rounded-full bg-emerald-400" />
@@ -211,7 +211,7 @@ export function OrdersPanel({
                       type="button"
                       aria-label={`Reorder ${order.order_id} from ${order.restaurant_name}`}
                       onClick={() => onReorder(order)}
-                      className={quietButton}
+                      className="inline-flex min-h-10 items-center justify-center rounded-xl border border-leaf/40 bg-white px-4 text-sm font-bold text-leaf hover:border-leaf hover:bg-leaf-pale"
                     >
                       Reorder
                     </button>

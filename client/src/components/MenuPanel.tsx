@@ -289,8 +289,8 @@ export function MenuPanel(props: MenuPanelProps) {
                   <button
                     type="button"
                     onClick={() => body.current?.querySelector(`[aria-label="${name}"]`)?.scrollIntoView({ behavior: "smooth" })}
-                    className={`flex min-h-11 items-center gap-2 border-b-2 px-2.5 text-sm font-semibold ${
-                      here ? "border-leaf text-leaf" : "border-transparent text-soft hover:text-ink"
+                    className={`flex min-h-11 items-center gap-2 border-b-[3px] px-2.5 text-sm font-bold ${
+                      here ? "border-brand-bright text-leaf" : "border-transparent text-soft hover:text-ink"
                     }`}
                   >
                     <DishPic name={name} restaurant={restaurant.name} className="h-7 w-7 rounded-full" />

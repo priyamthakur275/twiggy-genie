@@ -192,7 +192,7 @@ export function CartPanel({
                 {item.quantity > 1 && ` (${rupees(item.unit_price)} each)`}
               </p>
             </div>
-            <div className="num flex shrink-0 items-center rounded-xl border border-line bg-white font-bold shadow-xs">
+            <div className="num flex shrink-0 items-center rounded-lg border border-[#d4d5d9] bg-white font-extrabold shadow-[0_2px_6px_rgba(40,44,63,0.08)]">
               <button
                 type="button"
                 aria-disabled={busy}
@@ -202,7 +202,7 @@ export function CartPanel({
               >
                 {item.quantity === 1 ? <Trash2 aria-hidden="true" className="h-3.5 w-3.5 text-chilli" /> : <Minus aria-hidden="true" className="h-3.5 w-3.5" />}
               </button>
-              <span className="w-6 text-center text-sm text-ink" aria-label={`Quantity ${item.quantity}`}>
+              <span className="w-6 text-center text-sm text-veg" aria-label={`Quantity ${item.quantity}`}>
                 {item.quantity}
               </span>
               <button

@@ -5,25 +5,26 @@
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter", "Anek Devanagari Variable", system-ui, -apple-system, sans-serif;
 
-  /* Obsidian × Alabaster Flagship Design Bible v2.0 (WCAG AA 4.5:1+ verified) */
-  --color-obsidian: #14110f; /* Deep Obsidian editorial hero & auth canvas */
-  --color-dock: #161412; /* Floating Obsidian Genie concierge dock */
-  --color-terminal: #121110; /* Obsidian MCP terminal surface */
-  --color-leaf: #c83e0a; /* Brand Vermilion (5.37:1 with #FFFFFF) */
-  --color-leaf-dark: #a83207; /* Brand Vermilion hover (7.18:1 with #FFFFFF) */
-  --color-leaf-pale: #fff4ee; /* Soft Vermilion tint */
-  --color-turmeric: #c83e0a; /* Primary loud accent: ordering & badges */
+  /* Swiggy-inspired crisp light food canvas + warm dark Genie dock (WCAG AA 4.5:1+ verified) */
+  --color-obsidian: #14110f; /* Deep warm dark canvas for Genie & auth hero */
+  --color-dock: #161412; /* Floating warm dark Genie concierge dock */
+  --color-terminal: #121110; /* Dark MCP terminal surface */
+  --color-brand-bright: #fc8019; /* Swiggy-inspired vibrant orange for non-text accents/borders */
+  --color-leaf: #c2410c; /* WCAG AA Brand Orange for text & buttons (5.18:1 on #FFFFFF) */
+  --color-leaf-dark: #9a3412; /* Brand Orange hover (7.22:1 with #FFFFFF) */
+  --color-leaf-pale: #fff3e8; /* Soft warm orange tint */
+  --color-turmeric: #c2410c; /* Primary loud accent: ordering & badges */
   --color-slip: #ffffff; /* Pure elevated white card surface */
-  --color-slip-line: #e7e5e4; /* Subtle warm hairline border */
-  --color-ivory: #fafafa; /* Alabaster page canvas */
-  --color-cream: #f4f4f5; /* Subtle secondary band */
-  --color-steel: #f4f4f5; /* Subtle chip & skeleton surface */
-  --color-line: #e7e5e4; /* Warm hairline borders */
-  --color-ink: #14110f; /* Primary Obsidian ink text */
-  --color-charcoal: #14110f; /* Primary dark chrome surface */
-  --color-bubble: #f4f4f5; /* Light bubble surface */
-  --color-soft: #475569; /* Secondary text (7.3:1 on #FAFAFA, 7.58:1 on #FFFFFF) */
-  --color-muted: #57534e; /* Muted metadata on white (7.4:1) */
+  --color-slip-line: #e2e2e7; /* Crisp Swiggy hairline border */
+  --color-ivory: #ffffff; /* Pure crisp white page canvas */
+  --color-cream: #f2f2f3; /* Subtle cool gray section band */
+  --color-steel: #f2f2f3; /* Subtle chip & skeleton surface */
+  --color-line: #e2e2e7; /* Crisp hairline borders */
+  --color-ink: #02060c; /* Deep crisp primary ink text */
+  --color-charcoal: #161412; /* Warm dark chrome surface (Genie) */
+  --color-bubble: #f2f2f3; /* Light bubble surface */
+  --color-soft: #475569; /* Secondary text (7.58:1 on #FFFFFF) */
+  --color-muted: #57534e; /* Muted metadata on white (7.4:1 on #FFFFFF) */
   --color-veg: #166534; /* Trust Emerald veg indicator & ADD button (7.18:1 on #FFFFFF) */
   --color-rating: #166534; /* Trust Emerald rating pill bg (7.18:1 with #FFFFFF) */
   --color-jain: #047857; /* Jain badge text on #ECFDF5 (5.25:1) */

@@ -52,22 +52,22 @@ export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listNa
         <div className="flex items-center gap-2">
           <VegMark type={dish.veg_type} />
           {dish.jain_friendly && (
-            <span className="rounded bg-jain-bg px-1.5 py-0.5 text-[0.7rem] leading-none font-bold text-jain">
+            <span className="rounded-md bg-jain-bg px-1.5 py-0.5 text-[0.7rem] leading-none font-bold tracking-wide text-jain">
               JAIN
             </span>
           )}
         </div>
-        <p className="mt-1.5 text-base leading-snug font-bold text-ink sm:text-lg">{dish.name}</p>
-        {restaurantName && <p className="text-sm text-soft">{restaurantName}</p>}
+        <p className="mt-1.5 text-[1.0625rem] leading-snug font-extrabold tracking-[-0.01em] text-ink">{dish.name}</p>
+        {restaurantName && <p className="text-sm font-medium text-soft">{restaurantName}</p>}
         <p className="num mt-1 text-base font-extrabold text-ink">{rupees(dish.price)}</p>
         <div className="mt-2">
           <Facts dish={dish} showJain={false} />
         </div>
-        <p className="mt-1.5 text-xs text-soft">{allergyLine(dish)}</p>
+        <p className="mt-1.5 text-xs font-medium text-muted">{allergyLine(dish)}</p>
       </div>
       {photo ? (
         <div className="relative w-32 shrink-0 pb-4">
-          <div className="overflow-hidden rounded-xl border border-line bg-steel">
+          <div className="overflow-hidden rounded-2xl bg-steel shadow-[0_3px_12px_rgba(2,6,12,0.08)]">
             <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="h-[116px] w-32" />
           </div>
           <div className="absolute right-2 bottom-0 left-2">
@@ -86,23 +86,23 @@ export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listNa
 /** One dish as a sleek elevated mini-card for horizontal shelves and Genie search results. */
 export function DishTile({ dish, restaurant, restaurantName, inCart, busy, onChange }: DishProps) {
   return (
-    <li className="card mnc-shadow-sm flex w-54 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-line bg-white sm:w-58">
+    <li className="card flex w-54 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_2px_10px_rgba(2,6,12,0.05)] hover:shadow-[0_12px_28px_-10px_rgba(2,6,12,0.16)] sm:w-58">
       <span className="block overflow-hidden bg-steel">
         <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="zoom h-36 w-full" />
       </span>
-      <div className="flex flex-1 flex-col p-3">
-        <p className="flex items-start gap-1.5 text-sm leading-snug font-bold text-ink">
+      <div className="flex flex-1 flex-col p-3.5">
+        <p className="flex items-start gap-1.5 text-sm leading-snug font-extrabold text-ink">
           <span className="mt-0.5 shrink-0">
             <VegMark type={dish.veg_type} />
           </span>
           <span className="line-clamp-2">{dish.name}</span>
         </p>
-        {restaurantName && <p className="mt-0.5 truncate text-xs text-soft">{restaurantName}</p>}
+        {restaurantName && <p className="mt-0.5 truncate text-xs font-medium text-soft">{restaurantName}</p>}
         <div className="mt-2">
           <Facts dish={dish} />
         </div>
-        <p className="mt-1.5 mb-3 text-xs text-soft">{allergyLine(dish)}</p>
-        <div className="mt-auto flex items-center justify-between gap-2.5">
+        <p className="mt-1.5 mb-3 text-xs font-medium text-muted">{allergyLine(dish)}</p>
+        <div className="mt-auto flex items-center justify-between gap-2.5 border-t border-dashed border-line pt-2.5">
           <strong className="num text-base font-extrabold text-ink">{rupees(dish.price)}</strong>
           <div className="w-24">
             <AddButton dishName={dish.name} inCart={inCart} busy={busy} onChange={onChange} />

@@ -34,7 +34,7 @@ export function AddButton({ dishName, inCart, busy, listName = "cart", onChange 
           change(1);
         }}
         aria-label={`Add ${dishName} to ${listName}`}
-        className="h-9 w-full rounded-xl border border-line bg-white text-sm font-extrabold tracking-wide text-veg uppercase shadow-[0_4px_12px_rgba(15,23,42,0.14)] hover:border-veg hover:bg-emerald-50 aria-disabled:cursor-default aria-disabled:border-line aria-disabled:text-soft aria-disabled:hover:bg-white"
+        className="h-9 w-full rounded-lg border border-[#d4d5d9] bg-white text-sm font-extrabold tracking-wide text-veg uppercase shadow-[0_3px_8px_rgba(40,44,63,0.12)] hover:border-veg hover:bg-emerald-50 aria-disabled:cursor-default aria-disabled:border-line aria-disabled:text-soft aria-disabled:hover:bg-white"
       >
         Add
       </button>
@@ -42,7 +42,7 @@ export function AddButton({ dishName, inCart, busy, listName = "cart", onChange 
   }
   const step = "flex h-9 w-8 items-center justify-center text-veg hover:bg-emerald-50 aria-disabled:opacity-50";
   return (
-    <div className="num flex h-9 w-full items-center justify-between overflow-hidden rounded-xl border border-line bg-white text-sm font-extrabold text-veg shadow-[0_4px_12px_rgba(15,23,42,0.14)]">
+    <div className="num flex h-9 w-full items-center justify-between overflow-hidden rounded-lg border border-[#d4d5d9] bg-white text-sm font-extrabold text-veg shadow-[0_3px_8px_rgba(40,44,63,0.12)]">
       <button
         type="button"
         aria-disabled={busy}

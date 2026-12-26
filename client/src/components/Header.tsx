@@ -29,7 +29,7 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white/95 text-ink backdrop-blur-md">
+    <header className="sticky top-0 z-20 bg-white/98 text-ink shadow-[0_15px_40px_-20px_rgba(40,44,63,0.16)] backdrop-blur-md">
       <div className="mx-auto flex h-14 w-full max-w-[88rem] items-center gap-2 px-4 sm:px-6 lg:h-16 lg:px-8 xl:gap-3">
         <h1 className="shrink-0">
           <button
@@ -56,7 +56,7 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
         <form
           role="search"
           onSubmit={handleSearchSubmit}
-          className="mx-auto hidden min-w-0 max-w-lg flex-1 items-center gap-1.5 rounded-full border border-line bg-steel py-0.5 pr-1 pl-3.5 focus-within:border-leaf focus-within:bg-white focus-within:ring-2 focus-within:ring-leaf/15 xl:flex"
+          className="mx-auto hidden min-w-0 max-w-lg flex-1 items-center gap-1.5 rounded-xl border border-line bg-steel py-0.5 pr-1 pl-3.5 focus-within:border-brand-bright focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-bright/20 xl:flex"
         >
           <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-soft" />
           <input
@@ -84,8 +84,8 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
               type="button"
               aria-current={active ? "page" : undefined}
               onClick={() => onGo(id)}
-              className={`inline-flex shrink-0 items-center whitespace-nowrap border-b-[2.5px] px-2 pt-0.5 text-[0.9rem] font-semibold ${
-                active ? "border-leaf text-ink" : "border-transparent text-soft hover:text-ink"
+              className={`inline-flex shrink-0 items-center whitespace-nowrap border-b-[3px] px-2.5 pt-0.5 text-[0.9rem] font-bold ${
+                active ? "border-brand-bright text-leaf" : "border-transparent text-ink/80 hover:text-leaf"
               }`}
             >
               {label}

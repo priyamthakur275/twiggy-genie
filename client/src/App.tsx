@@ -601,7 +601,7 @@ export function App() {
           ref={launcher}
           type="button"
           onClick={openGenie}
-          className="group fixed right-6 bottom-6 z-20 hidden items-center gap-2.5 rounded-full bg-obsidian py-2.5 pr-5 pl-3.5 text-sm font-bold text-white shadow-[0_12px_32px_rgba(20,17,15,0.38)] ring-1 ring-inset ring-white/12 hover:bg-stone-900 lg:flex"
+          className="group fixed right-6 bottom-6 z-20 hidden items-center gap-2.5 rounded-full bg-obsidian py-2.5 pr-5 pl-3.5 text-sm font-bold text-white shadow-[0_12px_32px_rgba(20,17,15,0.38)] ring-2 ring-brand-bright/70 hover:bg-stone-900 lg:flex"
         >
           <Genie bare className="h-5 w-5" />
           <span>Ask Genie</span>
@@ -696,14 +696,14 @@ export function App() {
         <button
           type="button"
           onClick={() => go("cart")}
-          className="rise num fixed inset-x-3 bottom-[calc(5.85rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-14 max-w-xl items-center gap-3 rounded-2xl bg-leaf py-2 pr-2.5 pl-4 text-left font-bold text-white shadow-[0_8px_24px_rgba(200,62,10,0.35)] hover:bg-leaf-dark lg:hidden"
+          className="rise num fixed inset-x-3 bottom-[calc(5.85rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-14 max-w-xl items-center gap-3 rounded-2xl bg-rating py-2 pr-2.5 pl-4 text-left font-bold text-white shadow-[0_10px_28px_rgba(22,101,52,0.35)] hover:brightness-95 lg:hidden"
         >
           <ReceiptText aria-hidden="true" className="h-5 w-5 shrink-0" />
           <span key={cart!.version} className="pop min-w-0 flex-1 truncate text-sm">
             {count} {count === 1 ? "item" : "items"} · {rupees(cart!.total_amount)}
             <span className="block truncate text-xs font-medium text-white">{cart!.restaurant?.name}</span>
           </span>
-          <span className="flex shrink-0 items-center gap-0.5 rounded-xl bg-white py-1.5 pr-2 pl-3 text-sm font-bold text-leaf">
+          <span className="flex shrink-0 items-center gap-0.5 rounded-xl bg-white py-1.5 pr-2 pl-3 text-sm font-extrabold text-rating">
             View cart
             <ChevronRight aria-hidden="true" className="h-4 w-4" />
           </span>
