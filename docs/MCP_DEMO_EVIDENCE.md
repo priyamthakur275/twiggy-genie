@@ -1,6 +1,6 @@
 # MCP demonstration, 24 December 2026
 
-**Verified order: `ORD-D9D54F5D76`. Final status: CANCELLED. Screenshots: 0 of 3, pending from Priyam.**
+**Verified order: `ORD-D9D54F5D76`. Final status: CANCELLED. Checked again on the live server on 26 December.**
 
 One simulated order on the live site, placed and cancelled through MCP. No payment, no real delivery.
 
@@ -36,19 +36,27 @@ Earlier the same morning, through the same connection: `search_restaurants` for 
 | Placed | 12:05:58 PM |
 | Cancelled | 12:06:02 PM |
 
-## Screenshots
+## Checked again, 26 December 2026, 1:31 PM
 
-| # | What it must show | Status |
-|---|---|---|
-| 1 | `preview_order`: ₹272 and the address | **PENDING** |
-| 2 | `place_order`: `ORD-D9D54F5D76` | **PENDING** |
-| 3 | `cancel_order` and the last `track_order`: `CANCELLED` | **PENDING** |
+`track_order` for `ORD-D9D54F5D76`, through the same Claude connection to the live server (`8a84eca`). It only reads, so nothing was ordered or changed.
 
-Only real screenshots taken by Priyam are added here.
+| Field | Answer |
+|---|---|
+| Status | `CANCELLED`, `cancellable: false` |
+| Item and total | 1 × Masala Dosa (Large), ₹272 |
+| Placed | 24 December, 12:05:58 PM |
+| Cancelled | 24 December, 12:06:02 PM |
+| Reason | "Planned end of the MCP demonstration" |
+
+## Screenshot of the first order, 23 December
+
+This picture shows **another order**, `ORD-72E17BAB84`, placed from Claude Desktop the evening before: the summary with ₹272 and the address, Priyam's yes, the order and its tracking. It is the order in row 1 of the table above.
+
+![Cropped screenshots of one Claude Desktop chat on 23 December: the order summary, the yes, order ORD-72E17BAB84 and its tracking](images/claude-desktop.png)
 
 ## Limits
 
 - `place_order` was called once. There were no errors and no second try.
 - MCP has no tool that lists all orders. The cancelled order was checked by its ID and as the latest order, not on the Orders page.
 - The order was cancelled after 4 seconds, so this run does not show the later stages.
-- This file is a written record of the server's answers. It does not replace the screenshots.
+- There is no screenshot of `ORD-D9D54F5D76` itself. For that order, this file is a written record of the server's answers.

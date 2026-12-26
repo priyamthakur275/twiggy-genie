@@ -6,6 +6,14 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
+**`8a84eca`, 26 December, before submission.** No code was changed after `562f9f2`:
+
+- On a local production build: `npm test` 340 passed, `tests/contract/` 65 passed, Chrome browser tests 74 passed
+- Live, as a guest: a Hinglish request put two dosas in the cart and showed the order summary (₹544, "We will ask you twice"), with a reply in Hinglish. No order was placed, and the cart was emptied
+- Live, through Claude's MCP connection: `track_order` shows `ORD-D9D54F5D76` as `CANCELLED`
+- Not tested: a real phone, a real microphone, Cursor and a screen reader
+- The 50-case AI eval was not re-run (remains `fecfb9d`)
+
 **`562f9f2`, 25 December.** Freeze polish (Roman Hinglish script-matching rule, 64-entry server-side TTS LRU cache with `X-Voice-Cache: hit`/`miss`, and shared `normalizeTextForSpeech` / `trimSpeechText` in `@twiggy/shared` for natural Indian rupee & order-ID speech under 480 chars):
 
 - Bundle split (`vite build`): **zero `>500 kB` chunk warnings** — main entry `index-C0YDjOje.js` `467.59 kB` (gzip `139.62 kB`), `icons` `29.48 kB`, `ConnectPanel` `18.17 kB`, `GroupPanel` `9.55 kB`, `OrdersPanel` `7.36 kB`, `ProfileDialog` `5.78 kB`, `react` `4.21 kB`, CSS `91.73 kB`
@@ -174,7 +182,7 @@ This table gives no points, because only the judges can.
 | Requirement | Status | Evidence |
 |---|---|---|
 | Eight exact tool names, typed input and output (M3) | Verified in production | 25 Dec, `bb8a56b`: live contract `65/65` and Connect page `"Verify /mcp endpoint"` confirmed `8 of 8 tools verified` |
-| Works from a real client | Verified in production | All eight tools from Claude Desktop. 23 Dec: `ORD-72E17BAB84`. 24 Dec: `ORD-D9D54F5D76` placed, tracked and cancelled. See [the record](../docs/MCP_DEMO_EVIDENCE.md). Three screenshots are missing |
+| Works from a real client | Verified in production | All eight tools from Claude Desktop. 23 Dec: `ORD-72E17BAB84`. 24 Dec: `ORD-D9D54F5D76` placed, tracked and cancelled. See [the record](../docs/MCP_DEMO_EVIDENCE.md), with a screenshot of the first order. The cancelled order was read again on the live server on 26 Dec |
 | No order without a valid confirmation | Verified in production | 24 Dec, from Claude: an invented ID gave `CONFIRMATION_INVALID` |
 
 ## 4. Genie (20 points)

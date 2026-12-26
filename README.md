@@ -253,7 +253,7 @@ The website uses these. All paths start with `/api`. All need a bearer token, ex
 ### Voice
 
 - **Voice input (Chrome, Edge, Safari, Brave, Firefox):** uses the browser Web Speech API where supported and automatically falls back to `MediaRecorder` → `POST /api/voice/transcribe` (English, Hindi, or Hinglish; 2 MB clip cap) in Brave, Firefox, or when browser speech recognition is unavailable.
-- **Voice output:** calls authenticated `POST /api/voice/speak` (500-char cap, markdown/URL/emoji stripping, natural spoken `₹` amounts, 1 retry on transient 5xx/network hiccups) for female neural TTS audio, and smoothly falls back to the best ranked natural female browser voice (skipping robotic/male voices) whenever the server returns `503` (for example, when Free Tier TTS quota is exhausted) with zero error toast.
+- **Voice output:** calls authenticated `POST /api/voice/speak` (480-char cap, markdown/URL/emoji stripping, natural spoken `₹` amounts, 1 retry on transient 5xx/network hiccups) for female neural TTS audio, and smoothly falls back to the best ranked natural female browser voice (skipping robotic/male voices) whenever the server returns `503` (for example, when Free Tier TTS quota is exhausted) with zero error toast.
 
 ---
 
@@ -303,7 +303,7 @@ npm test
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **30 test files, 338 passed (338)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
+- `npm test`: **30 test files, 340 passed (340)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -320,7 +320,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, and `axe-core` accessibility (no serious or critical violations on home, menu, cart, orders, Connect, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results: **66 passed** in Chrome. Before the last 11 tests were added, **55 passed** in Firefox, and **52 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
+Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, and `axe-core` accessibility (no serious or critical violations on home, menu, cart, orders, Connect, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results, on `562f9f2`: **74 passed** in Chrome, **74 passed** in Firefox, and **71 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 

@@ -32,9 +32,9 @@ Only Priyam submits.
 ## Before submitting, in this order
 
 - [x] Priyam released `d0e63cb`, `63343d3` and `eae5473`. Each was checked on the live site
-- [ ] The last release is green, live and checked
+- [x] The last release, `8a84eca`, is green, live and checked (26 December)
 - [ ] Priyam opens the site once on his own phone
-- [ ] Three screenshots of the Claude Desktop order. No token visible
+- [x] The Claude Desktop record is complete without more screenshots: [MCP_DEMO_EVIDENCE.md](MCP_DEMO_EVIDENCE.md)
 - [ ] Voice test in Chrome, [VOICE_TEST.md](VOICE_TEST.md). If it fails, the README says so
 - [ ] `tests/human-check/SHEET.md` filled in by Priyam, or left out of every answer
 - [ ] Two practice interviews

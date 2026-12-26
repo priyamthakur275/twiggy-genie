@@ -1,6 +1,6 @@
 # Project state
 
-**Updated:** 25 December 2026
+**Updated:** 26 December 2026
 
 **Live on 25 December:** `562f9f2` (**Freeze polish: Roman Hinglish script rule, TTS LRU cache, and shared speech normalizer** on top of `c6f870e` honest cart replies & `20ab08b` pre-freeze polish): explicit high-priority Romanized Hinglish script-matching rule (Latin script only — never Devanagari unless the user writes Devanagari), 64-entry server-side LRU in-memory TTS cache (`X-Voice-Cache: hit` / `miss`), and shared `normalizeTextForSpeech` / `trimSpeechText` (`@twiggy/shared`, `₹310` / `Rs. 310` → `"310 rupees"`, `₹2,150` → `"2150 rupees"`, `ORD-...` → `"your order"`, strips markdown bullets/backticks/pipes/parenthetical IDs `(R007)`/`(D042)`, sentence-boundary trim under `480` chars) used by both `POST /api/voice/speak` and browser `speechSynthesis` fallback. GitHub Actions CI run `51799179323` is green (`3m16s`), and Render serves `assets/index-C0YDjOje.js` (`467.59 kB` / gzip `139.62 kB`, zero `>500 kB` warnings). What was checked after each release is in [SCORECARD.md](SCORECARD.md#checks-after-each-release). The 50-case eval was not re-run; it remains `fecfb9d`.
 
@@ -25,7 +25,7 @@
 | 25 Dec honest cart replies (`c6f870e`): Genie once said on the live site that the cart held 9 plates while it held 2, because it had called no tool. The server now compares such a sentence with the tools that ran and adds a correction (`server/src/agent/cart-claims.ts`). Also: a long English message always gets an English reply, the "Voice on" button on Home that sent a question is gone, and the dark chat has a dark scrollbar | Live (included in `562f9f2`) |
 | 25 Dec freeze polish (`562f9f2`, 2 final surgical fixes): explicit Roman Hinglish script-matching rule in `server/src/agent/prompt.ts` (Latin script only — never Devanagari unless the user writes Devanagari), 64-entry server-side in-memory TTS LRU cache (`X-Voice-Cache: hit` / `miss`), and shared `normalizeTextForSpeech` / `trimSpeechText` in `@twiggy/shared` (`₹`/`Rs.` → rupees, `ORD-...` → `"your order"`, strips bullets/backticks/pipes/parenthetical IDs `(R007)`/`(D042)`, sentence-boundary trim under `480` chars) across server TTS & ranked female browser fallback | Live (`562f9f2`), verified across `vite build` (`index-C0YDjOje.js` `467.59 kB` / gzip `139.62 kB`, zero `>500 kB` warnings), Vitest (`30 files / 340 passed`), local contract (`65/65`), `selftest_evals.py` (`9/9`), Chrome (`74/74`), Firefox (`74/74`), WebKit (`71 passed, 3 skipped`), CI `51799179323` (`3m16s`), live `/api/health`, live unauth `POST /api/voice/speak` (`401`), live contract (`65/65`), and live incognito `1440 px` / `375 px` (`0` overflow, `0` errors) |
 | Check of 15 eval conversations by a person | Not done. Needs Priyam: `tests/human-check/SHEET.md` |
-| Order, tracking and cancelling through Claude Desktop | Done: `ORD-D9D54F5D76`. Three screenshots are missing |
+| Order, tracking and cancelling through Claude Desktop | Done: `ORD-D9D54F5D76`, read again on the live server on 26 December. The screenshot shows the first order, `ORD-72E17BAB84` |
 | Voice with a real microphone | Not tested. Needs Priyam: [VOICE_TEST.md](VOICE_TEST.md) |
 | Two practice interviews | Not done. Needs Priyam |
 
