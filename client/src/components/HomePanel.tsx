@@ -36,7 +36,7 @@ const CRAVINGS: Array<{ label: string; photo: string; start: BrowseStart }> = [
 const HERO_INTENTS = [
   "Veg dinner under ₹350",
   "Jain options open now",
-  "Biryani in 30 mins",
+  "Something quick, in 30 mins",
 ];
 
 interface HomePanelProps {

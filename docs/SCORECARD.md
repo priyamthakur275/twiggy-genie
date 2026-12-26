@@ -6,6 +6,15 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
+**Genie's own suggestions no longer start with "nothing fits", 26 December** (the commit after `1a295f4`). Checked on a local production build, not yet live when this was written:
+
+- Found live on `1a295f4` with the real AI: of four suggestions tried, "Something spicy under ₹300 that arrives in 30 minutes", "A filling lunch under ₹250" and "Biryani in 30 mins" all began with "nothing fits"
+- The prompt already said never to search for the word "spicy", and the model did it anyway. The search now reads "spicy" and "mild" as a spice level in code, for every assistant
+- It also ignores words that no menu has, such as "filling" or "lunch", and `applied_filters.query` is then `null`, so nothing claims they were checked
+- "Biryani in 30 mins" on Home had no answer for the demo user. It is now "Something quick, in 30 mins", which finds food in all six cities for every diet tested
+- The dish cards under a reply are now the dishes that Genie names in it
+- `npm test` 363 passed, `tests/contract/` 65 passed, Chrome browser tests 79 passed. The 50 AI cases were not run again
+
 **Small design fixes, 26 December** (the commit after `41281f7`). Checked on a local production build, not yet live when this was written:
 
 - An empty bill showed grey bars that looked like loading. It now says what is checked before an order

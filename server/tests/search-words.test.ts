@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { matchesWords, oneLetterApart, queryWordsFor } from "../src/commerce/words.js";
+import { matchesWords, oneLetterApart, queryWordsFor, spiceInQuery } from "../src/commerce/words.js";
 
 const DISHES = ["Masala Dosa (Large)", "Gulab Jamun", "Veg Dum Biryani", "Kadai Paneer", "Medu Vada", "Pani Puri", "Paneer Butter Masala", "Prawn Curry", "Butter Chicken", "Veg Hakka Noodles"];
 const words = new Set(DISHES.flatMap((d) => d.toLowerCase().split(/[^a-z]+/).filter(Boolean)));
@@ -28,4 +28,20 @@ it("knows when two words are one letter apart", () => {
   expect(["paneer", "pancer", "panner", "aneer"].map((w) => oneLetterApart(w, "paneer"))).toEqual([false, true, true, true]);
   expect(oneLetterApart("panneer", "paneer")).toBe(true);
   expect(oneLetterApart("pnaeer", "paneer")).toBe(false);
+});
+
+it("reads spicy and mild as a level, and leaves the dish", () => {
+  expect(spiceInQuery("spicy")).toEqual({ query: "", spice: "spicy" });
+  expect(spiceInQuery("Spicy paneer")).toEqual({ query: "paneer", spice: "spicy" });
+  expect(spiceInQuery("तीखा डोसा")).toEqual({ query: "डोसा", spice: "spicy" });
+  for (const q of ["mild", "not spicy", "less spicy", "not too spicy", "non-spicy", "teekha nahi", "kam teekha"]) expect(spiceInQuery(q), q).toEqual({ query: "", spice: "mild" });
+  expect(spiceInQuery("mild dosa")).toEqual({ query: "dosa", spice: "mild" });
+  // "Spice Kitchen" is a restaurant.
+  for (const q of ["spice kitchen", "masala dosa", ""]) expect(spiceInQuery(q), q).toEqual({ query: q, spice: null });
+});
+
+it("ignores words that no menu can answer, and keeps the dish beside them", () => {
+  for (const q of ["filling lunch", "light breakfast", "something crispy", "evening snacks"]) expect(queryWordsFor(q, words), q).toEqual([]);
+  expect(find("crispy dosa")).toEqual(["Masala Dosa (Large)"]);
+  expect(find("biryani for dinner")).toEqual(["Veg Dum Biryani"]);
 });

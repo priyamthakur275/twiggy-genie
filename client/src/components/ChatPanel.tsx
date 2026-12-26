@@ -158,14 +158,18 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
 const lastResult = (trace: ToolTraceItem[], name: string): Result | null =>
   (trace.filter((t) => t.name === name && t.data && !t.is_error).at(-1)?.data as Result | undefined) ?? null;
 
-/** The best dish of each restaurant in Genie's last search, as rows with an Add button. */
-function foundDishes(trace: ToolTraceItem[]): Array<DishData & { restaurantName: string }> {
+/** The dishes of Genie's last search that its reply names, or else the best one of each restaurant, with an Add button. */
+function foundDishes(trace: ToolTraceItem[], reply: string): Array<DishData & { restaurantName: string }> {
   if (trace.some((t) => t.name === "add_to_cart" || t.name === "preview_order")) return [];
   const search = lastResult(trace, "search_restaurants");
   const restaurants = (search?.restaurants?.length ? search.restaurants : (search?.alternatives ?? [])) as Array<{
     name: string;
     dishes: DishData[];
   }>;
+  const all = restaurants.flatMap((r) => r.dishes.map((d) => ({ ...d, restaurantName: r.name })));
+  const placeInReply = (d: (typeof all)[number]) => reply.split("\n").findIndex((line) => line.includes(d.name) && line.includes(d.restaurantName));
+  const named = all.filter((d) => placeInReply(d) >= 0).sort((a, b) => placeInReply(a) - placeInReply(b));
+  if (named.length > 0) return named.slice(0, 4);
   return restaurants.slice(0, 4).flatMap((r) => r.dishes.slice(0, 1).map((d) => ({ ...d, restaurantName: r.name })));
 }
 
@@ -412,7 +416,7 @@ export function ChatPanel(props: ChatPanelProps) {
 
   function renderReply(m: ChatMessageItem, isLast: boolean) {
     const trace = m.tool_trace ?? [];
-    const dishes = foundDishes(trace);
+    const dishes = foundDishes(trace, m.content);
     const placed = lastResult(trace, "place_order");
     const waiting = placed?.placed === false ? placed : placed ? null : lastResult(trace, "preview_order");
     const summary = placed || !waiting?.items ? cart : (waiting as PreviewData);

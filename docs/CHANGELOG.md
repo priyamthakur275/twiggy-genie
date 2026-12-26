@@ -53,3 +53,4 @@
 - 26 Dec 2026, Claude: the cart line and suggestions in Genie follow the real cart, `cancel_order` tells assistants to ask first, and a spoken message counts once for guests.
 - 26 Dec 2026, Claude: Genie's order card goes away when the cart changes, and offers a new summary. New README pictures for the lighter pages of `9629f63`.
 - 26 Dec 2026, Claude: small design fixes on the empty bill, Genie strips, phone hint text, order cards and restaurant photos. New README pictures.
+- 26 Dec 2026, Claude: the search reads "spicy" as a level and ignores words like "filling lunch", so Genie's own suggestions find food. Dish cards match the dishes that Genie names.

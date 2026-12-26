@@ -9,7 +9,7 @@ import {
 } from "@twiggy/shared";
 import type { DbClient } from "../db/index.js";
 import { dishes, restaurants } from "../db/schema.js";
-import { matchesWords, queryWordsFor, searchWords } from "./words.js";
+import { matchesWords, queryWordsFor, searchWords, spiceInQuery } from "./words.js";
 import type { AuthContext } from "../auth/service.js";
 import { CommerceError } from "./errors.js";
 import {
@@ -164,6 +164,14 @@ function withDishAsQuery(input: SearchRestaurantsInput, cuisines: string[]): Sea
   return { ...input, cuisine: undefined, query: [input.query, input.cuisine].filter(Boolean).join(" ") };
 }
 
+/** "Spicy dosa" means dosa with a spice level. A level that the assistant sent itself always wins. */
+function withSpiceAsFilter(input: SearchRestaurantsInput): SearchRestaurantsInput {
+  const { query, spice } = spiceInQuery(input.query ?? "");
+  if (!spice) return input;
+  const chosen = input.spice_min !== undefined || input.spice_max !== undefined;
+  return { ...input, query: query || undefined, ...(!chosen && (spice === "spicy" ? { spice_min: 3 } : { spice_max: 2 })) };
+}
+
 export async function searchRestaurants(
   db: DbClient,
   auth: AuthContext,
@@ -172,7 +180,7 @@ export async function searchRestaurants(
   now: Date = new Date()
 ): Promise<SearchRestaurantsResult> {
   const words = await allMenuWords(db);
-  const input = withDishAsQuery(asked, words.cuisines);
+  const input = withSpiceAsFilter(withDishAsQuery(asked, words.cuisines));
   const city = input.city ?? auth.profile.city;
   const activeDiet = effectiveDiet(
     auth.profile.diet,
@@ -208,7 +216,8 @@ export async function searchRestaurants(
   const appliedFilters: SearchRestaurantsResult["applied_filters"] = {
     city,
     cuisine: input.cuisine ?? null,
-    query: input.query ?? null,
+    // Null when no word of it could be searched for, so nobody claims that "crispy" was checked.
+    query: queryWords.length > 0 ? (input.query ?? null) : null,
     diet: activeDiet,
     excluded_allergens: excludedAllergens,
     max_price: input.max_price ?? null,

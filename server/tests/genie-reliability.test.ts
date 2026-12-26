@@ -224,6 +224,43 @@ it("searches for a dish that an assistant sent as the cuisine", async () => {
   expect((await search({ cuisine: "Italian" })).restaurants).toEqual([]);
 });
 
+// Live on 26 December: "Something spicy under ₹300 that arrives in 30 minutes" was searched as the word "spicy" and found nothing.
+it("finds spicy dishes and lunch when an assistant searches for those words", async () => {
+  const { body } = await request(app).post("/api/eval/token").send({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 1500 });
+  const search = async (args: object) => {
+    const res = await request(app)
+      .post("/mcp")
+      .set({ Authorization: `Bearer ${body.token}`, Accept: "application/json, text/event-stream" })
+      .send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search_restaurants", arguments: args } });
+    return JSON.parse(res.text.match(/^data: (.*)$/m)?.[1] ?? res.text).result.structuredContent;
+  };
+  type Dish = { name: string; spice_level: number; price: number; eta_minutes: number; allergens: string[]; veg_type: string };
+  const dishesOf = (found: { restaurants: { dishes: Dish[] }[] }) => found.restaurants.flatMap((r) => r.dishes);
+
+  const asked = await search({ query: "spicy", city: "Bengaluru", spice_min: 3, max_eta_minutes: 30, max_price: 300, diet: "veg" });
+  expect(dishesOf(asked).length).toBeGreaterThan(0);
+  for (const d of dishesOf(asked)) {
+    expect(d.spice_level).toBeGreaterThanOrEqual(3);
+    expect(d.price).toBeLessThanOrEqual(300);
+    expect(d.eta_minutes).toBeLessThanOrEqual(30);
+    expect(d.veg_type).toBe("veg");
+    expect(d.allergens).not.toContain("peanut");
+  }
+  // The word alone sets the level, and a level that was sent wins over the word.
+  const word = await search({ query: "spicy paneer" });
+  expect(word.applied_filters).toMatchObject({ query: "paneer", spice_min: 3 });
+  expect(dishesOf(word).every((d) => d.spice_level >= 3 && /paneer/i.test(d.name))).toBe(true);
+  expect(dishesOf(await search({ query: "not spicy" })).every((d) => d.spice_level <= 2)).toBe(true);
+  expect((await search({ query: "spicy", spice_min: 5 })).applied_filters.spice_min).toBe(5);
+
+  const lunch = await search({ query: "filling lunch", max_price: 250 });
+  expect(dishesOf(lunch).length).toBeGreaterThan(0);
+  expect(dishesOf(lunch).every((d) => d.price <= 250)).toBe(true);
+  expect(lunch.applied_filters.query).toBeNull();
+  // Food that nobody sells still finds nothing.
+  expect((await search({ query: "spicy pizza" })).restaurants).toEqual([]);
+});
+
 const named = (modelId: string, doStream: () => Promise<never> | Promise<{ stream: ReadableStream<LanguageModelV4StreamPart> }>) => new MockLanguageModelV4({ modelId, doStream });
 const answers = () => Promise.resolve({ stream: simulateReadableStream({ chunks }) });
 
