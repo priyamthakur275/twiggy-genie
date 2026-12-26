@@ -116,23 +116,23 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
   return (
     <main className="grid min-h-dvh bg-ivory lg:grid-cols-[1.15fr_1fr]">
       {/* Dark Obsidian Editorial Culinary Left Panel with atmospheric glow & food photography */}
-      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} obsidian-glow relative flex-col justify-between gap-10 overflow-hidden bg-obsidian px-5 py-8 text-white sm:px-10 lg:px-16 lg:py-12`}>
+      <section className={`${joiningGroup ? "hidden lg:flex" : "flex"} obsidian-glow relative flex-col justify-between gap-4 overflow-hidden bg-obsidian px-5 py-4 text-white sm:px-10 lg:gap-10 lg:px-16 lg:py-12`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <DishPic name="Paneer Biryani" big now className="h-full w-full opacity-[0.18]" />
           <div className="absolute inset-0 bg-linear-to-t from-obsidian via-obsidian/80 to-obsidian/65" />
           <div className="absolute inset-0 bg-linear-to-r from-obsidian/85 via-obsidian/60 to-transparent" />
         </div>
-        <div className="relative flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex flex-wrap items-center justify-between gap-2">
           <TwiggyLogo tone="dark" />
           <span className="glass-pill micro-label rounded-full px-3 py-1 text-stone-200">
             India AI Open 2026
           </span>
         </div>
         <div className="relative">
-          <h1 className="sign max-w-[13ch] text-[clamp(2.1rem,5.4vw,4.25rem)] text-white">
+          <h1 className="sign max-w-[16ch] text-[1.6rem] leading-tight text-white lg:max-w-[13ch] lg:text-[clamp(2.5rem,4.5vw,4.25rem)]">
             Say what you feel like eating.
           </h1>
-          <dl className="mt-6 flex flex-wrap gap-3">
+          <dl className="mt-6 hidden flex-wrap gap-3 lg:flex">
             {STATS.map(([num, label]) => (
               <div key={label} className="rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5">
                 <dt className="micro-label text-stone-300">{label}</dt>
@@ -140,7 +140,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
               </div>
             ))}
           </dl>
-          <ul className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-stone-100">
+          <ul className="mt-5 hidden flex-wrap gap-2 text-xs font-semibold text-stone-100 lg:flex">
             <li className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5">
               <Plug aria-hidden="true" className="h-3.5 w-3.5 text-orange-300" />
               8 MCP tools
@@ -154,15 +154,15 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
               Code-enforced guardrails
             </li>
           </ul>
-          <div className="mt-6 max-w-sm lg:hidden">{demoButton}</div>
+          <div className="mt-3 max-w-sm lg:hidden">{demoButton}</div>
         </div>
-        <div className="relative">
+        <div className="relative hidden lg:block">
           <Example />
         </div>
       </section>
 
       {/* Pure-White Right Login & Demo Spotlight */}
-      <section className="flex flex-col justify-center bg-white px-5 py-10 sm:px-10 lg:px-16">
+      <section className="flex flex-col justify-center bg-white px-5 py-5 sm:px-10 lg:px-16 lg:py-10">
         <div className="mx-auto w-full max-w-md">
           {note && !error && (
             <div className="mb-5">

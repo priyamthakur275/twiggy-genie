@@ -116,7 +116,7 @@ export function MenuPanel(props: MenuPanelProps) {
           <div key="loading" role="status" className="working space-y-4">
             <span className="sr-only">Opening the menu…</span>
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-              <div className="relative h-[15.5rem] rounded-2xl bg-steel p-4 sm:col-span-2 sm:h-[18rem] sm:p-5">
+              <div className="relative h-[15.5rem] rounded-2xl bg-steel p-4 sm:col-span-2 sm:h-[13rem] sm:p-5">
                 <button
                   type="button"
                   onClick={onBack}
@@ -126,7 +126,7 @@ export function MenuPanel(props: MenuPanelProps) {
                   All restaurants
                 </button>
               </div>
-              <div className="hidden h-[18rem] flex-col gap-1.5 sm:flex">
+              <div className="hidden h-[13rem] flex-col gap-1.5 sm:flex">
                 <div className="shimmer min-h-0 flex-1 rounded-2xl" />
                 <div className="shimmer min-h-0 flex-1 rounded-2xl" />
               </div>
@@ -154,13 +154,13 @@ export function MenuPanel(props: MenuPanelProps) {
     <section aria-labelledby="menu-title">
       {/* Asymmetric 3-photo Bento Hero with 6px (gap-1.5) crisp gutters and floating frosted pills */}
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-        <div className="relative h-[15.5rem] overflow-hidden rounded-2xl bg-obsidian text-white sm:col-span-2 sm:h-[18rem]">
+        <div className="relative h-[15.5rem] overflow-hidden rounded-2xl bg-obsidian text-white sm:col-span-2 sm:h-[13rem]">
           <div aria-hidden="true" className={`absolute inset-0 ${restaurant.is_open ? "" : "grayscale"}`}>
             <DishPic name={mainPic} big now restaurant={restaurant.name} className="h-full w-full" />
           </div>
           <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/90 via-black/45 to-black/25" />
 
-          <div className="relative flex h-full flex-col justify-between p-4 sm:p-5">
+          <div className="relative flex h-full flex-col justify-between p-4 sm:px-5 sm:py-4">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -179,7 +179,7 @@ export function MenuPanel(props: MenuPanelProps) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-end justify-between gap-3 pt-10">
+            <div className="flex flex-wrap items-end justify-between gap-3 pt-4">
               <div className="min-w-0">
                 <h2 id="menu-title" className="sign text-2xl text-white sm:text-[2.25rem]">
                   {restaurant.name}
@@ -207,7 +207,7 @@ export function MenuPanel(props: MenuPanelProps) {
           </div>
         </div>
 
-        <div className="hidden h-[18rem] flex-col gap-1.5 sm:flex">
+        <div className="hidden h-[13rem] flex-col gap-1.5 sm:flex">
           <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-steel">
             <div aria-hidden="true" className={`h-full w-full ${restaurant.is_open ? "" : "grayscale"}`}>
               <DishPic name={sideTop} big now restaurant={restaurant.name} className="h-full w-full" />
@@ -228,8 +228,9 @@ export function MenuPanel(props: MenuPanelProps) {
       </div>
 
       {restaurant.is_open && (
-        <div className="mt-4">
+        <div className="mt-3">
           <GenieStrip
+            compact
             title="Cannot decide? I know this menu."
             asks={asks}
             placeholder="Filling, not spicy, under ₹250"
@@ -246,19 +247,18 @@ export function MenuPanel(props: MenuPanelProps) {
       )}
 
       {/* Sticky frosted white search and Veg/Jain filter bar */}
-      <div className="sticky top-16 z-20 -mx-4 mt-4 flex flex-col gap-2 border-b border-line bg-white/95 px-4 py-2.5 shadow-2xs backdrop-blur-md sm:mx-0 sm:rounded-t-xl sm:px-3 lg:z-10 lg:flex-row lg:items-center">
-        <p className="truncate text-sm font-extrabold text-ink lg:hidden">{restaurant.name}</p>
-        <div className="flex flex-col gap-2 lg:flex-1 lg:flex-row lg:items-center">
+      <div className="sticky top-14 z-20 -mx-4 mt-3 flex flex-col gap-1.5 border-b border-line bg-white/95 px-3 py-1.5 shadow-2xs backdrop-blur-md sm:mx-0 sm:rounded-t-xl sm:px-3 lg:top-16 lg:z-10 lg:flex-row lg:items-center">
+        <div className="flex flex-col gap-1.5 lg:flex-1 lg:flex-row lg:items-center lg:gap-2">
           <label className="relative block lg:w-64 lg:shrink-0">
             <span className="sr-only">Search this menu</span>
             <Search aria-hidden="true" className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-soft" />
-            <input id="menu-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} scroll-mt-24 min-h-10 pl-10`} />
+            <input id="menu-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} scroll-mt-24 !min-h-11 h-11 pl-10`} />
           </label>
-          <div role="group" aria-label="Show only" className="no-bar flex gap-2 overflow-x-auto py-0.5">
+          <div role="group" aria-label="Show only" className="no-bar flex gap-1.5 overflow-x-auto">
             {DISH_FILTERS.filter(([label]) => label !== "Veg" || profile.diet === "nonveg" || profile.diet === "eggetarian").map(([label]) => {
               const on = filters.includes(label);
               return (
-                <button key={label} type="button" aria-pressed={on} onClick={() => setFilters(on ? filters.filter((f) => f !== label) : [...filters, label])} className={chip(on)}>
+                <button key={label} type="button" aria-pressed={on} onClick={() => setFilters(on ? filters.filter((f) => f !== label) : [...filters, label])} className={`${chip(on)} min-h-11`}>
                   {label}
                 </button>
               );
@@ -277,7 +277,7 @@ export function MenuPanel(props: MenuPanelProps) {
               input?.focus({ preventScroll: true });
               input?.scrollIntoView({ block: "center" });
             }}
-            className="flex w-12 shrink-0 items-center justify-center border-r border-line hover:bg-steel lg:hidden"
+            className="flex min-h-11 w-11 shrink-0 items-center justify-center border-r border-line hover:bg-steel lg:hidden"
           >
             <Search aria-hidden="true" className="h-4 w-4" />
           </button>
@@ -289,7 +289,7 @@ export function MenuPanel(props: MenuPanelProps) {
                   <button
                     type="button"
                     onClick={() => body.current?.querySelector(`[aria-label="${name}"]`)?.scrollIntoView({ behavior: "smooth" })}
-                    className={`flex min-h-13 items-center gap-2 border-b-2 px-2.5 text-sm font-semibold ${
+                    className={`flex min-h-11 items-center gap-2 border-b-2 px-2.5 text-sm font-semibold ${
                       here ? "border-leaf text-leaf" : "border-transparent text-soft hover:text-ink"
                     }`}
                   >
@@ -304,7 +304,7 @@ export function MenuPanel(props: MenuPanelProps) {
       )}
 
       {menu.filtered_out_count > 0 && (
-        <p className="mt-4 text-sm text-soft">
+        <p className="mt-2.5 text-sm text-soft">
           {menu.filtered_out_count} {menu.filtered_out_count === 1 ? "dish is" : "dishes are"} hidden because of your diet or allergies.
         </p>
       )}
@@ -317,7 +317,7 @@ export function MenuPanel(props: MenuPanelProps) {
         </button>
       )}
 
-      <div ref={body} className="mt-5 space-y-5">
+      <div ref={body} className="mt-3 space-y-5">
         {names.map((name) => {
           const group = dishes.filter((d) => baseName(d.name) === name).sort((a, b) => a.price - b.price);
           const autoShowAll = Boolean(wanted) || filters.length > 0 || names.length === 1;
@@ -339,7 +339,7 @@ export function MenuPanel(props: MenuPanelProps) {
             <section
               key={name}
               aria-label={name}
-              className="mnc-card scroll-mt-30 rounded-2xl border border-line bg-white px-4 pt-5 pb-3 sm:px-6 lg:scroll-mt-48"
+              className="mnc-card scroll-mt-30 rounded-2xl border border-line bg-white px-4 pt-3.5 pb-3 sm:px-6 lg:scroll-mt-48"
             >
               <div className="flex items-center justify-between gap-3">
                 <h3 className="sign text-lg sm:text-xl">

@@ -446,7 +446,7 @@ export function App() {
       />
 
       {offline && (
-        <p role="status" className="sticky top-16 z-20 border-b border-orange-200 bg-leaf-pale px-4 py-2 text-center text-sm font-semibold text-ink">
+        <p role="status" className="sticky top-14 z-20 border-b border-orange-200 bg-leaf-pale px-4 py-2 text-center text-sm font-semibold text-ink lg:top-16">
           You are offline. Your cart is safe, and this page goes on when you are back.
         </p>
       )}
@@ -471,7 +471,7 @@ export function App() {
           />
         )}
         <div
-          className={`${view === "home" ? "hidden" : "grid"} grid-cols-[minmax(0,1fr)] items-start gap-6 ${view === "genie" ? "mx-auto max-w-[86rem] lg:px-8 lg:py-5" : `${page} py-5 lg:py-7`} ${!withSlip ? "" : beside ? "2xl:grid-cols-[minmax(0,1fr)_23.5rem] 2xl:gap-8" : "lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:gap-8"}`}
+          className={`${view === "home" ? "hidden" : "grid"} grid-cols-[minmax(0,1fr)] items-start gap-6 ${view === "genie" ? "mx-auto max-w-[86rem] lg:px-8 lg:py-5" : view === "menu" ? `${page} py-4 lg:py-4` : `${page} py-5 lg:py-7`} ${!withSlip ? "" : beside ? "2xl:grid-cols-[minmax(0,1fr)_23.5rem] 2xl:gap-8" : "lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:gap-8"}`}
         >
           <div className="min-w-0">
             {/* These two stay in the page: a reply keeps coming, and Back finds the same list. */}
@@ -483,7 +483,7 @@ export function App() {
                 view === "genie"
                   ? "block"
                   : beside
-                    ? "beside fixed inset-x-0 top-16 bottom-0 z-30 overflow-hidden bg-dock shadow-2xl lg:top-20 lg:right-4 lg:bottom-4 lg:left-auto lg:z-10 lg:w-[27rem] lg:rounded-2xl lg:border lg:border-white/10 lg:shadow-[0_24px_60px_rgba(20,17,15,0.45)]"
+                    ? "beside fixed inset-x-0 top-14 bottom-0 z-30 overflow-hidden bg-dock shadow-2xl lg:top-20 lg:right-4 lg:bottom-4 lg:left-auto lg:z-10 lg:w-[27rem] lg:rounded-2xl lg:border lg:border-white/10 lg:shadow-[0_24px_60px_rgba(20,17,15,0.45)]"
                     : "hidden"
               }
             >

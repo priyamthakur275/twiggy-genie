@@ -1002,3 +1002,110 @@ def test_home_has_no_voice_switch_that_does_not_switch_voice(person):
     assert p.page.get_by_role("button", name="Voice on").count() == 0
     p.go("genie")
     assert p.page.get_by_role("button", name="Voice off").count() == 1
+
+
+# --- Final polish: real cart line, compact phone/laptop menu, compact phone login ---
+
+
+def test_genie_shows_real_cart_line_from_add_to_cart_tool_result(person):
+    p = person(1440, "veg", ("peanut",), "Bengaluru", 1500)
+    saved_reply = "Added to your cart."
+    p.genie_replies(
+        ("session", {"session_id": "00000000-0000-0000-0000-000000000021"}),
+        ("tool_call", {"id": "a1", "name": "add_to_cart", "args": {"dish_id": "D2118", "quantity": 2}}),
+        ("tool_result", {
+            "id": "a1",
+            "name": "add_to_cart",
+            "is_error": False,
+            "data": {
+                "item_count": 2,
+                "total_amount": 544,
+                "items": [
+                    {"dish_id": "D2118", "name": "Masala Dosa (Large)", "quantity": 2},
+                ],
+            },
+        }),
+        ("text", {"delta": saved_reply}),
+        ("done", {"message": saved_reply, "tool_calls": 1, "latency_ms": 1, "usage": []}),
+    )
+    p.go("genie")
+    p.page.fill("#chat-input", "add 2 masala dosa")
+    p.page.keyboard.press("Enter")
+    cart_line = p.page.get_by_test_id("real-cart-line")
+    cart_line.wait_for()
+    assert "2 × Masala Dosa (Large)" in cart_line.inner_text()
+    assert "₹544" in cart_line.inner_text()
+    bubble = p.page.locator("article[aria-label='Genie']").last.locator("div.max-w-\\[44rem\\]").inner_text()
+    assert bubble.strip() == saved_reply
+
+
+def test_phone_menu_sticky_bars_are_compact_with_44px_targets(person):
+    p = person(375, "veg", ("peanut",), "Bengaluru", 1500)
+    p.go("menu=R085")
+    p.page.wait_for_selector("#menu-title")
+    p.page.evaluate("window.scrollTo(0, 600)")
+    p.page.wait_for_timeout(200)
+    info = p.page.evaluate("""() => {
+      const hdr = document.querySelector('header').getBoundingClientRect();
+      const sticky = document.querySelector('#menu-search').closest('.sticky').getBoundingClientRect();
+      const search = document.querySelector('#menu-search').getBoundingClientRect();
+      const chips = [...document.querySelectorAll('div[aria-label="Show only"] button')].map(b => Math.round(b.getBoundingClientRect().height));
+      return {
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        headerH: Math.round(hdr.height),
+        stickyH: Math.round(sticky.height),
+        totalTop: Math.round(sticky.bottom),
+        searchH: Math.round(search.height),
+        minChipH: Math.min(...chips),
+      };
+    }""")
+    assert info["overflow"] <= 0, info
+    assert info["headerH"] <= 57, info
+    assert info["stickyH"] <= 115, info
+    assert info["totalTop"] <= 172, info
+    assert info["searchH"] >= 44, info
+    assert info["minChipH"] >= 44, info
+
+
+def test_laptop_menu_shows_at_least_one_full_dish_without_scrolling(person):
+    p = person(1440, "veg", ("peanut",), "Bengaluru", 1500)
+    p.go("menu=R085")
+    p.page.wait_for_selector("#menu-title")
+    p.page.wait_for_timeout(200)
+    info = p.page.evaluate("""() => {
+      const dish = document.querySelector('section[aria-labelledby=menu-title] li:has(button[aria-label^="Add "])').getBoundingClientRect();
+      return {
+        vh: innerHeight,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        top: Math.round(dish.top),
+        bottom: Math.round(dish.bottom),
+      };
+    }""")
+    assert info["overflow"] <= 0, info
+    assert info["top"] > 0 and info["bottom"] <= info["vh"], info
+
+
+def test_phone_login_shows_email_and_demo_on_first_screen(browser):
+    ctx = browser.new_context(viewport={"width": 375, "height": 780}, has_touch=True)
+    page = ctx.new_page()
+    try:
+        page.goto(BASE)
+        page.wait_for_selector("input[type=email]")
+        info = page.evaluate("""() => {
+          const email = document.querySelector('input[type=email]').getBoundingClientRect();
+          const demos = [...document.querySelectorAll('button')]
+            .filter(b => b.textContent?.includes('Try the demo'))
+            .map(b => b.getBoundingClientRect());
+          return {
+            vh: innerHeight,
+            overflow: document.documentElement.scrollWidth - innerWidth,
+            emailBottom: Math.round(email.bottom),
+            emailTop: Math.round(email.top),
+            anyDemoVisible: demos.some(d => d.top >= 0 && d.bottom <= innerHeight),
+          };
+        }""")
+        assert info["overflow"] <= 0, info
+        assert info["emailTop"] >= 0 and info["emailBottom"] <= info["vh"], info
+        assert info["anyDemoVisible"], info
+    finally:
+        ctx.close()

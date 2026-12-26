@@ -248,8 +248,10 @@ it("remembers what the user orders most, but not cancelled orders or other users
     return (await chat.get("/orders")).orders[0].order_id as string;
   };
   const cancelled = await order("D0001");
-  steps = [useTool("cancel_order", () => ({ order_id: cancelled })), say("Cancelled")];
+  steps = [useTool("cancel_order", () => ({ order_id: cancelled })), say("Are you sure?")];
   await chat.say("Cancel it");
+  steps = [useTool("cancel_order", () => ({ order_id: cancelled })), say("Cancelled")];
+  await chat.say("Yes, cancel it");
   steps = [say("Hi")];
   prompts = [];
   await chat.say("Hello");

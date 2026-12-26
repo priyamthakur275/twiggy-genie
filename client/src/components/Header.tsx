@@ -30,7 +30,7 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white/95 text-ink backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-[88rem] items-center gap-2 px-4 sm:px-6 lg:px-8 xl:gap-3">
+      <div className="mx-auto flex h-14 w-full max-w-[88rem] items-center gap-2 px-4 sm:px-6 lg:h-16 lg:px-8 xl:gap-3">
         <h1 className="shrink-0">
           <button
             type="button"

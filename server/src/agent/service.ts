@@ -152,6 +152,41 @@ function hasOpenConfirmation(row: typeof chatMessages.$inferSelect | undefined):
   return Boolean((last?.data as { confirmation_id?: string; placed?: boolean } | null)?.confirmation_id) && (last?.data as { placed?: boolean }).placed !== true;
 }
 
+const CANCEL_NEGATION =
+  /\b(no|nope|nah|don'?t|do not|never|not|wait|stop|keep|maybe|unsure|nahi|nahin|mat|rehne)\b|नहीं|मत/i;
+const CANCEL_YES =
+  /^\s*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|confirm(?:ed)?|go ahead|haan?|han|haa|ji|हाँ|हां|जी)(?:[\s,.!]+(?:please|yes|sure|ji|go ahead|do it|cancel(?: (?:it|that|this|the order|my order|order|kar ?do|kardo|ORD-[A-Z0-9-]+))?|रद्द कर ?दो|ऑर्डर रद्द कर ?दो|कर ?दो|kar ?do|kardo|ORD-[A-Z0-9-]+))*[\s.!]*$/i;
+
+/** Returns true only when the message is a clear yes for cancelling `targetOrderId`. */
+function isClearCancelYes(message: string, targetOrderId: string): boolean {
+  const trimmed = message.trim();
+  if (!trimmed || trimmed.includes("?") || CANCEL_NEGATION.test(trimmed)) return false;
+  const mentionedOrders = trimmed.match(/\bORD-[A-Z0-9-]+\b/gi) ?? [];
+  if (mentionedOrders.some((id) => id.toUpperCase() !== targetOrderId.toUpperCase())) return false;
+  return CANCEL_YES.test(trimmed);
+}
+
+/** Order ID awaiting user confirmation to cancel from the immediately preceding assistant reply. */
+function pendingCancelOrderId(row: typeof chatMessages.$inferSelect | undefined): string | null {
+  const trace = (row?.toolTrace ?? []) as unknown as ToolTraceEntry[];
+  const last = trace.filter((t) => t.name === "cancel_order").at(-1);
+  if (!last || errorOf(last) !== "CANCEL_REQUIRES_USER_CONFIRMATION") return null;
+  const orderId = (last.data as { order_id?: string } | null)?.order_id?.trim();
+  return orderId || null;
+}
+
+function pendingCancelQuestion(trace: ToolTraceEntry[]): { orderId: string; question: string } | null {
+  const blocked = trace
+    .filter((t) => t.name === "cancel_order" && errorOf(t) === "CANCEL_REQUIRES_USER_CONFIRMATION")
+    .at(-1);
+  const orderId = (blocked?.data as { order_id?: string } | null)?.order_id?.trim();
+  if (!orderId) return null;
+  return { orderId, question: `Are you sure you want to cancel ${orderId}?` };
+}
+
+const hasCancelQuestion = (text: string, orderId: string) =>
+  text.toUpperCase().includes(orderId.toUpperCase()) && /sure.*cancel|cancel.*\?/i.test(text);
+
 /** Set when the answer to place_order was lost, and the database cannot tell yet whether there is an order. */
 const STATUS_UNKNOWN = "ORDER_STATUS_UNKNOWN";
 const errorOf = (entry: { data: unknown } | undefined) => (entry?.data as { error?: string } | null | undefined)?.error;
@@ -252,6 +287,7 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
 
   const modelMessages = toModelMessages(historyRows);
   const lastReply = historyRows.filter((row) => row.role === "assistant").at(-1);
+  const pendingCancelOrder = pendingCancelOrderId(lastReply);
 
   // Whole-message shortcuts (cart, order status, order summary) need no AI key.
   const quick = opts.confirmationId ? null : matchQuickRequest(opts.message);
@@ -533,6 +569,48 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
             data: { id: callId, name: toolName, args },
           });
 
+          // --- CODE-ENFORCED CANCEL CONFIRMATION GATE (web Genie only) ---
+          if (toolName === "cancel_order") {
+            const targetOrderId =
+              typeof args?.order_id === "string" ? args.order_id.trim() : "";
+            const confirmedForSameOrder =
+              Boolean(targetOrderId) &&
+              Boolean(pendingCancelOrder) &&
+              pendingCancelOrder!.toUpperCase() === targetOrderId.toUpperCase() &&
+              isClearCancelYes(opts.message, targetOrderId);
+            if (targetOrderId && !confirmedForSameOrder) {
+              const declined = CANCEL_NEGATION.test(opts.message) || opts.message.includes("?");
+              const blocked = declined
+                ? {
+                    error: "CANCEL_DECLINED_BY_USER",
+                    order_id: targetOrderId,
+                    message: `Blocked: the user did not confirm cancelling ${targetOrderId}. Leave the order as it is and let them know it has not been cancelled.`,
+                  }
+                : {
+                    error: "CANCEL_REQUIRES_USER_CONFIRMATION",
+                    order_id: targetOrderId,
+                    message: `Blocked: before cancelling ${targetOrderId}, ask the user: "Are you sure you want to cancel ${targetOrderId}?" and wait for their clear yes in their next message.`,
+                  };
+              toolTrace.push({
+                id: callId,
+                name: toolName,
+                args,
+                is_error: true,
+                data: blocked,
+              });
+              opts.emit({
+                event: "tool_result",
+                data: {
+                  id: callId,
+                  name: toolName,
+                  is_error: true,
+                  data: blocked,
+                },
+              });
+              return blocked;
+            }
+          }
+
           // --- CODE-ENFORCED CONFIRMATION GATE (H-10 / D-13) ---
           if (toolName === "place_order") {
             const confId =
@@ -663,6 +741,11 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       console.warn(`[Genie] The reply claimed a cart change that no tool made, in session ${session.id}`);
       opts.emit({ event: "text", data: { delta: `\n\n${cartNotice}` } });
       finalText = `${finalText}\n\n${cartNotice}`;
+    }
+    const cancelPrompt = pendingCancelQuestion(toolTrace);
+    if (cancelPrompt && !hasCancelQuestion(finalText, cancelPrompt.orderId)) {
+      opts.emit({ event: "text", data: { delta: `\n\n${cancelPrompt.question}` } });
+      finalText = `${finalText}\n\n${cancelPrompt.question}`;
     }
 
     await saveReply(finalText);

@@ -612,13 +612,16 @@ it("keeps the order visible when the AI repeats place_order and then fails", asy
 });
 
 it.each<[string, Step]>([["finishes", say("Done, as you asked.")], ["fails", broken("503 overloaded")]])(
-  "says cancelled, not placed, when the order is cancelled in the same reply and the AI %s", async (_name, after) => {
+  "blocks cancel_order in the same reply that placed the order and keeps the order placed when the AI %s", async (name, after) => {
     const p = await (await person()).atSummary();
     steps = [place, (prompt) => parts(call("cancel_order", JSON.stringify({ order_id: prompt.match(/ORD-[A-F0-9]+/g)!.at(-1) })), finish("tool-calls")), after];
     const reply = await p.chat("Yes, place the order.");
     const [order] = await p.orders();
-    expect(reply.say).toContain(`${order!.order_id} was cancelled`);
-    expect(await p.lastReply()).not.toMatch(/is placed|No order was placed/);
+    expect(order!.status).toBe("PLACED");
+    expect(reply.say).toContain(order!.order_id);
+    if (name === "finishes") {
+      expect(reply.say).toContain(`Are you sure you want to cancel ${order!.order_id}?`);
+    }
   }
 );
 

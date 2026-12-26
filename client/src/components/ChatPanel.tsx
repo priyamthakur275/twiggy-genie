@@ -406,6 +406,11 @@ export function ChatPanel(props: ChatPanelProps) {
     const idle = isLast && !sending && !outdated;
     const showSummary = Boolean(idle && waiting && summary && summary.items?.length > 0);
     const bubbleText = showSummary && m.content ? concisePreviewText(m.content, Boolean(placed)) : m.content;
+    const addedCart = !showSummary && !placed?.placed ? lastResult(trace, "add_to_cart") : null;
+    const cartLineItems = Array.isArray(addedCart?.items)
+      ? (addedCart.items as Array<{ dish_id?: string; name?: string; quantity?: number }>)
+      : null;
+    const showCartLine = Boolean(addedCart && cartLineItems && typeof addedCart.total_amount === "number");
 
     return (
       <article key={m.id} aria-label="Genie" className="space-y-3">
@@ -428,6 +433,18 @@ export function ChatPanel(props: ChatPanelProps) {
               Genie is thinking…
             </p>
           )
+        )}
+        {showCartLine && cartLineItems && addedCart && (
+          <p
+            data-testid="real-cart-line"
+            className="num max-w-[44rem] rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-stone-200"
+          >
+            <span className="font-semibold text-white">Cart:</span>{" "}
+            {cartLineItems.length > 0
+              ? cartLineItems.map((item) => `${item.quantity ?? 0} × ${item.name ?? "Item"}`).join(", ")
+              : "empty"}{" "}
+            · <strong className="font-semibold text-white">{rupees(addedCart.total_amount as number)}</strong>
+          </p>
         )}
         {idle && dishes.length > 0 && (
           <ul aria-label="Dishes that Genie found" className="no-bar relative -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pt-1 pb-2 sm:-mx-1 sm:px-1">
