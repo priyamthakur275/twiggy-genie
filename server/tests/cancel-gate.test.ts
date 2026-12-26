@@ -170,3 +170,55 @@ it("blocks cancelling a different order even when the user says yes to the first
   expect(await user.statusOf(orderA)).toBe("PLACED");
   expect(await user.statusOf(orderB)).toBe("PLACED");
 });
+
+it("asks once when the AI follows its prompt and asks in words before it calls the tool", async () => {
+  const user = await newUserWithOrders(1);
+  const orderId = user.orderIds[0]!;
+  steps = [say(`Are you sure you want to cancel ${orderId}?`)];
+  await user.chat("Cancel my order");
+  steps = [callTool("cancel_order", { order_id: orderId }), say("Cancelled.")];
+  await user.chat("Yes");
+  expect(await user.statusOf(orderId)).toBe("CANCELLED");
+});
+
+it.each(["Can you cancel my order?", "I don't want it, please cancel", "nahi chahiye, cancel kar do"])(
+  "asks, and does not take it as a refusal, when the first request is: %s", async (message) => {
+    const user = await newUserWithOrders(1);
+    const orderId = user.orderIds[0]!;
+    steps = [callTool("cancel_order", { order_id: orderId }), say("One moment.")];
+    const turn = await user.chat(message);
+    expect(turn.raw).toContain("CANCEL_REQUIRES_USER_CONFIRMATION");
+    expect(turn.reply).toContain(`Are you sure you want to cancel ${orderId}?`);
+    expect(await user.statusOf(orderId)).toBe("PLACED");
+  }
+);
+
+it.each([
+  ["Yes, I'm sure", "CANCELLED"],
+  ["yes i am sure, cancel it", "CANCELLED"],
+  ["haan cancel kar do", "CANCELLED"],
+  ["हाँ, रद्द कर दो", "CANCELLED"],
+  ["I'm sure", "CANCELLED"],
+  ["I'm not sure", "PLACED"],
+  ["yes or no, what happens next", "PLACED"],
+  ["ok what is the refund", "PLACED"],
+  ["yes, but order a dosa first", "PLACED"],
+])("after the question, %s leaves the order %s", async (answer, status) => {
+  const user = await newUserWithOrders(1);
+  const orderId = user.orderIds[0]!;
+  steps = [callTool("cancel_order", { order_id: orderId }), say("One moment.")];
+  await user.chat(`Cancel ${orderId}`);
+  steps = [callTool("cancel_order", { order_id: orderId }), say("Noted.")];
+  await user.chat(answer);
+  expect(await user.statusOf(orderId)).toBe(status);
+});
+
+it("does not take a yes to another question as a yes to cancelling", async () => {
+  const user = await newUserWithOrders(1);
+  const orderId = user.orderIds[0]!;
+  steps = [say(`You can still cancel ${orderId}. Would you like to track it?`)];
+  await user.chat("What can I do now");
+  steps = [callTool("cancel_order", { order_id: orderId }), say("Noted.")];
+  await user.chat("Yes");
+  expect(await user.statusOf(orderId)).toBe("PLACED");
+});

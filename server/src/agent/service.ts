@@ -155,7 +155,7 @@ function hasOpenConfirmation(row: typeof chatMessages.$inferSelect | undefined):
 const CANCEL_NEGATION =
   /\b(no|nope|nah|don'?t|do not|never|not|wait|stop|keep|maybe|unsure|nahi|nahin|mat|rehne)\b|नहीं|मत/i;
 const CANCEL_YES =
-  /^\s*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|confirm(?:ed)?|go ahead|haan?|han|haa|ji|हाँ|हां|जी)(?:[\s,.!]+(?:please|yes|sure|ji|go ahead|do it|cancel(?: (?:it|that|this|the order|my order|order|kar ?do|kardo|ORD-[A-Z0-9-]+))?|रद्द कर ?दो|ऑर्डर रद्द कर ?दो|कर ?दो|kar ?do|kardo|ORD-[A-Z0-9-]+))*[\s.!]*$/i;
+  /^\s*(?:yes|yeah|yep|yup|sure|i(?:['’]| a)?m sure|ok(?:ay)?|confirm(?:ed)?|go ahead|haan?|han|haa|ji|हाँ|हां|जी)(?:[\s,.!]+(?:please|yes|sure|i(?:['’]| a)?m sure|ji|go ahead|do it|cancel(?: (?:it|that|this|the order|my order|order|kar ?do|kardo|ORD-[A-Z0-9-]+))?|रद्द कर ?दो|ऑर्डर रद्द कर ?दो|कर ?दो|kar ?do|kardo|ORD-[A-Z0-9-]+))*[\s.!]*$/i;
 
 /** Returns true only when the message is a clear yes for cancelling `targetOrderId`. */
 function isClearCancelYes(message: string, targetOrderId: string): boolean {
@@ -166,26 +166,17 @@ function isClearCancelYes(message: string, targetOrderId: string): boolean {
   return CANCEL_YES.test(trimmed);
 }
 
-/** Order ID awaiting user confirmation to cancel from the immediately preceding assistant reply. */
-function pendingCancelOrderId(row: typeof chatMessages.$inferSelect | undefined): string | null {
-  const trace = (row?.toolTrace ?? []) as unknown as ToolTraceEntry[];
-  const last = trace.filter((t) => t.name === "cancel_order").at(-1);
-  if (!last || errorOf(last) !== "CANCEL_REQUIRES_USER_CONFIRMATION") return null;
-  const orderId = (last.data as { order_id?: string } | null)?.order_id?.trim();
-  return orderId || null;
-}
+/** One sentence that names the order and asks about cancelling it. "You can cancel ORD-1. Track it?" is not one. */
+const asksToCancel = (text: string, orderId: string): boolean =>
+  (text.match(/[^.!?।\n]+\?/g) ?? []).some(
+    (question) => question.toUpperCase().includes(orderId.toUpperCase()) && /cancel|रद्द|कैंसिल/i.test(question)
+  );
 
-function pendingCancelQuestion(trace: ToolTraceEntry[]): { orderId: string; question: string } | null {
-  const blocked = trace
-    .filter((t) => t.name === "cancel_order" && errorOf(t) === "CANCEL_REQUIRES_USER_CONFIRMATION")
-    .at(-1);
-  const orderId = (blocked?.data as { order_id?: string } | null)?.order_id?.trim();
-  if (!orderId) return null;
-  return { orderId, question: `Are you sure you want to cancel ${orderId}?` };
+/** The order whose cancelling the server just blocked, so that this reply must end with the question. */
+function blockedCancelOrderId(trace: ToolTraceEntry[]): string | null {
+  const blocked = trace.filter((t) => errorOf(t) === "CANCEL_REQUIRES_USER_CONFIRMATION").at(-1);
+  return (blocked?.data as { order_id?: string } | undefined)?.order_id ?? null;
 }
-
-const hasCancelQuestion = (text: string, orderId: string) =>
-  text.toUpperCase().includes(orderId.toUpperCase()) && /sure.*cancel|cancel.*\?/i.test(text);
 
 /** Set when the answer to place_order was lost, and the database cannot tell yet whether there is an order. */
 const STATUS_UNKNOWN = "ORDER_STATUS_UNKNOWN";
@@ -287,7 +278,6 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
 
   const modelMessages = toModelMessages(historyRows);
   const lastReply = historyRows.filter((row) => row.role === "assistant").at(-1);
-  const pendingCancelOrder = pendingCancelOrderId(lastReply);
 
   // Whole-message shortcuts (cart, order status, order summary) need no AI key.
   const quick = opts.confirmationId ? null : matchQuickRequest(opts.message);
@@ -573,13 +563,11 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
           if (toolName === "cancel_order") {
             const targetOrderId =
               typeof args?.order_id === "string" ? args.order_id.trim() : "";
-            const confirmedForSameOrder =
-              Boolean(targetOrderId) &&
-              Boolean(pendingCancelOrder) &&
-              pendingCancelOrder!.toUpperCase() === targetOrderId.toUpperCase() &&
-              isClearCancelYes(opts.message, targetOrderId);
-            if (targetOrderId && !confirmedForSameOrder) {
-              const declined = CANCEL_NEGATION.test(opts.message) || opts.message.includes("?");
+            // The user must have read the question for this order. Whether the AI or the server wrote it does not matter.
+            const asked = Boolean(targetOrderId) && asksToCancel(lastReply?.content ?? "", targetOrderId);
+            if (targetOrderId && !(asked && isClearCancelYes(opts.message, targetOrderId))) {
+              // Without that question, "can you cancel it?" and "I don't want it" ask for a cancel. They refuse nothing.
+              const declined = asked && (CANCEL_NEGATION.test(opts.message) || opts.message.includes("?"));
               const blocked = declined
                 ? {
                     error: "CANCEL_DECLINED_BY_USER",
@@ -742,10 +730,11 @@ export async function runGenieTurn(opts: RunGenieTurnOptions): Promise<void> {
       opts.emit({ event: "text", data: { delta: `\n\n${cartNotice}` } });
       finalText = `${finalText}\n\n${cartNotice}`;
     }
-    const cancelPrompt = pendingCancelQuestion(toolTrace);
-    if (cancelPrompt && !hasCancelQuestion(finalText, cancelPrompt.orderId)) {
-      opts.emit({ event: "text", data: { delta: `\n\n${cancelPrompt.question}` } });
-      finalText = `${finalText}\n\n${cancelPrompt.question}`;
+    const toCancel = blockedCancelOrderId(toolTrace);
+    if (toCancel && !asksToCancel(finalText, toCancel)) {
+      const question = isHindi(opts.message) ? `क्या आप वाकई ${toCancel} रद्द करना चाहते हैं?` : `Are you sure you want to cancel ${toCancel}?`;
+      opts.emit({ event: "text", data: { delta: `\n\n${question}` } });
+      finalText = `${finalText}\n\n${question}`;
     }
 
     await saveReply(finalText);

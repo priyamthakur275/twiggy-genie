@@ -303,7 +303,7 @@ npm test
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
 Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **30 test files, 340 passed (340)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
+- `npm test`: **31 test files, 358 passed (358)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -320,7 +320,7 @@ Latest verified result: **65 passed** (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, and `axe-core` accessibility (no serious or critical violations on home, menu, cart, orders, Connect, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results, on `562f9f2`: **74 passed** in Chrome, **74 passed** in Firefox, and **71 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
+Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, and `axe-core` accessibility (no serious or critical violations on home, menu, cart, orders, Connect, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results, on `912f0a1`: **78 passed** in Chrome, **78 passed** in Firefox, and **75 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 

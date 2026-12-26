@@ -6,6 +6,13 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
+**Cancel question and tighter screens, 26 December** (`912f0a1` and the commit after it). Checked on a local production build, not yet live when this was written:
+
+- Genie asks "Are you sure you want to cancel ORD-...?" and the server cancels only after a clear yes in the next message. The second commit fixes three cases that the first one got wrong: "Can you cancel my order?" was taken as a refusal, Genie could ask twice, and "Yes, I'm sure" was not accepted. The MCP tool and the Orders page work as before
+- Genie shows the real cart from the tool under its reply. Smaller bars on the phone menu, the first dish in view on a laptop, and the login form on the first phone screen
+- `npm test`: 31 files, 358 passed. `tests/contract/`: 65 passed. Eval self-test: 9 of 9. Chrome browser tests: 78 passed (one keyboard test timed out in an earlier full run, then passed 9 times out of 9). Firefox (78 passed) and WebKit (75 passed, 3 skipped) were run on `912f0a1`; the commit after it changes no page
+- The 50-case AI eval was not re-run (remains `fecfb9d`)
+
 **`8a84eca`, 26 December, before submission.** No code was changed after `562f9f2`:
 
 - On a local production build: `npm test` 340 passed, `tests/contract/` 65 passed, Chrome browser tests 74 passed
