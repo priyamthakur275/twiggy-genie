@@ -6,6 +6,12 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
+**Lighter pages and an order card that follows the cart, 26 December** (`9629f63` and the commit after it). Checked on a local production build, not yet live when this was written:
+
+- On the live site, Genie's order card still offered "Yes, place order" after the cart was changed or emptied. The server refuses such a yes (`CONFIRMATION_INVALIDATED`), so no wrong order was possible. Now the card goes away and offers a new summary
+- `9629f63` makes Home, Browse, Menu, Cart and Orders lighter. It changes pages only, and the README pictures show the new look
+- Both together: `npm test` 360 passed, `tests/contract/` 65 passed, Chrome browser tests 79 passed. Claude did not run Firefox and WebKit on them
+
 **Four last fixes, 26 December** (the commit after `5ed9a08`). Checked on a local production build, not yet live when this was written:
 
 - Genie's cart line and its "Say next" buttons follow the real cart. On the live site, an old reply had still said "1 × Masala Dosa" after the cart was emptied

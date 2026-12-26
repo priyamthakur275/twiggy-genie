@@ -171,7 +171,7 @@ function foundDishes(trace: ToolTraceItem[]): Array<DishData & { restaurantName:
 
 type CartLine = { dish_id: string; name: string; quantity: number };
 
-/** True while the cart still holds just what this add_to_cart answer said. The user can change the cart anywhere on the site. */
+/** True while the cart still holds just what this answer of a tool said. The user can change the cart anywhere on the site. */
 function isStillTheCart(answer: Result, cart: CartData | null): boolean {
   const lines = answer.items as CartLine[] | undefined;
   return (
@@ -419,7 +419,10 @@ export function ChatPanel(props: ChatPanelProps) {
     const orderId = placed?.placed ? placed.order_id : lastResult(trace, "track_order")?.order_id;
     const order = orders.find((o) => o.order_id === orderId);
     const idle = isLast && !sending && !outdated;
-    const showSummary = Boolean(idle && waiting && summary && summary.items?.length > 0);
+    // The server refuses a yes to an old cart, so the card must not go on offering one.
+    const fitsCart = !waiting || (waiting.items ? isStillTheCart(waiting, cart) : waiting.total_amount === undefined || waiting.total_amount === cart?.total_amount);
+    const showSummary = Boolean(idle && fitsCart && waiting && summary && summary.items?.length > 0);
+    const cartMovedOn = Boolean(idle && waiting && cart && !fitsCart);
     const bubbleText = showSummary && m.content ? concisePreviewText(m.content, Boolean(placed)) : m.content;
     const addedCart = !showSummary && !placed?.placed ? lastResult(trace, "add_to_cart") : null;
     // An older reply must not go on showing a cart that has changed since.
@@ -479,6 +482,22 @@ export function ChatPanel(props: ChatPanelProps) {
             onYes={() => void sendMessage("Yes, place this order.", false, waiting.confirmation_id)}
             onChange={() => box.current?.focus()}
           />
+        )}
+        {cartMovedOn && cart && (
+          <div className="flex max-w-[44rem] flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-stone-200">
+            <p className="min-w-0 flex-1">
+              {cart.item_count > 0 ? "Your cart has changed, so this order summary no longer counts." : "Your cart is empty now, so this order summary no longer counts."}
+            </p>
+            {cart.item_count > 0 && (
+              <button
+                type="button"
+                onClick={() => void sendMessage("Show my order summary")}
+                className="min-h-9 rounded-full border border-white/15 bg-white/[0.07] px-3 text-sm font-semibold text-stone-100 hover:border-orange-300/60 hover:bg-white/[0.14]"
+              >
+                Show a new summary
+              </button>
+            )}
+          </div>
         )}
         {order && (
           <section aria-label={`Order ${order.order_id}`} className="max-w-2xl rounded-2xl border border-line bg-white p-4 text-ink shadow-[0_12px_36px_rgba(0,0,0,0.4)] sm:p-5">

@@ -1118,3 +1118,24 @@ def test_phone_login_shows_email_and_demo_on_first_screen(browser):
         assert info["anyDemoVisible"], info
     finally:
         ctx.close()
+
+
+def test_an_order_summary_goes_when_the_cart_changes(person):
+    """The card offered "Yes, place order" for a dosa that was no longer in the cart."""
+    p = person(1440, "veg", ("peanut",), "Bengaluru", 1500)
+    p.api("/cart/items", "POST", dish_id="D2118", quantity=1)
+    p.page.reload()
+    p.go("genie")
+    p.page.fill("#chat-input", "show my order summary")
+    p.page.keyboard.press("Enter")
+    yes = p.page.get_by_role("button", name="Yes, place order for ₹272")
+    yes.wait_for()
+    p.page.get_by_role("button", name="One more Masala Dosa (Large)").click()
+    p.page.wait_for_selector("text=Your cart has changed")
+    assert yes.count() == 0
+    p.page.get_by_role("button", name="Show a new summary").click()
+    p.page.get_by_role("button", name="Yes, place order for ₹544").wait_for()
+    assert p.page.get_by_text("Your cart has changed").count() == 0
+    p.page.get_by_role("button", name="Clear", exact=True).click()
+    p.page.wait_for_selector("text=Your cart is empty now")
+    assert p.page.get_by_role("button", name=re.compile("Yes, place order")).count() == 0
