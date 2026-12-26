@@ -6,6 +6,15 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
+**Small design fixes, 26 December** (the commit after `41281f7`). Checked on a local production build, not yet live when this was written:
+
+- An empty bill showed grey bars that looked like loading. It now says what is checked before an order
+- Hint text in the boxes for Genie fits on a 375 px phone
+- The "Live" label is gone from the Genie strips, so their titles stay on one line
+- An order in progress shows its number once, and the text on a restaurant's photo is easier to read
+- Pages only: no server code, tool or test changed. The three README pictures are new
+- `npm test` 360 passed, `tests/contract/` 65 passed, Chrome browser tests 79 passed. Firefox and WebKit were not run on this commit
+
 **Lighter pages and an order card that follows the cart, 26 December** (`9629f63` and the commit after it). Checked on a local production build, not yet live when this was written:
 
 - On the live site, Genie's order card still offered "Yes, place order" after the cart was changed or emptied. The server refuses such a yes (`CONFIRMATION_INVALIDATED`), so no wrong order was possible. Now the card goes away and offers a new summary

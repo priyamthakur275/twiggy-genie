@@ -216,7 +216,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
       </div>
 
       <div className="mt-3.5">
-        <GenieStrip compact title="Tell me what you feel like eating." asks={asks} placeholder="Something crispy that arrives fast" onAsk={onAskGenie} />
+        <GenieStrip compact title="Tell me what you feel like eating." asks={asks} placeholder="Something crispy" onAsk={onAskGenie} />
       </div>
 
       <div className="mt-3.5">

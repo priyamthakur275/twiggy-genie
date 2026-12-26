@@ -52,3 +52,4 @@
 - 26 Dec 2026, Antigravity: Genie asks before it cancels, a real cart line, and tighter phone and laptop screens (`912f0a1`). Claude reviewed it and fixed three cases of the cancel question.
 - 26 Dec 2026, Claude: the cart line and suggestions in Genie follow the real cart, `cancel_order` tells assistants to ask first, and a spoken message counts once for guests.
 - 26 Dec 2026, Claude: Genie's order card goes away when the cart changes, and offers a new summary. New README pictures for the lighter pages of `9629f63`.
+- 26 Dec 2026, Claude: small design fixes on the empty bill, Genie strips, phone hint text, order cards and restaurant photos. New README pictures.

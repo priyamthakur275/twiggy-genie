@@ -11,7 +11,8 @@ const PAST_SHOWN = 10;
 const day = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-function OrderHead({ order }: { order: OrderData }) {
+/** An order in progress already shows its number in the bar above, so `numbered` is off there. */
+function OrderHead({ order, numbered = true }: { order: OrderData; numbered?: boolean }) {
   const names = [...new Set(order.items.map((i) => baseName(i.name)))].slice(0, 3);
   return (
     <div className="flex flex-wrap items-start gap-3">
@@ -23,7 +24,8 @@ function OrderHead({ order }: { order: OrderData }) {
       <div className="min-w-0 flex-1">
         <h4 className="text-base leading-tight font-bold text-ink sm:text-lg">{order.restaurant_name}</h4>
         <p className="num mt-0.5 text-xs text-soft">
-          {day(order.placed_at)} · <span className="whitespace-nowrap">{order.order_id}</span>
+          {day(order.placed_at)}
+          {numbered && <> · <span className="whitespace-nowrap">{order.order_id}</span></>}
         </p>
         <p className="mt-1 text-sm leading-snug text-ink">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
       </div>
@@ -146,7 +148,7 @@ export function OrdersPanel({
                   </span>
                 </div>
                 <div className="p-5 sm:p-6">
-                  <OrderHead order={order} />
+                  <OrderHead order={order} numbered={false} />
                   <div className="mt-5 border-t border-dashed border-line pt-5">
                     <OrderTrack order={order} />
                   </div>

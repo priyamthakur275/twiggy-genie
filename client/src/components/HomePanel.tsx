@@ -123,7 +123,7 @@ function AskBox({ onAskGenie, onBrowse }: Pick<HomePanelProps, "onAskGenie" | "o
           maxLength={asking ? 2000 : 100}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={asking ? "Ask for veg dinner, dosa, biryani…" : "Search dosa, biryani, or a restaurant…"}
+          placeholder={asking ? "Dosa, biryani, veg dinner…" : "Search dosa, biryani, or a restaurant…"}
           className="min-h-12 min-w-0 flex-1 bg-transparent px-1.5 text-base text-ink !shadow-none !outline-none placeholder:text-muted sm:text-[1.05rem]"
         />
         <button
@@ -269,7 +269,7 @@ export function HomePanel(props: HomePanelProps) {
                   </a>
                 </>
               ) : (
-                "Every dish shown is code-verified against your saved diet, allergies, and budget."
+                "Only dishes that fit your diet. Nothing is ordered until you say yes."
               )}
             </p>
 

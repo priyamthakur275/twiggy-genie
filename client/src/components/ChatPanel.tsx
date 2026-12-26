@@ -752,7 +752,7 @@ export function ChatPanel(props: ChatPanelProps) {
                 ? "Transcribing…"
                 : voice.listening
                   ? "Listening… Tap to stop"
-                  : "Ask for food, or change your cart"
+                  : "Tell Genie what you want"
             }
             value={input}
             onChange={(e) => setInput(e.target.value)}

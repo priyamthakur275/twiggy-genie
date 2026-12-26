@@ -158,7 +158,7 @@ export function MenuPanel(props: MenuPanelProps) {
           <div aria-hidden="true" className={`absolute inset-0 ${restaurant.is_open ? "" : "grayscale"}`}>
             <DishPic name={mainPic} big now restaurant={restaurant.name} className="h-full w-full" />
           </div>
-          <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/90 via-black/45 to-black/25" />
+          <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/90 via-black/65 to-black/20" />
 
           <div className="relative flex h-full flex-col justify-between p-4 sm:px-5 sm:py-4">
             <div className="flex items-center justify-between gap-2">
@@ -184,7 +184,7 @@ export function MenuPanel(props: MenuPanelProps) {
                 <h2 id="menu-title" className="sign text-2xl text-white sm:text-[2.25rem]">
                   {restaurant.name}
                 </h2>
-                <p className="num mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-white/95 sm:text-sm">
+                <p className="num mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-white sm:text-sm">
                   <strong className="font-semibold">{restaurant.cuisine}</strong>
                   <Rating value={restaurant.rating} />
                   <span>{restaurant.distance_km} km</span>
@@ -233,7 +233,7 @@ export function MenuPanel(props: MenuPanelProps) {
             compact
             title="Cannot decide? I know this menu."
             asks={asks}
-            placeholder="Filling, not spicy, under ₹250"
+            placeholder="Filling, under ₹250"
             about={(text) => `${text}, from ${restaurant.name}`}
             onAsk={onAskGenie}
           />

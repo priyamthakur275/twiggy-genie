@@ -38,13 +38,7 @@ export function GenieStrip({ title, asks, placeholder, compact = false, about = 
       </span>
       <div className="min-w-0 flex-1">
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${compact ? "lg:flex-nowrap" : ""}`}>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h3 className="text-sm font-bold text-white sm:text-[0.95rem]">{title}</h3>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.08] px-2 py-0.5 text-[0.68rem] font-semibold text-stone-200">
-              <span aria-hidden="true" className="pulse-live h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Live
-            </span>
-          </div>
+          <h3 className={`text-sm font-bold text-white sm:text-[0.95rem] ${compact ? "lg:shrink-0" : ""}`}>{title}</h3>
           <form onSubmit={submit} className={`flex w-full items-center gap-1 rounded-xl border border-white/15 bg-white/[0.09] p-1 focus-within:border-orange-400/80 ${compact ? "max-w-lg lg:ml-auto" : "max-w-2xl"}`}>
             <input
               aria-label={title}
