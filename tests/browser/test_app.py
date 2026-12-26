@@ -1139,3 +1139,23 @@ def test_an_order_summary_goes_when_the_cart_changes(person):
     p.page.get_by_role("button", name="Clear", exact=True).click()
     p.page.wait_for_selector("text=Your cart is empty now")
     assert p.page.get_by_role("button", name=re.compile("Yes, place order")).count() == 0
+
+
+def test_dish_cards_are_the_dishes_that_genie_names(person):
+    """Live on 26 December: "Schezwan Fried Rice (Special)" also brought the plain one, and pushed Pav Bhaji out."""
+    p = person(1440)
+    dish = lambda n, name: {"dish_id": f"D{n}", "name": name, "veg_type": "veg", "jain_friendly": False, "spice_level": 2, "allergens": [], "price": 100 + n, "eta_minutes": 30, "rating": 4.5}
+    found = {"total": 3, "restaurants": [
+        {"name": "Biryani Express 31", "dishes": [dish(1, "Rasmalai (Large)")]},
+        {"name": "Royal Co 19", "dishes": [dish(2, "Schezwan Fried Rice"), dish(3, "Schezwan Fried Rice (Special)")]},
+        {"name": "Urban Junction 109", "dishes": [dish(4, "Pani Puri"), dish(5, "Pav Bhaji (Special)")]},
+    ]}
+    cards = p.page.locator("ul[aria-label='Dishes that Genie found'] > li")
+    names = lambda: [text.split("\n")[0] for text in cards.all_inner_texts()]
+    says = "1. **Schezwan Fried Rice (Special)** from Royal Co 19 – ₹103\n2. **Pav Bhaji (Special)** from Urban Junction 109 – ₹105"
+    sent_message(p, "search_restaurants", found, says)
+    p.go("genie")
+    p.page.fill("#chat-input", "a filling lunch")
+    p.page.keyboard.press("Enter")
+    cards.first.wait_for()
+    assert names() == ["Schezwan Fried Rice (Special)", "Pav Bhaji (Special)"]

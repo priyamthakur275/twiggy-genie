@@ -167,9 +167,11 @@ function foundDishes(trace: ToolTraceItem[], reply: string): Array<DishData & { 
     dishes: DishData[];
   }>;
   const all = restaurants.flatMap((r) => r.dishes.map((d) => ({ ...d, restaurantName: r.name })));
-  const placeInReply = (d: (typeof all)[number]) => reply.split("\n").findIndex((line) => line.includes(d.name) && line.includes(d.restaurantName));
-  const named = all.filter((d) => placeInReply(d) >= 0).sort((a, b) => placeInReply(a) - placeInReply(b));
-  if (named.length > 0) return named.slice(0, 4);
+  // "Schezwan Fried Rice (Special)" also contains "Schezwan Fried Rice", so each line gives its longest match.
+  const named = reply.split("\n").flatMap((line) =>
+    all.filter((d) => line.includes(d.name) && line.includes(d.restaurantName)).sort((a, b) => b.name.length - a.name.length).slice(0, 1)
+  );
+  if (named.length > 0) return [...new Set(named)].slice(0, 4);
   return restaurants.slice(0, 4).flatMap((r) => r.dishes.slice(0, 1).map((d) => ({ ...d, restaurantName: r.name })));
 }
 

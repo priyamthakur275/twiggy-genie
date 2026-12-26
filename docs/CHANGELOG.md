@@ -54,3 +54,4 @@
 - 26 Dec 2026, Claude: Genie's order card goes away when the cart changes, and offers a new summary. New README pictures for the lighter pages of `9629f63`.
 - 26 Dec 2026, Claude: small design fixes on the empty bill, Genie strips, phone hint text, order cards and restaurant photos. New README pictures.
 - 26 Dec 2026, Claude: the search reads "spicy" as a level and ignores words like "filling lunch", so Genie's own suggestions find food. Dish cards match the dishes that Genie names.
+- 26 Dec 2026, Claude: a dish card no longer appears for a similar name that Genie did not mention. One new browser test.
