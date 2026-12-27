@@ -153,7 +153,7 @@ export function OrdersPanel({
                     <OrderTrack order={order} />
                   </div>
                   <p className="num mt-4 text-xs text-soft">
-                    Simulated demo lifecycle — a real delivery to {order.delivery_address} would take about {order.eta_minutes} min.
+                    Demo order, so the steps move faster than real life. A real delivery would take about {order.eta_minutes} min.
                   </p>
                   <div className="mt-3 flex items-start justify-between gap-4 border-t border-dashed border-line pt-3">
                     <div className="min-w-0 flex-1">

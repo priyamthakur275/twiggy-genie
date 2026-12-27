@@ -111,7 +111,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
           setFound(result);
           setError(null);
         },
-        (err) => current && setError(err instanceof ApiError ? err.message : "Could not reach the server. Try again.")
+        (err) => current && setError(err instanceof ApiError ? err.message : "Could not load restaurants right now. Try again.")
       );
     }, 250);
     return () => {

@@ -88,7 +88,7 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
       await api.changePassword(currentPassword, newPassword);
       setCurrentPassword("");
       setNewPassword("");
-      setPwSuccess("Password changed. All other logins and assistant tokens were cancelled.");
+      setPwSuccess("Password changed. All other logins and connected apps were disconnected.");
     } catch (err) {
       setPwError(err instanceof ApiError ? err.message : "Your password was not changed. Try again.");
     } finally {
@@ -152,7 +152,7 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
               {pwOpen && (
                 <form id="change-password-panel" onSubmit={handlePasswordSubmit} className="mt-4 space-y-4">
                   <Notice tone="info">
-                    Changing your password logs out all other devices and cancels every assistant token. This login stays signed in.
+                    Changing your password logs out all other devices and disconnects every connected app. This login stays signed in.
                   </Notice>
                   <label className="block">
                     <span className="mb-1 block text-sm font-semibold">Current password</span>

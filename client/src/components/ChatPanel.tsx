@@ -141,7 +141,7 @@ function Steps({ items }: { items: ToolTraceItem[] }) {
               </summary>
               <div className="my-1.5 rounded-xl border border-white/10 bg-terminal p-3 text-stone-100">
                 <p className="text-xs text-stone-300">
-                  MCP tool <code className="font-mono font-semibold text-emerald-300">{t.name}</code>
+                  Tool used: <code className="font-mono font-semibold text-emerald-300">{t.name}</code>
                 </p>
                 <pre className="mt-1.5 max-h-52 overflow-auto font-mono text-xs leading-relaxed text-stone-200">
                   {JSON.stringify({ sent: t.args, received: t.data }, null, 2)}
@@ -616,7 +616,7 @@ export function ChatPanel(props: ChatPanelProps) {
       >
         {aiConfigured === false && (
           <div className="mb-4 rounded-xl border border-orange-400/30 bg-orange-950/40 px-3.5 py-2.5 text-sm text-orange-100">
-            Genie has no AI key on this server. You can still browse, fill your cart and order.
+            Genie chat is not set up right now. You can still browse, fill your cart and order.
           </div>
         )}
         {messages.length === 0 ? (
@@ -628,7 +628,7 @@ export function ChatPanel(props: ChatPanelProps) {
               {isGuest ? "What do you feel like eating?" : `${firstName}, what do you feel like eating?`}
             </h2>
             <p className="mt-1.5 max-w-[52ch] text-sm text-stone-300 sm:mt-2 sm:text-base">
-              Ask in English, Hindi, or Hinglish. Diet, listed allergens, and budget are checked in code, and nothing is ordered until you say yes.
+              Ask in English, Hindi or Hinglish. Nothing is ordered until you say yes.
             </p>
             <ul className={`grid w-full gap-2 sm:gap-2.5 ${beside ? "mt-4" : "mt-5 sm:mt-6 sm:grid-cols-2"}`}>
               {(beside ? pageAsks : startersFor(orders, new Date().getHours())).map((text) => (
@@ -649,15 +649,6 @@ export function ChatPanel(props: ChatPanelProps) {
                 </li>
               ))}
             </ul>
-            {!beside && (
-              <p className="mt-5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-medium text-stone-300">
-                <span>Diet &amp; allergies enforced in code</span>
-                <span aria-hidden="true" className="text-stone-400">·</span>
-                <span>Preview before every order</span>
-                <span aria-hidden="true" className="text-stone-400">·</span>
-                <span>Voice replies</span>
-              </p>
-            )}
           </div>
         ) : (
           <div ref={written} className="space-y-5">

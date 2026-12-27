@@ -10,7 +10,7 @@ interface GroupPanelProps {
   onFinished: (cart: CartData) => void;
 }
 
-const problem = (err: unknown) => (err instanceof ApiError ? err.message : "Could not reach the server. Try again.");
+const problem = (err: unknown) => (err instanceof ApiError ? err.message : "Could not connect right now. Try again.");
 
 export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) {
   const [group, setGroup] = useState<GroupData | null>(null);
@@ -129,7 +129,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[0.68rem] font-semibold text-emerald-300">
               <span aria-hidden="true" className="pulse-live h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Live sync · {group.people.length} {group.people.length === 1 ? "person" : "people"}
+              {group.people.length === 0 ? "Live" : `Live, ${group.people.length} ${group.people.length === 1 ? "person" : "people"}`}
             </span>
           </div>
           <label htmlFor="group-link" className="mt-3 block text-sm font-bold text-white sm:text-base">
@@ -153,7 +153,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
               } shrink-0`}
             >
               {copied ? <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.75} /> : <Copy aria-hidden="true" className="h-4 w-4" />}
-              {copied ? "Copied" : "Copy Invite Link"}
+              {copied ? "Copied" : "Copy invite link"}
             </button>
             {"share" in navigator && (
               <button
@@ -168,7 +168,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
           </div>
           <p role="status" className="mt-2 text-xs text-stone-300">
             {copied
-              ? "Link copied — paste it into WhatsApp or chat so friends can add their dishes."
+              ? "Link copied. Paste it into WhatsApp or chat so friends can add their dishes."
               : "Friends sign in first and see only first names and dishes. Your diet and allergy rules apply to every dish without exposing your address, diet, or allergies."}
           </p>
         </div>

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowRight, Check, Eye, EyeOff, Mic, Plug, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, MessageSquare, Mic, ShieldCheck } from "lucide-react";
 import { api, ApiError, type AuthResponse } from "../api";
 import { DishPic } from "./DishPic";
 import { ProfileFields, type FoodProfile } from "./ProfileFields";
@@ -75,7 +75,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
     try {
       onAuthenticated(await request());
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server. Check your connection and try again.");
+      setError(err instanceof ApiError ? err.message : "Could not connect right now. Check your internet and try again.");
       setBusy(null);
     }
   }
@@ -124,9 +124,6 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
         </div>
         <div className="relative flex flex-wrap items-center justify-between gap-2">
           <TwiggyLogo tone="dark" />
-          <span className="glass-pill micro-label rounded-full px-3 py-1 text-stone-200">
-            India AI Open 2026
-          </span>
         </div>
         <div className="relative">
           <h1 className="sign max-w-[16ch] text-[1.6rem] leading-tight text-white lg:max-w-[13ch] lg:text-[clamp(2.5rem,4.5vw,4.25rem)]">
@@ -142,8 +139,8 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
           </dl>
           <ul className="mt-5 hidden flex-wrap gap-2 text-xs font-semibold text-stone-100 lg:flex">
             <li className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5">
-              <Plug aria-hidden="true" className="h-3.5 w-3.5 text-orange-300" />
-              8 MCP tools
+              <MessageSquare aria-hidden="true" className="h-3.5 w-3.5 text-orange-300" />
+              Order in Hindi or English
             </li>
             <li className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5">
               <Mic aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" />
@@ -151,7 +148,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
             </li>
             <li className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5">
               <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" />
-              Code-enforced guardrails
+              Checks your allergies
             </li>
           </ul>
           <div className="mt-3 max-w-sm lg:hidden">{demoButton}</div>
@@ -174,8 +171,7 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
               You are joining a group order. Log in or sign up to add your dishes.
             </p>
           )}
-          <p className="micro-label text-leaf">{signingUp ? "Get started" : "Welcome back"}</p>
-          <h2 className="sign mt-1 text-2xl sm:text-3xl">{signingUp ? "Create your account" : "Log in"}</h2>
+          <h2 className="sign text-2xl sm:text-3xl">{signingUp ? "Create your account" : "Log in"}</h2>
           <p className="mt-1.5 text-sm text-soft">
             {signingUp ? "Already have one?" : "New here?"}{" "}
             <button
@@ -247,12 +243,11 @@ export function AuthScreen({ onAuthenticated, joiningGroup, note }: AuthScreenPr
             <div className="mt-7">
               <div className="mb-5 flex items-center gap-3">
                 <span aria-hidden="true" className="h-px flex-1 bg-line" />
-                <span className="micro-label text-muted">Or explore instantly</span>
+                <span className="micro-label text-muted">Or</span>
                 <span aria-hidden="true" className="h-px flex-1 bg-line" />
               </div>
               <div className="mnc-shadow-sm rounded-2xl border border-line bg-ivory p-5">
-                <p className="micro-label text-ink">Instant Preview</p>
-                <p className="mt-1 text-sm font-medium text-soft">No sign-up · Private 24-hour guest session</p>
+                <p className="text-sm font-medium text-soft">Look around without an account. Your guest cart lasts 24 hours.</p>
                 <div className="mt-3">{demoButton}</div>
               </div>
             </div>

@@ -644,10 +644,7 @@ export function App() {
               <div>
                 <TwiggyLogo tone="dark" />
                 <p className="mt-3 max-w-[38ch] text-sm leading-relaxed text-stone-300">
-                  Order food by asking — on the web or from any MCP-capable assistant. Every diet, allergy, budget, and confirmation check is enforced in server code.
-                </p>
-                <p className="micro-label mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-orange-300">
-                  India AI Open 2026 · AccioJob Submission
+                  Tell Genie what you feel like eating. It finds food that fits your diet, allergies and budget.
                 </p>
               </div>
               <div>
@@ -655,10 +652,10 @@ export function App() {
                 <ul className="mt-3 space-y-2 text-sm">
                   {([
                     ["home", "Home"],
-                    ["genie", "Genie chat"],
+                    ["genie", "Genie"],
                     ["browse", "Restaurants"],
                     ["orders", "Orders"],
-                    ["connect", "Connect MCP"],
+                    ["connect", "Connect"],
                   ] as const).map(([target, label]) => (
                     <li key={target}>
                       <button
@@ -673,19 +670,18 @@ export function App() {
                 </ul>
               </div>
               <div>
-                <h2 className="micro-label text-white">Built &amp; Verified</h2>
-                <ul className="num mt-3 space-y-2 text-sm text-stone-300">
-                  <li>6 Indian cities · 120 restaurants · 3,000 dishes</li>
-                  <li>Streamable HTTP MCP · 8 typed tools</li>
-                  <li>Code-enforced diet, allergy &amp; ₹2,000 guardrails</li>
-                  <li>Voice ordering · Hinglish · Group orders · Live weather</li>
+                <h2 className="micro-label text-white">Cities</h2>
+                <ul className="mt-3 space-y-2 text-sm text-stone-300">
+                  {["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"].map((city) => (
+                    <li key={city}>{city}</li>
+                  ))}
                 </ul>
               </div>
             </div>
             <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-xs text-stone-300">
-              <p>Contest demo using sample restaurant data and simulated order tracking — nobody is charged.</p>
+              <p>This is a demo with sample restaurants. No payment is taken and no food is delivered.</p>
               <a href="/photos.html" className="text-stone-200 underline underline-offset-4 hover:text-white">
-                Wikimedia photo credits
+                Photo credits
               </a>
             </div>
           </div>

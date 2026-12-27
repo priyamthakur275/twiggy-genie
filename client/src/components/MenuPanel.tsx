@@ -66,7 +66,7 @@ export function MenuPanel(props: MenuPanelProps) {
         setMenu(next);
         onNamed(next.restaurant.name);
       },
-      (err) => current && setError(err instanceof ApiError ? err.message : "Could not reach the server. Try again.")
+      (err) => current && setError(err instanceof ApiError ? err.message : "Could not load this menu right now. Try again.")
     );
     return () => {
       current = false;

@@ -31,7 +31,7 @@ export function OrderSummary({ order, expiresAt, warnings, onYes, onChange }: Or
 
       <div className="flex items-start justify-between gap-3 border-b border-dashed border-line px-4 py-3 sm:px-5">
         <div className="min-w-0">
-          <p className="micro-label text-muted">Order preview</p>
+          <p className="micro-label text-muted">Order summary</p>
           <h2 className="sign mt-0.5 truncate text-lg text-ink sm:text-xl">{order.restaurant?.name}</h2>
         </div>
         {order.eta_minutes !== null && (

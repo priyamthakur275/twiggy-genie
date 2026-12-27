@@ -63,8 +63,8 @@ const CHEAP = 150;
 
 const STEPS = [
   ["Say it your way", "English, Hindi, or Hinglish. Type or speak with Genie."],
-  ["Verified by code", "Diet, allergies, budget, and opening hours are enforced by the backend."],
-  ["Order on your yes", "See the full itemized bill, ETA, and address before anything is placed."],
+  ["We check it for you", "Your diet, allergies, budget and the restaurant's opening hours."],
+  ["Order on your yes", "You see the full bill, delivery time and address first."],
 ];
 
 /** The greeting headline for the time of day in India. */
@@ -172,7 +172,7 @@ export function HomePanel(props: HomePanelProps) {
         setAll(everything);
         setCheap(affordable);
       },
-      (err) => current && setError(err instanceof ApiError ? err.message : "Could not reach the server. Try again.")
+      (err) => current && setError(err instanceof ApiError ? err.message : "Could not load restaurants right now. Try again.")
     );
     return () => {
       current = false;
@@ -288,18 +288,6 @@ export function HomePanel(props: HomePanelProps) {
                 </li>
               ))}
             </ul>
-
-            <p className="num mt-4 hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted sm:flex">
-              <span>6 Indian cities</span>
-              <span aria-hidden="true">·</span>
-              <span>120 restaurants</span>
-              <span aria-hidden="true">·</span>
-              <span>3,000 dishes</span>
-              <span aria-hidden="true">·</span>
-              <span>8 MCP tools</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-veg">Code-verified safety</span>
-            </p>
           </div>
 
           <div aria-hidden="true" className="relative hidden lg:block">
@@ -446,7 +434,7 @@ export function HomePanel(props: HomePanelProps) {
 
         {cheapDishes.length > 0 && (
           <div className="rounded-3xl bg-cream px-4 py-6 sm:px-7 sm:py-7">
-            <Rail title={`Under ₹${CHEAP}`} note="Final menu price — zero delivery fee or hidden tax.">
+            <Rail title={`Under ₹${CHEAP}`} note="No delivery fee added.">
               {cheapDishes.map(({ dish, restaurant }) => (
                 <DishTile
                   key={dish.dish_id}
@@ -490,12 +478,11 @@ export function HomePanel(props: HomePanelProps) {
 
         <section aria-labelledby="connect-band" className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-orange-200 bg-leaf-pale px-6 py-8 text-ink sm:px-9 lg:flex-row lg:items-center">
           <div className="flex-1">
-            <p className="micro-label text-leaf">MCP Server · 8 Verified Tools</p>
-            <h3 id="connect-band" className="sign mt-2 text-2xl sm:text-3xl">
+            <h3 id="connect-band" className="sign text-2xl sm:text-3xl">
               Order from Claude, Cursor, or your own assistant
             </h3>
             <p className="mt-2 max-w-[60ch] text-base text-soft">
-              Every assistant gets the exact same menus, cart, and server-side safety guardrails — and cannot place an order until you say yes.
+              Already use Claude or Cursor? Connect Twiggy and order from there. It still asks before it orders.
             </p>
           </div>
           <button type="button" onClick={props.onConnect} className={`${primaryButton} min-h-12 shrink-0 px-6 text-base`}>

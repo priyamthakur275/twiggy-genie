@@ -75,14 +75,14 @@ function setupFor(client: (typeof CLIENTS)[number], url: string, token: string) 
 const WHERE: Record<(typeof CLIENTS)[number], string> = {
   "Claude Desktop": "Open Settings, then Developer, then Edit Config. Paste this, save the file, and restart Claude Desktop. It needs Node.js.",
   Cursor: "Paste this into the file ~/.cursor/mcp.json and restart Cursor.",
-  Custom: "Use these details in any assistant that supports MCP over Streamable HTTP.",
+  Custom: "Use these details in any other assistant that supports Twiggy.",
 };
 
 /** Only what really happened. Update a line here only after a real try. */
 const TRIED: Record<(typeof CLIENTS)[number], string> = {
   "Claude Desktop": "Tested: a complete order was placed from Claude Desktop on 23 December 2026.",
   Cursor: "Not tested yet: this follows the format in Cursor's documentation, but nobody has ordered from Cursor.",
-  Custom: "Tested with the official Python MCP client. Other assistants have not been tried.",
+  Custom: "Tested with a Python client. Other assistants have not been tried.",
 };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -235,12 +235,11 @@ export function ConnectPanel() {
 
   return (
     <section aria-labelledby="connect-title" className="mx-auto max-w-6xl">
-      <p className="micro-label text-leaf">Developer Docs · Streamable HTTP MCP</p>
-      <h2 id="connect-title" className="sign mt-1.5 max-w-[22ch] text-2xl sm:text-[2.4rem]">
+      <h2 id="connect-title" className="sign max-w-[22ch] text-2xl sm:text-[2.4rem]">
         Order from your own assistant
       </h2>
       <p className="mt-2.5 max-w-[64ch] text-base text-soft">
-        Twiggy exposes a stateless MCP server over Streamable HTTP. Claude Desktop, Cursor, and custom agents share the exact same menus, cart, and server-side safety guardrails as Genie.
+        Connect your Twiggy account once. Then ask Claude Desktop, Cursor or another app for food, and it uses your diet, allergies and cart from here.
       </p>
 
       {/* Vercel × Linear 2-column Bento */}
@@ -254,12 +253,8 @@ export function ConnectPanel() {
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-400/85" />
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/85" />
               </span>
-              <span className="micro-label text-stone-300">Live MCP Endpoint</span>
+              <span className="micro-label text-stone-300">Connection address</span>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[0.68rem] font-semibold text-emerald-300">
-              <span aria-hidden="true" className="pulse-live h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Streamable HTTP
-            </span>
           </div>
 
           <div className="space-y-4 p-4 sm:p-5">
@@ -364,7 +359,7 @@ export function ConnectPanel() {
               <div className="mt-3 overflow-hidden rounded-xl border border-white/10 bg-black/40">
                 <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2 text-xs font-medium text-stone-300">
                   <span className="font-mono">
-                    {client === "Custom" ? "HTTP Streamable Config" : client === "Cursor" ? "~/.cursor/mcp.json" : "claude_desktop_config.json"}
+                    {client === "Custom" ? "Custom setup details" : client === "Cursor" ? "~/.cursor/mcp.json" : "claude_desktop_config.json"}
                   </span>
                   <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-stone-200 uppercase">
                     {client === "Custom" ? "HTTP" : "JSON"}
@@ -417,8 +412,7 @@ export function ConnectPanel() {
                 <KeyRound aria-hidden="true" className="h-5 w-5" />
               </span>
               <div>
-                <p className="micro-label text-muted">Bearer Token Vault</p>
-                <h3 className="sign mt-0.5 text-xl text-ink">Create a token</h3>
+                <h3 className="sign text-xl text-ink">Create a token</h3>
               </div>
             </div>
             <p className="mt-3 text-sm text-soft">
@@ -503,13 +497,13 @@ export function ConnectPanel() {
           </div>
 
           <div className="mnc-shadow-sm rounded-2xl border border-line bg-white p-5">
-            <p className="micro-label text-muted">Enforced in Server Code</p>
+            <p className="micro-label text-muted">What stays protected</p>
             <ul className="mt-3 space-y-2.5 text-sm text-ink">
               {[
-                "Per-user bearer token isolation on every tool call",
-                "Diet & allergen filtering before dishes ever reach the AI",
-                "Unexpired confirmation_id required before place_order",
-                "Two confirmations required above ₹2,000 or usual budget",
+                "Your access key works only for your own account",
+                "Dishes that do not fit your diet or allergies stay hidden",
+                "Every order shows a full summary and waits for your yes",
+                "Orders above ₹2,000 or your usual budget ask you twice",
               ].map((rule) => (
                 <li key={rule} className="flex items-start gap-2.5">
                   <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-jain-bg text-jain">
@@ -527,13 +521,13 @@ export function ConnectPanel() {
       <div className="mt-10">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h3 className="sign text-2xl">8 MCP Tools</h3>
-            <p className="mt-1 text-sm text-soft">The server checks every call, whatever the assistant says.</p>
+            <h3 className="sign text-2xl">What your assistant can do</h3>
+            <p className="mt-1 text-sm text-soft">Your diet, allergy and confirmation rules are checked on every step.</p>
           </div>
           {allVerified && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-jain-bg px-3 py-1 text-xs font-bold text-jain">
               <span aria-hidden="true" className="pulse-live h-2 w-2 rounded-full bg-emerald-500" />
-              8 of 8 MCP Tools Live
+              All 8 actions ready
             </span>
           )}
         </div>
