@@ -171,7 +171,8 @@ textarea {
   :where(button:not(:disabled, [aria-disabled="true"])) {
     transition: scale 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease-out, border-color 0.16s ease-out, color 0.16s ease-out, box-shadow 0.16s ease-out;
   }
-  :where(button:not(:disabled, [aria-disabled="true"])):active {
+  /* .stretched buttons cover their whole card with ::after. Scaling them would shrink that hit area mid-click. */
+  :where(button:not(:disabled, [aria-disabled="true"], .stretched)):active {
     scale: 0.97;
   }
 }

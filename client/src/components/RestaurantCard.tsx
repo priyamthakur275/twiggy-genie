@@ -93,7 +93,7 @@ export const RestaurantCard = memo(function RestaurantCard({
           onClick={handleOpen}
           onFocus={schedulePrefetch}
           onBlur={cancelPrefetch}
-          className="block max-w-full truncate text-left text-xl leading-snug font-extrabold tracking-[-0.015em] text-ink after:absolute after:inset-0 after:rounded-2xl"
+          className="stretched block max-w-full truncate text-left text-xl leading-snug font-extrabold tracking-[-0.015em] text-ink after:absolute after:inset-0 after:rounded-2xl"
         >
           {r.name}
         </button>
