@@ -11,7 +11,7 @@ PEOPLE = [
     ("veg", ("dairy", "gluten"), "Delhi"),
     ("nonveg", (), "Hyderabad"),
 ]
-PLACES = ["home", "browse", "menu=R085", "genie", "cart", "orders", "connect"]
+PLACES = ["home", "browse", "menu=R085", "genie", "cart", "orders", "connect", "help"]
 MENU = {}
 for d in DISHES:
     MENU.setdefault(d["restaurant_id"], []).append(d)
@@ -361,12 +361,12 @@ def test_cart_buttons_keep_the_keyboard_focus(person):
 def test_a_token_for_an_assistant_can_be_cancelled(person):
     p = person(1440)
     p.go("connect")
-    before = p.page.locator("ul[aria-label='Your tokens'] li").count()
-    p.page.get_by_role("button", name="Create a token").click()
-    rows = p.page.locator("ul[aria-label='Your tokens'] li")
-    p.page.wait_for_function("n => document.querySelectorAll(\"ul[aria-label='Your tokens'] li\").length === n + 1", arg=before)
+    before = p.page.locator("ul[aria-label='Connected apps'] li").count()
+    p.page.get_by_role("button", name="Create a key").click()
+    rows = p.page.locator("ul[aria-label='Connected apps'] li")
+    p.page.wait_for_function("n => document.querySelectorAll(\"ul[aria-label='Connected apps'] li\").length === n + 1", arg=before)
     rows.first.get_by_role("button").click()
-    p.page.wait_for_function("n => document.querySelectorAll(\"ul[aria-label='Your tokens'] li\").length === n", arg=before)
+    p.page.wait_for_function("n => document.querySelectorAll(\"ul[aria-label='Connected apps'] li\").length === n", arg=before)
 
 
 def test_genie_shows_real_steps_and_a_readable_error(person):
@@ -727,7 +727,7 @@ def test_a_long_profile_does_not_widen_a_small_phone(person):
     p = person(360, "eggetarian", ("tree_nut", "shellfish", "soy"), "Bengaluru")
     for width in (320, 360):
         p.page.set_viewport_size({"width": width, "height": 640})
-        for place in ("home", "menu=R085", "genie"):
+        for place in ("home", "menu=R085", "genie", "connect", "help"):
             p.go(place)
             assert p.page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, (width, place)
 
@@ -884,32 +884,34 @@ def test_connect_copy_and_verify_controls(person):
         "() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copied.push(t); } } }); }"
     )
     p.go("connect")
-    p.page.get_by_role("button", name="Copy MCP URL").click()
+    p.page.get_by_role("button", name="For developers").click()
+    p.page.get_by_role("button", name="Copy URL").click()
     p.page.wait_for_function("window.__copied.length === 1")
     assert p.page.evaluate("window.__copied[0]") == f"{BASE}/mcp"
 
     # Default config copy uses safe placeholder.
-    p.page.get_by_role("button", name="Copy Claude Desktop config").click()
+    p.page.get_by_role("button", name="Copy setup").click()
     p.page.wait_for_function("window.__copied.length === 2")
-    assert "<YOUR_TOKEN>" in p.page.evaluate("window.__copied[1]")
+    assert "<YOUR_KEY>" in p.page.evaluate("window.__copied[1]")
 
-    # Even after creating a token, preview & copy still use <YOUR_TOKEN> until Reveal token is clicked.
-    p.page.get_by_role("button", name="Create a token").click()
-    p.page.wait_for_selector("button:has-text('Reveal token')")
-    assert "<YOUR_TOKEN>" in p.page.locator("pre[aria-label='Setup for Claude Desktop']").inner_text()
-    p.page.get_by_role("button", name="Copy Claude Desktop config").click()
+    # Even after creating a key, preview & copy still use <YOUR_KEY> until Show key is clicked.
+    p.page.get_by_role("button", name="Create a key").click()
+    p.page.wait_for_selector("button:has-text('Show key')")
+    p.page.get_by_role("button", name="Show the setup").click()
+    assert "<YOUR_KEY>" in p.page.locator("pre[aria-label='Setup for Claude Desktop']").inner_text()
+    p.page.get_by_role("button", name="Copy setup").click()
     p.page.wait_for_function("window.__copied.length === 3")
     copied_hidden = p.page.evaluate("window.__copied[2]")
-    assert "<YOUR_TOKEN>" in copied_hidden and "twg_" not in copied_hidden
+    assert "<YOUR_KEY>" in copied_hidden and "twg_" not in copied_hidden
 
-    # Verify /mcp endpoint pings the real server and confirms all 8 tools.
-    p.page.get_by_role("button", name="Verify /mcp endpoint").click()
-    p.page.wait_for_selector("text=/mcp reachable — 8 of 8 tools verified")
-    assert p.page.locator("dl").get_by_text("Live", exact=True).count() == 8
+    # Check connection pings the real server and confirms all 8 tools.
+    p.page.get_by_role("button", name="Check connection").click()
+    p.page.wait_for_selector("text=/mcp reachable, 8 of 8 tools ready")
+    assert p.page.locator("#connect-dev-panel").get_by_text("Live", exact=True).count() == 8
 
-    # Clean up the created token.
-    p.page.locator("ul[aria-label='Your tokens'] li").first.get_by_role("button").click()
-    p.page.wait_for_function("document.querySelectorAll(\"ul[aria-label='Your tokens'] li\").length === 0")
+    # Clean up the created key.
+    p.page.locator("ul[aria-label='Connected apps'] li").first.get_by_role("button", name="Disconnect").click()
+    p.page.wait_for_function("document.querySelectorAll(\"ul[aria-label='Connected apps'] li\").length === 0")
 
 
 def test_empty_search_shows_recovery_controls_and_prefills_genie(person):
@@ -1172,3 +1174,107 @@ def test_dish_cards_are_the_dishes_that_genie_names(person):
     p.page.keyboard.press("Enter")
     p.page.wait_for_function("document.querySelector(\"ul[aria-label='Dishes that Genie found'] > li\")?.innerText.startsWith('Rasmalai')")
     assert names() == ["Rasmalai (Large)", "Pav Bhaji (Special)"]
+
+
+# --- Phase 4: consumer language & Connect 3-step flow ---
+
+
+def test_customer_pages_have_no_developer_or_contest_jargon(browser, person):
+    banned = re.compile(
+        r"\b(?:acciojob|india ai open|mcp|bearer|endpoint|backend|guardrail|code-verified|code-enforced)\b",
+        re.IGNORECASE,
+    )
+
+    # 1. Login screen (unauthenticated)
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True)
+    strip_csp_for_webkit(ctx)
+    try:
+        login_page = ctx.new_page()
+        login_page.set_default_timeout(8000)
+        login_page.goto(BASE)
+        login_page.wait_for_selector("input[type=email]")
+        found = banned.findall(login_page.locator("body").inner_text())
+        assert found == [], f"login: {found}"
+    finally:
+        ctx.close()
+
+    # 2. Authenticated customer screens (with one real order so Orders copy is checked too)
+    p = person(1440, "veg", ("peanut",), "Bengaluru", 1500)
+    dish = p.api("/restaurants/R085/menu")["dishes"][0]
+    p.api("/cart/items", "POST", dish_id=dish["dish_id"], quantity=1)
+    preview = p.api("/orders/preview", "POST")
+    p.api("/orders", "POST", confirmation_id=preview["confirmation_id"])
+
+    p.go("home")
+    found_home = banned.findall(p.text("main")) + banned.findall(p.text("footer"))
+    assert found_home == [], f"home: {found_home}"
+
+    p.go("genie")
+    found_genie = banned.findall(p.text("main"))
+    assert found_genie == [], f"genie: {found_genie}"
+
+    p.go("orders")
+    p.page.wait_for_selector("text=Demo order")
+    found_orders = banned.findall(p.text("main"))
+    assert found_orders == [], f"orders: {found_orders}"
+
+    p.go("connect")
+    assert p.page.get_by_role("button", name="For developers").get_attribute("aria-expanded") == "false"
+    assert p.page.get_by_role("button", name="Show the setup").get_attribute("aria-expanded") == "false"
+    found_connect = banned.findall(p.text("main"))
+    assert found_connect == [], f"connect: {found_connect}"
+
+    # Navigate to Help via the footer link on Home.
+    p.go("home")
+    p.page.locator("footer").get_by_role("button", name="Help", exact=True).click()
+    p.page.wait_for_selector("#help-title")
+    p.page.wait_for_function("!document.querySelector('main .working')")
+    assert p.page.evaluate("location.hash") == "#help"
+    found_help = banned.findall(p.text("main"))
+    assert found_help == [], f"help: {found_help}"
+
+
+def test_connect_steps_create_copy_and_disconnect(person):
+    p = person(1440)
+    p.page.evaluate(
+        "() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copied.push(t); } } }); }"
+    )
+    p.go("connect")
+    assert p.page.locator("#connect-title").inner_text().strip() == "Order from Claude or Cursor"
+    assert p.page.get_by_role("button", name="Show the setup").get_attribute("aria-expanded") == "false"
+    assert p.page.get_by_role("button", name="For developers").get_attribute("aria-expanded") == "false"
+    assert p.page.locator("ul[aria-label='Connected apps']").count() == 0
+
+    # Step 1: Choose your app
+    p.page.get_by_role("button", name="Cursor", exact=True).click()
+    assert p.page.get_by_role("button", name="Cursor", exact=True).get_attribute("aria-pressed") == "true"
+    p.page.get_by_role("button", name="Claude Desktop", exact=True).click()
+    assert p.page.get_by_role("button", name="Claude Desktop", exact=True).get_attribute("aria-pressed") == "true"
+
+    # Step 2: Create your key
+    p.page.get_by_role("button", name="30 days", exact=True).click()
+    p.page.get_by_role("button", name="Create a key").click()
+    p.page.wait_for_selector("button:has-text('Show key')")
+    assert p.page.locator("ul[aria-label='Connected apps'] li").count() == 1
+    assert "twg_" not in p.page.locator("body").inner_text()
+
+    # Step 3: Copy setup (hidden placeholder, then revealed key, then hide again)
+    p.page.get_by_role("button", name="Copy setup").click()
+    p.page.wait_for_function("window.__copied.length === 1")
+    assert p.page.locator("li:has(button:has-text('Copy setup')) [role=status]").inner_text().strip() == "Copied"
+    hidden_copy = p.page.evaluate("window.__copied[0]")
+    assert "<YOUR_KEY>" in hidden_copy and "twg_" not in hidden_copy
+
+    p.page.get_by_role("button", name="Show key").click()
+    p.page.get_by_role("button", name="Copy setup").click()
+    p.page.wait_for_function("window.__copied.length === 2")
+    real_copy = p.page.evaluate("window.__copied[1]")
+    assert "twg_" in real_copy and "<YOUR_KEY>" not in real_copy
+    p.page.get_by_role("button", name="Hide key").click()
+    p.page.get_by_role("button", name="Show the setup").click()
+    assert "twg_" not in p.page.locator("body").inner_text()
+
+    # Disconnect removes the connected app immediately
+    p.page.locator("ul[aria-label='Connected apps'] li").first.get_by_role("button", name="Disconnect").click()
+    p.page.wait_for_function("document.querySelectorAll(\"ul[aria-label='Connected apps'] li\").length === 0")
+    assert p.page.locator("ul[aria-label='Connected apps']").count() == 0

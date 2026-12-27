@@ -4,7 +4,7 @@ import pytest
 from axe_playwright_python.sync_playwright import Axe
 
 AXE = Axe()
-PAGES = ["home", "menu=R085", "cart", "orders", "connect", "genie", "genie-beside-menu"]
+PAGES = ["home", "menu=R085", "cart", "orders", "connect", "help", "genie", "genie-beside-menu"]
 
 
 def _serious_or_critical(results):
