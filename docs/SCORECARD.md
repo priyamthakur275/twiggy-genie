@@ -6,13 +6,13 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
-**Final surgical fix round, 27 December (local, pending push).** Removed `"final yes"` backend overclaims across `README.md`, `client/src/` (`HelpPanel`, `ConnectPanel`, `CartPanel`, `ChatPanel`, `HomePanel`), and `docs/FINAL_SUBMISSION_CHECKLIST.md`; fixed short Indian-English food queries (e.g. `"Veg dinner under ₹350"`) routing to Hinglish in `server/src/agent/prompt.ts` with unit tests in `server/tests/turn-language.test.ts`; synced `27 December 2026, 11:59 PM IST` deadline & truthful 3-line summary (`436` chars):
+**`f063512`, 27 December (pushed, CI run `52094191841` passed in `2m39s`).** Removed `"final yes"` backend overclaims across `README.md`, `client/src/` (`HelpPanel`, `ConnectPanel`, `CartPanel`, `ChatPanel`, `HomePanel`), and `docs/FINAL_SUBMISSION_CHECKLIST.md`; fixed short Indian-English food queries (e.g. `"Veg dinner under ₹350"`) routing to Hinglish in `server/src/agent/prompt.ts` with unit tests in `server/tests/turn-language.test.ts`; synced `27 December 2026, 11:59 PM IST` deadline & truthful 3-line summary (`436` chars):
 
 - Bundle split (`vite build`): **zero `>500 kB` chunk warnings** — main entry `index-HjYas3uC.js` **`471.42 kB`** (gzip `140.88 kB`), `icons` `29.48 kB`, `ConnectPanel` `16.65 kB`, `GroupPanel` `9.58 kB`, `OrdersPanel` `7.62 kB`, `ProfileDialog` `5.77 kB`, `HelpPanel` `4.22 kB`, `react` `4.21 kB`
 - Local checks: `npm run typecheck`, `npm run build`, Vitest `32 files / 370 passed` (`54.89s`), local contract `65/65` (`5.61s`), `tests/evals/selftest_evals.py` (`9/9`: honest `50/50`, all 8 broken caught), Chrome `82 passed` (`152.20s`), Firefox `82 passed` (`158.65s`), WebKit `79 passed, 3 skipped` (`151.89s`)
-- Not re-run/tested: 50-case live AI eval remains `fecfb9d`; live Render checks on this round run after push.
+- Not re-run/tested: 50-case live AI eval remains `fecfb9d`; live Render serves `assets/index-HjYas3uC.js`, `/api/health` is ok, and 2 live read-only language checks passed (`"Veg dinner under ₹350"` in English; `"Yaar kuch meetha chahiye under 250"` in Roman Hinglish, `0` Devanagari, `0` orders).
 
-**After `a57b054`, 27 December.** Checked on a local production build, not yet live when this was written. Pages only:
+**After `a57b054`, 27 December (`4409185`, now live via `f063512`).** Checked on a local production build before release. Pages only:
 
 - Home had a row called "Pure Veg & Jain kitchens". All 120 restaurants in the dataset also sell egg or non-veg dishes, so that was untrue. The row is gone, and the "Pure Veg" filter says "Veg only" again
 - Photos no longer run a loading animation behind them after they have loaded

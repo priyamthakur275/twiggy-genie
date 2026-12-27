@@ -308,7 +308,7 @@ npm test
 
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
-Latest verified result on local PostgreSQL 16 (without needing any LLM API key), on the final surgical fix round (not yet pushed):
+Latest verified result on local PostgreSQL 16 (without needing any LLM API key), on `f063512`:
 - `npm test`: **32 test files, 370 passed (370)** (includes group-order, Genie, quick-reply, chat-limit, grounding, language-detection, provider, and resilience edge-case tests).
 - `npm run build`: main entry chunk **`471.42 kB`** (`assets/index-HjYas3uC.js`, zero `>500 kB` warnings; lazy chunks for `ConnectPanel`, `GroupPanel`, `OrdersPanel`, `ProfileDialog`, and `HelpPanel`).
 
@@ -327,7 +327,7 @@ Latest verified result: **65 passed** locally and **65 passed** on the live Rend
 
 ### Browser tests (`tests/browser/`)
 
-Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, consumer-copy jargon checks, the 3-step Connect flow, the Help page, and `axe-core` accessibility (no serious or critical violations across Home, Menu, Cart, Orders, Connect, Help, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest local results (final surgical fix round): **82 passed** in Chrome, **82 passed** in Firefox, and **79 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
+Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, consumer-copy jargon checks, the 3-step Connect flow, the Help page, and `axe-core` accessibility (no serious or critical violations across Home, Menu, Cart, Orders, Connect, Help, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest local results, on `f063512`: **82 passed** in Chrome, **82 passed** in Firefox, and **79 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 

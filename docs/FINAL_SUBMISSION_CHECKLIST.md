@@ -38,7 +38,7 @@ Only Priyam submits.
 - [ ] Voice test in Chrome, [VOICE_TEST.md](VOICE_TEST.md). If it fails, the README says so
 - [ ] `tests/human-check/SHEET.md` filled in by Priyam, or left out of every answer
 - [ ] Two practice interviews
-- [x] Final surgical fix round verified locally (27 December, pending push): Vitest **32 files / 370 passed** (`54.89s`), bundle `index-HjYas3uC.js` **`471.42 kB`** (zero `>500 kB` warnings), local contract **65/65** (`5.61s`), `selftest_evals.py` **9/9**, Playwright **82 Chrome / 82 Firefox / 79 WebKit (3 skipped)**; live Render remains `f95e249` until pushed
+- [x] Final surgical fix round pushed as `f063512` (27 December), CI run `52094191841` passed (`2m39s`), and live Render serves `assets/index-HjYas3uC.js` (`471.42 kB`): Vitest **32 files / 370 passed** (`54.89s`), local contract **65/65** (`5.61s`), `selftest_evals.py` **9/9**, Playwright **82 Chrome / 82 Firefox / 79 WebKit (3 skipped)**
 
 ## After submitting
 
