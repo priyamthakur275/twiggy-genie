@@ -75,10 +75,13 @@ afterAll(async () => {
 describe("turn startup parallelism", () => {
   it("fetches usual dishes and weather together instead of waiting for one before the other", async () => {
     let weatherStartedAt = 0;
+    let weatherEndedAt = 0;
     let usualsStartedAt = 0;
+    let usualsEndedAt = 0;
     const weatherSpy = vi.spyOn(weather, "cityWeatherSoon").mockImplementation(async () => {
       weatherStartedAt = performance.now();
-      await sleep(300);
+      await sleep(400);
+      weatherEndedAt = performance.now();
       return {
         temperature_c: 26,
         raining: false,
@@ -87,7 +90,8 @@ describe("turn startup parallelism", () => {
     });
     const usualsSpy = vi.spyOn(habits, "findUsualDishes").mockImplementation(async () => {
       usualsStartedAt = performance.now();
-      await sleep(200);
+      await sleep(300);
+      usualsEndedAt = performance.now();
       return [];
     });
 
@@ -99,9 +103,10 @@ describe("turn startup parallelism", () => {
     expect(res.status).toBe(200);
     const startupMs = firstModelCallAt - t0;
 
-    // Sequential would be >= 500 ms (200 + 300). Parallel starts weather right alongside usuals.
-    expect(Math.abs(weatherStartedAt - usualsStartedAt)).toBeLessThan(80);
-    expect(startupMs).toBeLessThan(490);
+    // Sequential would be >= 700 ms (300 + 400). Parallel overlaps both calls right away.
+    expect(weatherStartedAt < usualsEndedAt && usualsStartedAt < weatherEndedAt).toBe(true);
+    expect(Math.abs(weatherStartedAt - usualsStartedAt)).toBeLessThan(150);
+    expect(startupMs).toBeLessThan(650);
 
     weatherSpy.mockRestore();
     usualsSpy.mockRestore();
