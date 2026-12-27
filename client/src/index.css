@@ -33,6 +33,15 @@
   --color-chilli: #b91c1c; /* Destructive / error / alert (6.47:1 on #FFFFFF) */
 }
 
+html {
+  scroll-padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+}
+@media (width >= 64rem) {
+  html {
+    scroll-padding-bottom: 5.5rem;
+  }
+}
+
 body {
   font-family: var(--font-sans);
   background: var(--color-ivory);

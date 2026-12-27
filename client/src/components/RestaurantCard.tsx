@@ -85,7 +85,7 @@ export const RestaurantCard = memo(function RestaurantCard({
         )}
       </div>
 
-      <FavouriteButton name={r.name} saved={saved} onToggle={handleToggle} className="absolute top-2.5 right-2.5" />
+      <FavouriteButton name={r.name} saved={saved} onToggle={handleToggle} className="absolute top-2.5 right-2.5 z-10" />
 
       <div className={`flex flex-1 flex-col px-1 pt-2.5 ${r.is_open ? "" : "text-soft"}`}>
         <button

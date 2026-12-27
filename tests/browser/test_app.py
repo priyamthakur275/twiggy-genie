@@ -1278,3 +1278,32 @@ def test_connect_steps_create_copy_and_disconnect(person):
     p.page.locator("ul[aria-label='Connected apps'] li").first.get_by_role("button", name="Disconnect").click()
     p.page.wait_for_function("document.querySelectorAll(\"ul[aria-label='Connected apps'] li\").length === 0")
     assert p.page.locator("ul[aria-label='Connected apps']").count() == 0
+
+
+@pytest.mark.parametrize("width", [375, 1440])
+def test_restaurant_card_photo_and_favourite_heart_are_clickable(person, width):
+    p = person(width)
+    p.go("browse")
+    card = p.page.locator("main li.card:visible").first
+    card.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'instant' })")
+    p.page.wait_for_timeout(50)
+    heart = card.get_by_role("button", name=re.compile("favourite"))
+    assert heart.get_attribute("aria-pressed") == "false"
+
+    # Real pointer press on the heart toggles favourite without opening the menu.
+    hb = heart.bounding_box()
+    p.page.mouse.move(hb["x"] + hb["width"] / 2, hb["y"] + hb["height"] / 2)
+    p.page.mouse.down()
+    p.page.wait_for_timeout(40)
+    p.page.mouse.up()
+    p.page.wait_for_function("document.querySelector('main li.card button[aria-label*=\"favourite\"]')?.getAttribute('aria-pressed') === 'true'")
+    assert p.page.evaluate("location.hash") == "#browse"
+
+    # Real pointer press on the card photo opens the restaurant menu.
+    mb = card.locator(".card-media").bounding_box()
+    p.page.mouse.move(mb["x"] + mb["width"] * 0.4, mb["y"] + mb["height"] / 2)
+    p.page.mouse.down()
+    p.page.wait_for_timeout(40)
+    p.page.mouse.up()
+    p.page.wait_for_selector("#menu-title")
+    assert "#menu=" in p.page.evaluate("location.hash")
