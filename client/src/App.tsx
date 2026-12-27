@@ -12,6 +12,8 @@ import {
   type CartData,
   type OrderData,
 } from "./api";
+import { clearClientCache } from "./lib/cache";
+import { CartMutationQueue, type DishCartMeta } from "./lib/cartOptimistic";
 import { AuthScreen } from "./components/AuthScreen";
 import { BrowsePanel } from "./components/BrowsePanel";
 import { CartPanel } from "./components/CartPanel";
@@ -121,11 +123,19 @@ export function App() {
   const mainPart = useRef<HTMLElement>(null);
   const switchDialog = useRef<HTMLDialogElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
+  const profileRef = useRef<PublicProfile | null>(null);
+  profileRef.current = profile;
+  const favouritesRef = useRef<string[]>([]);
+  favouritesRef.current = favourites;
+  const cartQueueRef = useRef<CartMutationQueue | null>(null);
+  if (!cartQueueRef.current) {
+    cartQueueRef.current = new CartMutationQueue((next) => setCart(next));
+  }
 
   const refresh = useCallback(async () => {
     try {
       const [nextCart, list] = await Promise.all([api.getCart(), api.listOrders()]);
-      setCart(nextCart);
+      cartQueueRef.current?.syncConfirmed(nextCart, profileRef.current);
       setOrders(list.orders);
     } catch {
       // The panels keep what they had. The action that asked for this shows its own error.
@@ -189,10 +199,11 @@ export function App() {
     window.addEventListener("hashchange", onHash);
     window.addEventListener("scroll", onScroll, { passive: true });
     const stopWatching = onLoginExpired(() => {
+      clearClientCache();
+      cartQueueRef.current?.replaceConfirmed(null);
       setStoredToken(null);
       setUser(null);
       setProfile(null);
-      setCart(null);
       setOrders([]);
       setLoginNote("Please log in again.");
     });
@@ -318,10 +329,10 @@ export function App() {
     go("browse");
   }
 
-  function openMenu(id: string, start: MenuStart | null = null) {
+  const openMenu = useCallback((id: string, start: MenuStart | null = null) => {
     setMenuStart(start);
     go("menu", id);
-  }
+  }, []);
 
   async function startGroup(restaurantId: string) {
     setAddProblem(null);
@@ -334,9 +345,12 @@ export function App() {
   }
 
   function handleAuthenticated(res: AuthResponse) {
+    clearClientCache();
+    cartQueueRef.current?.replaceConfirmed(null);
     setStoredToken(res.token);
     setUser(res.user);
     setProfile(res.profile);
+    profileRef.current = res.profile;
     setLoginNote("");
     void refresh();
     window.scrollTo({ top: 0 });
@@ -345,52 +359,82 @@ export function App() {
   async function handleLogout() {
     setProfileOpen(false);
     await api.logout().catch(() => {});
+    clearClientCache();
+    cartQueueRef.current?.replaceConfirmed(null);
     setStoredToken(null);
     setUser(null);
     setProfile(null);
-    setCart(null);
     setOrders([]);
     setOrderNews(null);
     window.location.hash = "";
   }
 
-  async function addDish(dishId: string, replaceCart = false) {
-    setAddingDish(dishId);
+  const handleDishQuantity = useCallback((dishId: string, quantity: number, meta?: DishCartMeta) => {
     setAddProblem(null);
-    try {
-      setCart(await api.addToCart(dishId, replaceCart));
-      setAnnouncement("Added to your cart.");
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "DIFFERENT_RESTAURANT") {
-        setSwitchTo({ dishId });
-        switchDialog.current?.showModal();
-      } else {
-        setAddProblem(err instanceof ApiError ? err.message : "The dish was not added. Try again.");
-      }
-    } finally {
-      setAddingDish(null);
+    const optimistic = cartQueueRef.current!.enqueue(dishId, quantity, {
+      profile: profileRef.current,
+      meta,
+      onSuccess: () => {
+        setAddingDish((cur) => (cur === dishId ? null : cur));
+        setAnnouncement(quantity > 0 ? "Your cart is updated." : "Removed from your cart.");
+      },
+      onError: (err) => {
+        setAddingDish((cur) => (cur === dishId ? null : cur));
+        if (err instanceof ApiError && err.code === "DIFFERENT_RESTAURANT") {
+          setSwitchTo({ dishId });
+          switchDialog.current?.showModal();
+        } else {
+          setAddProblem(err instanceof ApiError ? err.message : "The cart was not changed. Try again.");
+        }
+      },
+    });
+    if (!optimistic) {
+      setAddingDish(dishId);
     }
-  }
+  }, []);
 
-  async function setDishQuantity(dishId: string, quantity: number) {
-    if (!cart?.items.some((i) => i.dish_id === dishId)) return addDish(dishId);
+  const addDish = useCallback((dishId: string, replaceCart = false) => {
     setAddingDish(dishId);
     setAddProblem(null);
-    try {
-      setCart(quantity > 0 ? await api.updateCartItem(dishId, quantity) : await api.removeCartItem(dishId));
-      setAnnouncement("Your cart is updated.");
-    } catch (err) {
-      setAddProblem(err instanceof ApiError ? err.message : "The cart was not changed. Try again.");
-    } finally {
-      setAddingDish(null);
-    }
-  }
+    cartQueueRef.current!.enqueue(dishId, 1, {
+      profile: profileRef.current,
+      replaceCart,
+      onSuccess: () => {
+        setAddingDish((cur) => (cur === dishId ? null : cur));
+        setAnnouncement("Added to your cart.");
+      },
+      onError: (err) => {
+        setAddingDish((cur) => (cur === dishId ? null : cur));
+        if (err instanceof ApiError && err.code === "DIFFERENT_RESTAURANT") {
+          setSwitchTo({ dishId });
+          switchDialog.current?.showModal();
+        } else {
+          setAddProblem(err instanceof ApiError ? err.message : "The dish was not added. Try again.");
+        }
+      },
+    });
+  }, []);
+
+  const handleCartPanelQuantity = useCallback((dishId: string, quantity: number, onError: (msg: string) => void) => {
+    setAddProblem(null);
+    cartQueueRef.current!.enqueue(dishId, quantity, {
+      profile: profileRef.current,
+      onSuccess: () => {
+        setAnnouncement("Your cart is updated.");
+      },
+      onError: (err) => {
+        onError(err instanceof ApiError ? err.message : "Could not update cart.");
+      },
+    });
+  }, []);
+
+  const waitForCartIdle = useCallback(() => cartQueueRef.current!.waitForIdle(), []);
 
   async function reorder(orderId: string) {
     setAddProblem(null);
     try {
       const { cart: next, left_out } = await api.reorder(orderId);
-      setCart(next);
+      cartQueueRef.current?.replaceConfirmed(next);
       setAnnouncement("Your past order is in the cart. Review it to order.");
       if (left_out.length > 0) setAddProblem(`Left out, because of your diet or allergies: ${left_out.join(", ")}.`);
       go("cart");
@@ -405,13 +449,14 @@ export function App() {
     switchDialog.current?.showModal();
   }
 
-  async function toggleFavourite(restaurantId: string) {
+  const toggleFavourite = useCallback(async (restaurantId: string) => {
     try {
-      setFavourites((await api.setFavourite(restaurantId, !favourites.includes(restaurantId))).restaurant_ids);
+      const saved = !favouritesRef.current.includes(restaurantId);
+      setFavourites((await api.setFavourite(restaurantId, saved)).restaurant_ids);
     } catch (err) {
       setAddProblem(err instanceof ApiError ? err.message : "The favourite was not saved. Try again.");
     }
-  }
+  }, []);
 
   if (booting) {
     return (
@@ -437,8 +482,8 @@ export function App() {
 
   const count = cart?.item_count ?? 0;
   const badge = (id: View) => (id === "cart" ? count : id === "orders" ? orders.filter(isMoving).length : 0);
-  const dishProps = { cart, addingDish, onDishQuantity: (id: string, quantity: number) => void setDishQuantity(id, quantity) };
-  const saveProps = { favourites, onToggleFavourite: (id: string) => void toggleFavourite(id) };
+  const dishProps = { cart, addingDish, onDishQuantity: handleDishQuantity };
+  const saveProps = { favourites, onToggleFavourite: toggleFavourite };
   const beside = genieOpen && view !== "genie" && view !== "home";
   const askGenie = (message: string) => {
     setAsk(message);
@@ -572,6 +617,7 @@ export function App() {
                 aiConfigured={aiConfigured}
                 profile={profile}
                 orders={orders}
+                waitForCartIdle={waitForCartIdle}
                 onCartOrOrdersChanged={() => void refresh()}
               />
             </div>
@@ -619,7 +665,7 @@ export function App() {
                   code={groupCode}
                   cartHasItems={count > 0}
                   onFinished={(nextCart) => {
-                    setCart(nextCart);
+                    cartQueueRef.current?.replaceConfirmed(nextCart);
                     setGroupCode(null);
                     setAnnouncement("Everyone's dishes are in your cart.");
                     go("cart");
@@ -650,7 +696,9 @@ export function App() {
             <CartPanel
               roomy={view === "cart" && window.innerWidth >= 1024}
               cart={cart}
-              onCartChanged={setCart}
+              onCartChanged={(next) => cartQueueRef.current?.replaceConfirmed(next)}
+              onSetQuantity={handleCartPanelQuantity}
+              waitForCartIdle={waitForCartIdle}
               onOrderPlaced={async () => {
                 await refresh();
                 go("orders");
@@ -810,7 +858,7 @@ export function App() {
               switchDialog.current?.close();
               if (!switchTo) return;
               if ("orderId" in switchTo) void reorder(switchTo.orderId);
-              else void addDish(switchTo.dishId, true);
+              else addDish(switchTo.dishId, true);
             }}
             className={primaryButton}
           >
@@ -832,6 +880,8 @@ export function App() {
             }}
             onLogout={() => void handleLogout()}
             onSaved={(nextUser, nextProfile) => {
+              clearClientCache();
+              profileRef.current = nextProfile;
               setUser(nextUser);
               setProfile(nextProfile);
               void refresh();

@@ -1,8 +1,11 @@
+import { memo, useLayoutEffect, useRef, useState } from "react";
+
 /**
  * Real photos of each kind of food, by the people named on /photos.html.
  * They are examples: the restaurants come from the sample dataset, which has no photos.
  */
 const FILES = import.meta.glob<string>("../photos/*.webp", { eager: true, query: "?url", import: "default" });
+const LOADED_SRCS = new Set<string>();
 
 /** The dish that stands for a cuisine. */
 export const CUISINE_DISH: Record<string, string> = {
@@ -41,7 +44,7 @@ function pickVariant(key: string, restaurant?: string): string {
 }
 
 /** One photo. It never carries information that is not in the text next to it, so it has no description. */
-export function DishPic({
+export const DishPic = memo(function DishPic({
   name,
   big = false,
   now = false,
@@ -58,16 +61,41 @@ export function DishPic({
 }) {
   const key = pickVariant(slug(name), restaurant);
   const small = FILES[`../photos/${key}-s.webp`];
-  if (!small) return <span aria-hidden="true" className={`block bg-steel ${className}`} />;
+  const src = big ? FILES[`../photos/${key}.webp`] : small;
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [loaded, setLoaded] = useState(() => (src ? LOADED_SRCS.has(src) : true));
+
+  useLayoutEffect(() => {
+    if (!src) return;
+    if (LOADED_SRCS.has(src)) {
+      setLoaded(true);
+      return;
+    }
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      LOADED_SRCS.add(src);
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [src]);
+
+  if (!small || !src) return <span aria-hidden="true" className={`block bg-steel ${className}`} />;
   const eager = now || priority === "high";
   return (
     <img
-      src={big ? FILES[`../photos/${key}.webp`] : small}
+      ref={imgRef}
+      src={src}
       alt=""
       loading={eager ? "eager" : "lazy"}
       fetchPriority={priority === "high" ? "high" : priority === "low" ? "low" : undefined}
       decoding="async"
-      className={`block bg-steel object-cover object-center ${className}`}
+      onLoad={() => {
+        LOADED_SRCS.add(src);
+        setLoaded(true);
+      }}
+      onError={() => setLoaded(true)}
+      className={`block bg-steel object-cover object-center transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${loaded ? "opacity-100" : "opacity-0"} ${className}`}
     />
   );
-}
+});

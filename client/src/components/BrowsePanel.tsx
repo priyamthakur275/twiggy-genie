@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Heart, Search } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
-import { api, ApiError, type RestaurantData, type SearchData } from "../api";
+import { ApiError, type RestaurantData, type SearchData } from "../api";
+import { fetchSearchCached, peekSearch, prefetchMenu, profileCacheScope, searchCacheKey } from "../lib/cache";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { CuisineRow } from "./CuisineRow";
 import { GenieStrip } from "./GenieStrip";
 import type { BrowseStart } from "./HomePanel";
@@ -93,32 +95,72 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
   const [sort, setSort] = useState(start?.sort && start.sort in SORTS ? start.sort : "rating");
   const [openOnly, setOpenOnly] = useState(Boolean(start?.open_only));
   const [savedOnly, setSavedOnly] = useState(false);
-  const [found, setFound] = useState<SearchData | null>(null);
+  const scope = profileCacheScope(profile);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const debouncedQuery = useDebouncedValue(filters.query, 130);
+  const requestFilters = useMemo(() => {
+    const merged = { ...filters, query: debouncedQuery };
+    const used = Object.fromEntries(Object.entries(merged).filter(([, value]) => value.trim()));
+    return { ...used, include_closed: "true", limit: "50" };
+  }, [filters, debouncedQuery]);
+  const requestKey = useMemo(() => searchCacheKey(requestFilters), [requestFilters]);
+
+  const [foundState, setFoundState] = useState<{ scope: string; data: SearchData } | null>(() => {
+    const cached = peekSearch(requestFilters, scope);
+    return cached ? { scope, data: cached.data } : null;
+  });
   const [error, setError] = useState<string | null>(null);
   const [attempt, again] = useAgain(error !== null);
   const filtered = openOnly || savedOnly || sort !== "rating" || Object.values(filters).some(Boolean);
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
 
-  // The old city's restaurants must not stay on screen under the new city's name.
-  useEffect(() => setFound(null), [profile]);
+  const found = foundState?.scope === scope ? foundState.data : null;
 
   useEffect(() => {
     let current = true;
-    const timer = setTimeout(() => {
-      const used = Object.fromEntries(Object.entries(filters).filter(([, value]) => value.trim()));
-      api.search({ ...used, include_closed: "true", limit: "50" }).then(
-        (result) => {
-          if (!current) return;
-          setFound(result);
-          setError(null);
-        },
-        (err) => current && setError(err instanceof ApiError ? err.message : "Could not load restaurants right now. Try again.")
-      );
-    }, 250);
+    const cached = peekSearch(requestFilters, scope);
+    if (cached) {
+      setFoundState({ scope, data: cached.data });
+      setError(null);
+      if (!cached.stale && attempt === 0) {
+        return () => {
+          current = false;
+        };
+      }
+    } else {
+      setError(null);
+    }
+
+    fetchSearchCached(requestFilters, scope, attempt > 0).then(
+      (result) => {
+        if (!current) return;
+        setFoundState({ scope, data: result });
+        setError(null);
+      },
+      (err) => {
+        if (!current) return;
+        if (!cached) {
+          setError(err instanceof ApiError ? err.message : "Could not load restaurants right now. Try again.");
+        }
+      }
+    );
     return () => {
       current = false;
-      clearTimeout(timer);
     };
-  }, [filters, profile, attempt]);
+  }, [requestKey, requestFilters, scope, attempt]);
+
+  const handleOpenMenu = useCallback(
+    (restaurantId: string) => {
+      onOpenMenu(restaurantId, { query: filtersRef.current.query, diet: filtersRef.current.diet });
+    },
+    [onOpenMenu]
+  );
+
+  const handlePrefetch = useCallback((restaurantId: string) => {
+    prefetchMenu(restaurantId, scopeRef.current);
+  }, []);
 
   const set = (name: keyof typeof NO_FILTERS) => (value: string) => setFilters((f) => ({ ...f, [name]: value }));
   const toggle = (name: keyof typeof NO_FILTERS, value: string) => set(name)(filters[name] === value ? "" : value);
@@ -223,7 +265,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
         <CuisineRow selected={filters.cuisine} onPick={(c) => toggle("cuisine", c)} />
       </div>
 
-      <div role="group" aria-label="Filters" className="no-bar sticky top-14 z-10 -mx-4 mt-1.5 flex gap-2 overflow-x-auto border-b border-line bg-ivory/95 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-16 lg:mx-0 lg:flex-wrap lg:gap-1.5 lg:px-0">
+      <div role="group" aria-label="Filters" className="no-bar sticky top-14 z-10 -mx-4 mt-1.5 flex gap-2 overflow-x-auto border-b border-line bg-white/95 px-4 py-2.5 sm:-mx-6 sm:px-6 lg:top-16 lg:mx-0 lg:flex-wrap lg:gap-1.5 lg:px-0">
         <PillSelect label="Sort restaurants" value={sort} on={false} onChange={setSort} options={Object.entries(SORTS).map(([value, [label]]) => [value, label])} />
         <button type="button" aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)} className={chip(openOnly)}>
           Open now
@@ -293,8 +335,9 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
                     key={r.restaurant_id}
                     restaurant={r}
                     saved={favourites.includes(r.restaurant_id)}
-                    onOpen={() => onOpenMenu(r.restaurant_id, { query: filters.query, diet: filters.diet })}
-                    onToggleSaved={() => onToggleFavourite(r.restaurant_id)}
+                    onOpen={handleOpenMenu}
+                    onToggleSaved={onToggleFavourite}
+                    onPrefetch={handlePrefetch}
                   />
                 ))}
               </ul>

@@ -92,11 +92,10 @@ body {
     radial-gradient(45% 45% at 88% 92%, rgba(22, 101, 52, 0.18) 0%, transparent 65%);
 }
 
-/* Translucent frosted pill on dark obsidian surfaces */
+/* Translucent pill on dark obsidian surfaces */
 .glass-pill {
   border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(12px);
+  background: rgba(20, 17, 15, 0.9);
 }
 
 /* Native <dialog> scroll containment & backdrop */
@@ -149,16 +148,10 @@ textarea {
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
 }
 
-/* Smooth hover lift & food photo zoom */
+/* Smooth hover lift & food photo zoom (GPU-composited only) */
 @media (hover: hover) {
   .zoom {
     transition: scale 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .card-media {
-    transition: box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .card:hover .card-media {
-    box-shadow: 0 2px 4px rgba(20, 17, 15, 0.05), 0 16px 34px -8px rgba(20, 17, 15, 0.14);
   }
   .card:hover .zoom {
     scale: 1.03;
@@ -166,7 +159,7 @@ textarea {
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .card {
-    transition: translate 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: translate 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .card:hover {
     translate: 0 -2px;

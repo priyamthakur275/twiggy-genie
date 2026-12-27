@@ -351,10 +351,10 @@ export const api = {
   getMenu: (restaurantId: string) =>
     apiFetch<MenuData>(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu`),
 
-  addToCart: (dishId: string, replaceCart = false) =>
+  addToCart: (dishId: string, replaceCart = false, quantity = 1) =>
     apiFetch<CartData>("/api/cart/items", {
       method: "POST",
-      body: JSON.stringify({ dish_id: dishId, quantity: 1, replace_cart: replaceCart }),
+      body: JSON.stringify({ dish_id: dishId, quantity, replace_cart: replaceCart }),
     }),
 
   signup: (payload: {

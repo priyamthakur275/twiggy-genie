@@ -19,12 +19,12 @@ export function FloatingCartBar({ cart, onOpenCart }: FloatingCartBarProps) {
       <button
         type="button"
         onClick={onOpenCart}
-        className="num flex min-h-14 w-full items-center gap-3 rounded-2xl border border-white/10 bg-obsidian py-2 pr-2.5 pl-4 text-left font-bold text-white shadow-[0_14px_36px_rgba(20,17,15,0.34)] transition-transform hover:bg-stone-900 active:scale-[0.99]"
+        className="num flex min-h-14 w-full items-center gap-3 rounded-2xl border border-white/10 bg-obsidian py-2 pr-2.5 pl-4 text-left font-bold text-white shadow-[0_14px_36px_rgba(20,17,15,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-stone-900 active:scale-[0.99]"
       >
         <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
           <ShoppingBag className="h-4 w-4" />
         </span>
-        <span key={cart.version} className="pop min-w-0 flex-1 truncate text-sm">
+        <span key={`${count}-${cart.total_amount}`} className="pop min-w-0 flex-1 truncate text-sm">
           {count} {count === 1 ? "item" : "items"} · {rupees(cart.total_amount)}
           {cart.restaurant?.name && (
             <span className="block truncate text-xs font-medium text-stone-300">{cart.restaurant.name}</span>

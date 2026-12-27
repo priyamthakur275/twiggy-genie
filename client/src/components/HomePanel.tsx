@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Clock, CloudRain, Heart, Leaf, MapPin, MessageSquare, Plug, Search, Star, Sun, Tag, Wallet, Zap } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
-import { api, ApiError, type CartData, type OrderData, type SearchData, type Weather } from "../api";
+import { api, ApiError, type CartData, type DishData, type OrderData, type RestaurantData, type SearchData, type Weather } from "../api";
+import { fetchSearchCached, peekSearch, prefetchMenu, profileCacheScope } from "../lib/cache";
+import type { DishCartMeta } from "../lib/cartOptimistic";
 import { baseName, DishPic } from "./DishPic";
 import { DishTile } from "./DishRow";
 import { Genie } from "./Genie";
@@ -46,7 +48,7 @@ interface HomePanelProps {
   cart: CartData | null;
   orders: OrderData[];
   addingDish: string | null;
-  onDishQuantity: (dishId: string, quantity: number) => void;
+  onDishQuantity: (dishId: string, quantity: number, meta?: DishCartMeta) => void;
   favourites: string[];
   onToggleFavourite: (restaurantId: string) => void;
   onReorder: (order: OrderData) => void;
@@ -60,6 +62,8 @@ interface HomePanelProps {
 }
 
 const CHEAP = 150;
+const HOME_ALL_FILTERS = { limit: "50" };
+const HOME_CHEAP_FILTERS = { limit: "50", max_price: String(CHEAP) };
 
 const STEPS = [
   ["Say it your way", "English, Hindi, or Hinglish. Type or speak with Genie."],
@@ -155,29 +159,58 @@ function UsualCard({ dish, name, line, onOpen, children }: { dish: string; name:
 
 export function HomePanel(props: HomePanelProps) {
   const { firstName, isGuest, profile, cart, orders, addingDish, onDishQuantity, favourites, onToggleFavourite, onBrowse, onOpenMenu, onAskGenie } = props;
-  const [all, setAll] = useState<SearchData | null>(null);
-  const [cheap, setCheap] = useState<SearchData | null>(null);
+  const scope = profileCacheScope(profile);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const [data, setData] = useState<{ scope: string; all: SearchData; cheap: SearchData } | null>(() => {
+    const a = peekSearch(HOME_ALL_FILTERS, scope);
+    const c = peekSearch(HOME_CHEAP_FILTERS, scope);
+    return a && c ? { scope, all: a.data, cheap: c.data } : null;
+  });
   const [error, setError] = useState<string | null>(null);
   const [attempt, again] = useAgain(error !== null);
   const [weather, setWeather] = useState<Weather | null>(null);
 
+  const all = data?.scope === scope ? data.all : null;
+  const cheap = data?.scope === scope ? data.cheap : null;
+
   useEffect(() => {
     let current = true;
-    setAll(null);
-    setCheap(null);
-    setError(null);
-    Promise.all([api.search({ limit: "50" }), api.search({ limit: "50", max_price: String(CHEAP) })]).then(
+    const cachedAll = peekSearch(HOME_ALL_FILTERS, scope);
+    const cachedCheap = peekSearch(HOME_CHEAP_FILTERS, scope);
+    if (cachedAll && cachedCheap) {
+      setData({ scope, all: cachedAll.data, cheap: cachedCheap.data });
+      setError(null);
+      if (!cachedAll.stale && !cachedCheap.stale && attempt === 0) {
+        return () => {
+          current = false;
+        };
+      }
+    } else {
+      setError(null);
+    }
+
+    const force = attempt > 0;
+    Promise.all([
+      fetchSearchCached(HOME_ALL_FILTERS, scope, force),
+      fetchSearchCached(HOME_CHEAP_FILTERS, scope, force),
+    ]).then(
       ([everything, affordable]) => {
         if (!current) return;
-        setAll(everything);
-        setCheap(affordable);
+        setData({ scope, all: everything, cheap: affordable });
+        setError(null);
       },
-      (err) => current && setError(err instanceof ApiError ? err.message : "Could not load restaurants right now. Try again.")
+      (err) => {
+        if (!current) return;
+        if (!(cachedAll && cachedCheap)) {
+          setError(err instanceof ApiError ? err.message : "Could not load restaurants right now. Try again.");
+        }
+      }
     );
     return () => {
       current = false;
     };
-  }, [profile, attempt]);
+  }, [scope, attempt]);
 
   useEffect(() => {
     let current = true;
@@ -188,32 +221,89 @@ export function HomePanel(props: HomePanelProps) {
     };
   }, [profile.city]);
 
-  const question = mealNow(new Date());
+  const handlePrefetch = useCallback((restaurantId: string) => {
+    prefetchMenu(restaurantId, scopeRef.current);
+  }, []);
+
+  const question = useMemo(() => mealNow(new Date()), []);
   const open = all?.restaurants ?? [];
-  const topRatedCandidates = open.filter((r) => r.rating >= 4.3);
-  const topRated = [...(topRatedCandidates.length > 0 ? topRatedCandidates : open)]
-    .sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes)
-    .slice(0, 8);
-  const fastest = [...open].sort((a, b) => a.eta_minutes - b.eta_minutes || b.rating - a.rating).slice(0, 8);
-  const pocketFriendly = open
-    .filter((r) => r.min_dish_price <= 200)
-    .sort((a, b) => a.min_dish_price - b.min_dish_price || b.rating - a.rating)
-    .slice(0, 8);
+  const topRated = useMemo(() => {
+    const candidates = open.filter((r) => r.rating >= 4.3);
+    return [...(candidates.length > 0 ? candidates : open)]
+      .sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes)
+      .slice(0, 8);
+  }, [open]);
+  const fastest = useMemo(
+    () => [...open].sort((a, b) => a.eta_minutes - b.eta_minutes || b.rating - a.rating).slice(0, 8),
+    [open]
+  );
+  const pocketFriendly = useMemo(
+    () =>
+      open
+        .filter((r) => r.min_dish_price <= 200)
+        .sort((a, b) => a.min_dish_price - b.min_dish_price || b.rating - a.rating)
+        .slice(0, 8),
+    [open]
+  );
 
   const heroPhoto = profile.diet === "veg" || profile.diet === "jain" ? "Paneer Biryani" : "Hyderabadi Chicken Biryani";
 
   // Each kind of dish once, from the kitchen that makes it best.
-  const cheapDishes = (cheap?.restaurants ?? [])
-    .flatMap((r) => r.matching_dishes.map((dish) => ({ dish, restaurant: r.name })))
-    .sort((a, b) => b.dish.rating - a.dish.rating || a.dish.price - b.dish.price)
-    .filter(({ dish }, i, list) => list.findIndex((x) => baseName(x.dish.name) === baseName(dish.name)) === i)
-    .slice(0, 10);
-  const past = orders
-    .filter((o) => o.status !== "CANCELLED" && o.restaurant_city === profile.city)
-    .filter((o, i, list) => list.findIndex((x) => x.restaurant_id === o.restaurant_id) === i)
-    .slice(0, 6);
-  const saved = open.filter((r) => favourites.includes(r.restaurant_id) && !past.some((o) => o.restaurant_id === r.restaurant_id));
-  const moving = orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
+  const cheapDishes = useMemo(
+    () =>
+      (cheap?.restaurants ?? [])
+        .flatMap((r) => r.matching_dishes.map((dish) => ({ dish, restaurant: r.name, source: r })))
+        .sort((a, b) => b.dish.rating - a.dish.rating || a.dish.price - b.dish.price)
+        .filter(({ dish }, i, list) => list.findIndex((x) => baseName(x.dish.name) === baseName(dish.name)) === i)
+        .slice(0, 10),
+    [cheap]
+  );
+
+  const cheapSourceMap = useMemo(() => {
+    const map = new Map<string, RestaurantData>();
+    for (const item of cheapDishes) map.set(item.dish.dish_id, item.source);
+    return map;
+  }, [cheapDishes]);
+  const cheapSourceMapRef = useRef(cheapSourceMap);
+  cheapSourceMapRef.current = cheapSourceMap;
+
+  const handleTileChange = useCallback(
+    (dish: DishData, quantity: number) => {
+      const r = cheapSourceMapRef.current.get(dish.dish_id);
+      onDishQuantity(dish.dish_id, quantity, {
+        dish,
+        restaurant: r
+          ? {
+              restaurant_id: r.restaurant_id,
+              name: r.name,
+              city: r.city,
+              cuisine: r.cuisine,
+              rating: r.rating,
+              open_hours: r.open_hours,
+              is_open: r.is_open,
+            }
+          : undefined,
+      });
+    },
+    [onDishQuantity]
+  );
+
+  const past = useMemo(
+    () =>
+      orders
+        .filter((o) => o.status !== "CANCELLED" && o.restaurant_city === profile.city)
+        .filter((o, i, list) => list.findIndex((x) => x.restaurant_id === o.restaurant_id) === i)
+        .slice(0, 6),
+    [orders, profile.city]
+  );
+  const saved = useMemo(
+    () => open.filter((r) => favourites.includes(r.restaurant_id) && !past.some((o) => o.restaurant_id === r.restaurant_id)),
+    [open, favourites, past]
+  );
+  const moving = useMemo(
+    () => orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED"),
+    [orders]
+  );
 
   const shelf = (title: string, restaurants: typeof open, onSeeAll?: () => void) =>
     restaurants.length > 0 && (
@@ -223,8 +313,9 @@ export function HomePanel(props: HomePanelProps) {
             key={r.restaurant_id}
             restaurant={r}
             saved={favourites.includes(r.restaurant_id)}
-            onOpen={() => onOpenMenu(r.restaurant_id)}
-            onToggleSaved={() => onToggleFavourite(r.restaurant_id)}
+            onOpen={onOpenMenu}
+            onToggleSaved={onToggleFavourite}
+            onPrefetch={handlePrefetch}
             className="w-[17rem] shrink-0 snap-start sm:w-[18.5rem]"
           />
         ))}
@@ -449,7 +540,7 @@ export function HomePanel(props: HomePanelProps) {
                   restaurantName={restaurant}
                   inCart={cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity ?? 0}
                   busy={addingDish === dish.dish_id}
-                  onChange={(quantity) => onDishQuantity(dish.dish_id, quantity)}
+                  onChange={handleTileChange}
                 />
               ))}
             </Rail>

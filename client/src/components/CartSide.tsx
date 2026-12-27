@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
-import { api, type CartData, type DishData } from "../api";
+import type { CartData, DishData } from "../api";
+import { fetchMenuCached, peekMenu, profileCacheScope } from "../lib/cache";
+import type { DishCartMeta } from "../lib/cartOptimistic";
 import { baseName } from "./DishPic";
 import { DishTile } from "./DishRow";
 import { Genie } from "./Genie";
@@ -12,7 +14,7 @@ interface CartSideProps {
   cart: CartData | null;
   profile: PublicProfile;
   addingDish: string | null;
-  onDishQuantity: (dishId: string, quantity: number) => void;
+  onDishQuantity: (dishId: string, quantity: number, meta?: DishCartMeta) => void;
   onChangeAddress: () => void;
   onOpenMenu: (restaurantId: string) => void;
   onBrowse: () => void;
@@ -24,17 +26,68 @@ interface CartSideProps {
 /** Next to the bill card: delivery destination and extra dishes from the same kitchen. */
 export function CartSide(props: CartSideProps) {
   const { cart, profile, addingDish, onDishQuantity } = props;
-  const [menu, setMenu] = useState<DishData[]>([]);
+  const scope = profileCacheScope(profile);
   const restaurant = cart?.restaurant;
+  const restaurantRef = useRef(restaurant);
+  restaurantRef.current = restaurant;
+  const restaurantId = restaurant?.restaurant_id ?? "";
+  const [menuState, setMenuState] = useState<{ scope: string; restaurantId: string; dishes: DishData[] } | null>(() => {
+    if (!restaurantId) return null;
+    const cached = peekMenu(restaurantId, scope);
+    return cached ? { scope, restaurantId, dishes: cached.data.dishes } : null;
+  });
 
   useEffect(() => {
     let current = true;
-    setMenu([]);
-    if (restaurant?.restaurant_id) api.getMenu(restaurant.restaurant_id).then((m) => current && setMenu(m.dishes), () => {});
+    if (!restaurantId) {
+      setMenuState(null);
+      return;
+    }
+    const cached = peekMenu(restaurantId, scope);
+    if (cached) {
+      setMenuState({ scope, restaurantId, dishes: cached.data.dishes });
+      if (!cached.stale) return;
+    }
+    fetchMenuCached(restaurantId, scope).then(
+      (m) => current && setMenuState({ scope, restaurantId, dishes: m.dishes }),
+      () => {}
+    );
     return () => {
       current = false;
     };
-  }, [restaurant?.restaurant_id, profile]);
+  }, [restaurantId, scope]);
+
+  const handleTileChange = useCallback(
+    (dish: DishData, quantity: number) => {
+      const r = restaurantRef.current;
+      onDishQuantity(dish.dish_id, quantity, {
+        dish,
+        restaurant: r
+          ? {
+              restaurant_id: r.restaurant_id,
+              name: r.name,
+              city: r.city,
+              cuisine: r.cuisine,
+              rating: r.rating,
+              open_hours: r.open_hours,
+              is_open: r.is_open,
+            }
+          : undefined,
+      });
+    },
+    [onDishQuantity]
+  );
+
+  const menu = menuState && menuState.scope === scope && menuState.restaurantId === restaurantId ? menuState.dishes : [];
+  const more = useMemo(() => {
+    if (!cart || cart.items.length === 0) return [];
+    const have = new Set(cart.items.map((i) => baseName(i.name)));
+    return [...menu]
+      .filter((d) => !have.has(baseName(d.name)))
+      .sort((a, b) => b.rating - a.rating || a.price - b.price)
+      .filter((d, i, list) => list.findIndex((x) => baseName(x.name) === baseName(d.name)) === i)
+      .slice(0, 8);
+  }, [menu, cart?.items]);
 
   if (!cart || !restaurant || cart.items.length === 0) {
     return (
@@ -57,12 +110,6 @@ export function CartSide(props: CartSideProps) {
   }
 
   const inCart = (id: string) => cart.items.find((i) => i.dish_id === id)?.quantity ?? 0;
-  const have = new Set(cart.items.map((i) => baseName(i.name)));
-  const more = [...menu]
-    .filter((d) => !have.has(baseName(d.name)))
-    .sort((a, b) => b.rating - a.rating || a.price - b.price)
-    .filter((d, i, list) => list.findIndex((x) => baseName(x.name) === baseName(d.name)) === i)
-    .slice(0, 8);
 
   return (
     <div className="min-w-0 space-y-7">
@@ -85,7 +132,7 @@ export function CartSide(props: CartSideProps) {
       {more.length > 0 && (
         <Rail title={`More from ${restaurant.name}`}>
           {more.map((d) => (
-            <DishTile key={d.dish_id} dish={d} restaurant={restaurant.name} inCart={inCart(d.dish_id)} busy={addingDish === d.dish_id} onChange={(quantity) => onDishQuantity(d.dish_id, quantity)} />
+            <DishTile key={d.dish_id} dish={d} restaurant={restaurant.name} inCart={inCart(d.dish_id)} busy={addingDish === d.dish_id} onChange={handleTileChange} />
           ))}
         </Rail>
       )}

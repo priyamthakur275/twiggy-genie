@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, Check, ChevronDown, Maximize2, Mic, ReceiptText, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
 import {
@@ -12,6 +12,7 @@ import {
   type PreviewData,
   type ToolTraceItem,
 } from "../api";
+import type { DishCartMeta } from "../lib/cartOptimistic";
 import { useVoice, type VoiceLanguage } from "../useVoice";
 import { DishTile } from "./DishRow";
 import { Genie } from "./Genie";
@@ -41,7 +42,8 @@ interface ChatPanelProps {
   cart: CartData | null;
   orders: OrderData[];
   addingDish: string | null;
-  onDishQuantity: (dishId: string, quantity: number) => void;
+  onDishQuantity: (dishId: string, quantity: number, meta?: DishCartMeta) => void;
+  waitForCartIdle: () => Promise<void>;
   onCartOrOrdersChanged: () => void;
 }
 
@@ -246,7 +248,16 @@ function savedLanguage(): VoiceLanguage {
 }
 
 export function ChatPanel(props: ChatPanelProps) {
-  const { beside, pageAsks, firstName, isGuest, aiConfigured, cart, orders, addingDish, onDishQuantity, onCartOrOrdersChanged } = props;
+  const { beside, pageAsks, firstName, isGuest, aiConfigured, cart, orders, addingDish, onDishQuantity, waitForCartIdle, onCartOrOrdersChanged } = props;
+  const handleDishTileChange = useCallback(
+    (dish: DishData, quantity: number, restaurantName?: string) => {
+      onDishQuantity(dish.dish_id, quantity, {
+        dish,
+        restaurant: restaurantName ? { restaurant_id: "", name: restaurantName } : undefined,
+      });
+    },
+    [onDishQuantity]
+  );
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -377,6 +388,7 @@ export function ChatPanel(props: ChatPanelProps) {
     ]);
 
     try {
+      await waitForCartIdle();
       await streamChat(message, sessionId, {
         onSession: setSessionId,
         onText: (delta) => update((m) => ({ ...m, content: m.content + delta })),
@@ -475,7 +487,7 @@ export function ChatPanel(props: ChatPanelProps) {
                 restaurantName={d.restaurantName}
                 inCart={cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity ?? 0}
                 busy={addingDish === d.dish_id}
-                onChange={(quantity) => onDishQuantity(d.dish_id, quantity)}
+                onChange={handleDishTileChange}
               />
             ))}
           </ul>
@@ -539,7 +551,7 @@ export function ChatPanel(props: ChatPanelProps) {
       }`}
     >
       {/* Sticky Obsidian Header with Voice equalizer pill */}
-      <div className="z-10 flex shrink-0 items-center gap-2.5 border-b border-white/10 bg-obsidian/95 px-3.5 py-2.5 backdrop-blur-md sm:px-4">
+      <div className="z-10 flex shrink-0 items-center gap-2.5 border-b border-white/10 bg-[#14110F]/95 px-3.5 py-2.5 sm:px-4">
         <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-inset ring-white/15">
           <Genie bare className="h-5 w-5" />
         </span>
@@ -668,7 +680,7 @@ export function ChatPanel(props: ChatPanelProps) {
         )}
       </div>
 
-      <div className="shrink-0 space-y-2 border-t border-white/10 bg-obsidian/90 px-3 pt-2.5 pb-3 backdrop-blur-md sm:px-4">
+      <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#14110F]/90 px-3 pt-2.5 pb-3 sm:px-4">
         {error && (
           <div role="alert" className="rounded-xl border border-red-400/40 bg-red-950/70 px-3.5 py-2.5 text-sm text-red-100">
             {error}

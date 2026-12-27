@@ -16,6 +16,8 @@ interface CartPanelProps {
   roomy: boolean;
   cart: CartData | null;
   onCartChanged: (cart: CartData) => void;
+  onSetQuantity: (dishId: string, quantity: number, onError: (msg: string) => void) => void;
+  waitForCartIdle: () => Promise<void>;
   onOrderPlaced: (orderId: string) => void;
   /** The answer was lost, so nobody knows whether there is an order. */
   onOrderPending: (message: string) => void;
@@ -26,6 +28,8 @@ export function CartPanel({
   roomy,
   cart,
   onCartChanged,
+  onSetQuantity,
+  waitForCartIdle,
   onOrderPlaced,
   onOrderPending,
   onAnnounce,
@@ -61,25 +65,14 @@ export function CartPanel({
   useEffect(() => {
     setPreview(null);
     setSecondStep(null);
-  }, [cart?.version]);
+  }, [cart?.version, cart?.item_count, cart?.total_amount]);
 
-  async function updateQty(dishId: string, nextQty: number) {
+  function updateQty(dishId: string, nextQty: number) {
     if (busy) return;
     setError(null);
     setPreview(null);
     setSecondStep(null);
-    setBusy(true);
-    try {
-      const updated =
-        nextQty <= 0
-          ? await api.removeCartItem(dishId)
-          : await api.updateCartItem(dishId, nextQty);
-      onCartChanged(updated);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update cart.");
-    } finally {
-      setBusy(false);
-    }
+    onSetQuantity(dishId, nextQty, (msg) => setError(msg));
   }
 
   async function handleClear() {
@@ -88,6 +81,7 @@ export function CartPanel({
     setSecondStep(null);
     setBusy(true);
     try {
+      await waitForCartIdle();
       const updated = await api.clearCart();
       onCartChanged(updated);
       onAnnounce("Cart cleared.");
@@ -103,6 +97,7 @@ export function CartPanel({
     setSecondStep(null);
     setBusy(true);
     try {
+      await waitForCartIdle();
       const data = await api.previewOrder();
       setPreview(data);
       onAnnounce("Everything is checked. Press Place order to confirm.");
@@ -201,7 +196,7 @@ export function CartPanel({
                 type="button"
                 aria-disabled={busy}
                 aria-label={item.quantity === 1 ? `Remove ${item.name}` : `One less ${item.name}`}
-                onClick={() => void updateQty(item.dish_id, item.quantity - 1)}
+                onClick={() => updateQty(item.dish_id, item.quantity - 1)}
                 className={stepper}
               >
                 {item.quantity === 1 ? <Trash2 aria-hidden="true" className="h-3.5 w-3.5 text-chilli" /> : <Minus aria-hidden="true" className="h-3.5 w-3.5" />}
@@ -213,7 +208,7 @@ export function CartPanel({
                 type="button"
                 aria-disabled={busy}
                 aria-label={`One more ${item.name}`}
-                onClick={() => void updateQty(item.dish_id, item.quantity + 1)}
+                onClick={() => updateQty(item.dish_id, item.quantity + 1)}
                 className={stepper}
               >
                 <Plus aria-hidden="true" className="h-3.5 w-3.5 text-veg" />

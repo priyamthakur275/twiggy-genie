@@ -111,7 +111,7 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
         >
           <ShoppingBag aria-hidden="true" className="h-4 w-4 shrink-0" />
           {count > 0 ? (
-            <span key={cart!.version} className="pop inline-block whitespace-nowrap">
+            <span key={`${count}-${cart!.total_amount}`} className="pop inline-block whitespace-nowrap">
               {count} {count === 1 ? "item" : "items"} · {rupees(cart!.total_amount)}
             </span>
           ) : (

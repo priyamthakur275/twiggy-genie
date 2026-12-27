@@ -104,7 +104,7 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
       className="m-auto max-h-[85dvh] w-[min(94vw,38rem)] flex-col overflow-hidden rounded-2xl border border-line bg-white p-0 text-ink open:flex"
     >
       {/* Frosted Pinned Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-line bg-white/95 px-5 py-3.5 backdrop-blur-md sm:px-6">
+      <div className="flex shrink-0 items-center justify-between border-b border-line bg-white/95 px-5 py-3.5 sm:px-6">
         <div className="flex items-center gap-2.5">
           <TwiggyMark className="h-7 w-7" />
           <h2 id="profile-dialog-title" className="sign text-xl sm:text-2xl">

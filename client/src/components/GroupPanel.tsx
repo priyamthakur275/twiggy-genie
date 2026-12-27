@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Minus, Plus, Share2, Users } from "lucide-react";
-import { api, ApiError, followGroup, type CartData, type GroupData, type MenuData } from "../api";
+import { api, ApiError, followGroup, type CartData, type DishData, type GroupData, type MenuData } from "../api";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { DishRow } from "./DishRow";
 import { field, Notice, primaryButton, quietButton, rupees } from "./ui";
 
@@ -16,6 +17,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
   const [group, setGroup] = useState<GroupData | null>(null);
   const [menu, setMenu] = useState<Pick<MenuData, "dishes" | "filtered_out_count"> | null>(null);
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 120);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -33,6 +35,33 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
       if (copyTimer.current) clearTimeout(copyTimer.current);
     };
   }, [code]);
+
+  const change = useCallback(
+    async (dishId: string, quantity: number) => {
+      setBusy(true);
+      setError(null);
+      try {
+        setGroup(await api.setGroupItem(code, dishId, quantity));
+      } catch (err) {
+        setError(problem(err));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [code]
+  );
+
+  const handleDishChange = useCallback(
+    (dish: DishData, quantity: number) => {
+      void change(dish.dish_id, quantity);
+    },
+    [change]
+  );
+
+  const dishes = useMemo(
+    () => menu?.dishes.filter((d) => d.name.toLowerCase().includes(debouncedQuery.trim().toLowerCase())) ?? [],
+    [menu?.dishes, debouncedQuery]
+  );
 
   if (!group) {
     return (
@@ -56,20 +85,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
   const open = group.status === "open";
   const mine = group.people.find((p) => p.is_me)?.items ?? [];
   const quantityOf = (dishId: string) => mine.find((i) => i.dish_id === dishId)?.quantity ?? 0;
-  const dishes = menu?.dishes.filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
   const closes = new Date(group.closes_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
-
-  async function change(dishId: string, quantity: number) {
-    setBusy(true);
-    setError(null);
-    try {
-      setGroup(await api.setGroupItem(code, dishId, quantity));
-    } catch (err) {
-      setError(problem(err));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function finish() {
     setBusy(true);
@@ -264,7 +280,7 @@ export function GroupPanel({ code, cartHasItems, onFinished }: GroupPanelProps) 
           <input type="search" aria-label="Search this menu" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu" className={`${field} mt-3`} />
           <ul className="mt-3 divide-y divide-line border-t border-line">
             {dishes.map((d) => (
-              <DishRow key={d.dish_id} photo dish={d} restaurant={group?.restaurant.name} inCart={quantityOf(d.dish_id)} busy={busy} listName="the group" onChange={(quantity) => void change(d.dish_id, quantity)} />
+              <DishRow key={d.dish_id} photo dish={d} restaurant={group?.restaurant.name} inCart={quantityOf(d.dish_id)} busy={busy} listName="the group" onChange={handleDishChange} />
             ))}
           </ul>
           {dishes.length === 0 && <p className="py-4 text-sm text-soft">No dish here matches.</p>}

@@ -1,3 +1,4 @@
+import { memo, useCallback } from "react";
 import { Clock, Star } from "lucide-react";
 import type { DishData } from "../api";
 import { AddButton } from "./AddButton";
@@ -16,7 +17,7 @@ interface DishProps {
   listName?: string;
   /** Off where the heading above already shows the food. */
   photo?: boolean;
-  onChange: (quantity: number) => void;
+  onChange: (dish: DishData, quantity: number, restaurantName?: string) => void;
 }
 
 const allergyLine = (dish: DishData) =>
@@ -45,7 +46,11 @@ function Facts({ dish, showJain = true }: { dish: DishData; showJain?: boolean }
 }
 
 /** Classic Swiggy split layout: left details & micro-pills, right 128×116 photo with overlapping white ADD pill. */
-export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listName, photo, onChange }: DishProps) {
+export const DishRow = memo(function DishRow({ dish, restaurant, restaurantName, inCart, busy, listName, photo, onChange }: DishProps) {
+  const handleChange = useCallback(
+    (quantity: number) => onChange(dish, quantity, restaurant ?? restaurantName),
+    [onChange, dish, restaurant, restaurantName]
+  );
   return (
     <li className="flex items-start justify-between gap-4 py-5">
       <div className="min-w-0 flex-1">
@@ -67,24 +72,28 @@ export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listNa
       </div>
       {photo ? (
         <div className="relative w-32 shrink-0 pb-4">
-          <div className="shimmer h-[116px] w-32 overflow-hidden rounded-2xl bg-steel shadow-[0_3px_12px_rgba(2,6,12,0.08)]">
+          <div className="h-[116px] w-32 overflow-hidden rounded-2xl bg-steel shadow-[0_3px_12px_rgba(2,6,12,0.08)]">
             <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="h-[116px] w-32" />
           </div>
           <div className="absolute right-2 bottom-0 left-2">
-            <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={onChange} />
+            <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={handleChange} />
           </div>
         </div>
       ) : (
         <div className="w-26 shrink-0 self-center sm:w-28">
-          <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={onChange} />
+          <AddButton dishName={dish.name} inCart={inCart} busy={busy} listName={listName} onChange={handleChange} />
         </div>
       )}
     </li>
   );
-}
+});
 
 /** One dish as a sleek elevated mini-card for horizontal shelves and Genie search results. */
-export function DishTile({ dish, restaurant, restaurantName, inCart, busy, onChange }: DishProps) {
+export const DishTile = memo(function DishTile({ dish, restaurant, restaurantName, inCart, busy, onChange }: DishProps) {
+  const handleChange = useCallback(
+    (quantity: number) => onChange(dish, quantity, restaurant ?? restaurantName),
+    [onChange, dish, restaurant, restaurantName]
+  );
   return (
     <li className="card flex w-54 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_2px_10px_rgba(2,6,12,0.05)] hover:shadow-[0_12px_28px_-10px_rgba(2,6,12,0.16)] sm:w-58">
       <span className="block overflow-hidden bg-steel">
@@ -105,10 +114,10 @@ export function DishTile({ dish, restaurant, restaurantName, inCart, busy, onCha
         <div className="mt-auto flex items-center justify-between gap-2.5 border-t border-dashed border-line pt-2.5">
           <strong className="num text-base font-extrabold text-ink">{rupees(dish.price)}</strong>
           <div className="w-24">
-            <AddButton dishName={dish.name} inCart={inCart} busy={busy} onChange={onChange} />
+            <AddButton dishName={dish.name} inCart={inCart} busy={busy} onChange={handleChange} />
           </div>
         </div>
       </div>
     </li>
   );
-}
+});

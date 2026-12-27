@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Search, Users } from "lucide-react";
 import type { PublicProfile } from "@twiggy/shared";
-import { api, ApiError, type CartData, type DishData, type MenuData } from "../api";
+import { ApiError, type CartData, type DishData, type MenuData } from "../api";
+import { fetchMenuCached, peekMenu, profileCacheScope } from "../lib/cache";
+import type { DishCartMeta } from "../lib/cartOptimistic";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { baseName, DishPic } from "./DishPic";
 import { DishRow } from "./DishRow";
 import { GenieStrip } from "./GenieStrip";
@@ -32,7 +35,7 @@ interface MenuPanelProps {
   profile: PublicProfile;
   cart: CartData | null;
   addingDish: string | null;
-  onDishQuantity: (dishId: string, quantity: number) => void;
+  onDishQuantity: (dishId: string, quantity: number, meta?: DishCartMeta) => void;
   favourites: string[];
   onToggleFavourite: (restaurantId: string) => void;
   onStartGroup: (restaurantId: string) => void;
@@ -42,8 +45,13 @@ interface MenuPanelProps {
 
 export function MenuPanel(props: MenuPanelProps) {
   const { restaurantId, start, profile, cart, addingDish, onDishQuantity, favourites, onToggleFavourite, onStartGroup, onAskGenie, onBack, onNamed, asks } = props;
-  const [menu, setMenu] = useState<MenuData | null>(null);
+  const scope = profileCacheScope(profile);
+  const [menuState, setMenuState] = useState<{ scope: string; restaurantId: string; data: MenuData } | null>(() => {
+    const cached = peekMenu(restaurantId, scope);
+    return cached ? { scope, restaurantId, data: cached.data } : null;
+  });
   const [query, setQuery] = useState(start?.query ?? "");
+  const debouncedQuery = useDebouncedValue(query, 120);
   const [filters, setFilters] = useState<string[]>(start?.diet === "veg" ? ["Veg"] : start?.diet === "jain" ? ["Jain"] : []);
   const [section, setSection] = useState("");
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
@@ -52,33 +60,119 @@ export function MenuPanel(props: MenuPanelProps) {
   const body = useRef<HTMLDivElement>(null);
   const tabs = useRef<HTMLUListElement>(null);
 
+  const menu = menuState && menuState.scope === scope && menuState.restaurantId === restaurantId ? menuState.data : null;
+  const menuRef = useRef(menu);
+  menuRef.current = menu;
+  const expandedRef = useRef(expandedGroups);
+  expandedRef.current = expandedGroups;
+
   useEffect(() => {
     setExpandedGroups([]);
   }, [restaurantId]);
 
   useEffect(() => {
     let current = true;
-    setMenu(null);
-    setError(null);
-    api.getMenu(restaurantId).then(
+    const cached = peekMenu(restaurantId, scope);
+    if (cached) {
+      setMenuState({ scope, restaurantId, data: cached.data });
+      onNamed(cached.data.restaurant.name);
+      setError(null);
+      if (!cached.stale && attempt === 0) {
+        return () => {
+          current = false;
+        };
+      }
+    } else {
+      setError(null);
+    }
+
+    fetchMenuCached(restaurantId, scope, attempt > 0).then(
       (next) => {
         if (!current) return;
-        setMenu(next);
+        setMenuState({ scope, restaurantId, data: next });
         onNamed(next.restaurant.name);
+        setError(null);
       },
-      (err) => current && setError(err instanceof ApiError ? err.message : "Could not load this menu right now. Try again.")
+      (err) => {
+        if (!current) return;
+        if (!cached) {
+          setError(err instanceof ApiError ? err.message : "Could not load this menu right now. Try again.");
+        }
+      }
     );
     return () => {
       current = false;
     };
-  }, [restaurantId, profile, attempt]);
+  }, [restaurantId, scope, attempt]);
 
-  const wanted = query.trim().toLowerCase();
+  const wanted = debouncedQuery.trim().toLowerCase();
   const all = menu?.dishes ?? [];
-  const matches = all.filter((d) => d.name.toLowerCase().includes(wanted));
+  const matches = useMemo(
+    () => (wanted ? all.filter((d) => d.name.toLowerCase().includes(wanted)) : all),
+    [all, wanted]
+  );
   const searched = matches.length > 0 ? matches : all;
-  const dishes = searched.filter((d) => DISH_FILTERS.every(([label, fits]) => !filters.includes(label) || fits(d)));
-  const names = [...new Set(dishes.map((d) => baseName(d.name)))].sort((a, b) => a.localeCompare(b));
+  const dishes = useMemo(
+    () => searched.filter((d) => DISH_FILTERS.every(([label, fits]) => !filters.includes(label) || fits(d))),
+    [searched, filters]
+  );
+  const names = useMemo(
+    () => [...new Set(dishes.map((d) => baseName(d.name)))].sort((a, b) => a.localeCompare(b)),
+    [dishes]
+  );
+  const groupedDishes = useMemo(() => {
+    const map = new Map<string, DishData[]>();
+    for (const d of dishes) {
+      const name = baseName(d.name);
+      const list = map.get(name);
+      if (list) list.push(d);
+      else map.set(name, [d]);
+    }
+    for (const list of map.values()) list.sort((a, b) => a.price - b.price);
+    return map;
+  }, [dishes]);
+
+  const topThreeIdsRef = useRef(new Map<string, Set<string>>());
+  topThreeIdsRef.current = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const [name, group] of groupedDishes) {
+      map.set(name, new Set(group.slice(0, 3).map((d) => d.dish_id)));
+    }
+    return map;
+  }, [groupedDishes]);
+
+  const cartQtyMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of cart?.items ?? []) map.set(item.dish_id, item.quantity);
+    return map;
+  }, [cart?.items]);
+
+  const handleDishChange = useCallback(
+    (dish: DishData, quantity: number) => {
+      const groupName = baseName(dish.name);
+      const topIds = topThreeIdsRef.current.get(groupName);
+      if (topIds && !topIds.has(dish.dish_id) && !expandedRef.current.includes(groupName)) {
+        setExpandedGroups((prev) => (prev.includes(groupName) ? prev : [...prev, groupName]));
+      }
+      const r = menuRef.current?.restaurant;
+      onDishQuantity(dish.dish_id, quantity, {
+        dish,
+        restaurant: r
+          ? {
+              restaurant_id: r.restaurant_id,
+              name: r.name,
+              city: r.city,
+              cuisine: r.cuisine,
+              rating: r.rating,
+              open_hours: r.open_hours,
+              is_open: r.is_open,
+            }
+          : undefined,
+      });
+    },
+    [onDishQuantity]
+  );
+
   const shownNames = names.join("|");
 
   useEffect(() => {
@@ -120,7 +214,7 @@ export function MenuPanel(props: MenuPanelProps) {
                 <button
                   type="button"
                   onClick={onBack}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/85 px-3 text-xs font-bold text-ink shadow-sm backdrop-blur-md hover:bg-white sm:text-sm"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/95 px-3 text-xs font-bold text-ink shadow-sm hover:bg-white sm:text-sm"
                 >
                   <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
                   All restaurants
@@ -165,7 +259,7 @@ export function MenuPanel(props: MenuPanelProps) {
               <button
                 type="button"
                 onClick={onBack}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/85 px-3 text-xs font-bold text-ink shadow-sm backdrop-blur-md hover:bg-white sm:text-sm"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/95 px-3 text-xs font-bold text-ink shadow-sm hover:bg-white sm:text-sm"
               >
                 <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
                 All restaurants
@@ -197,7 +291,7 @@ export function MenuPanel(props: MenuPanelProps) {
                 <button
                   type="button"
                   onClick={() => onStartGroup(restaurant.restaurant_id)}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-white/90 px-3.5 text-xs font-bold text-ink shadow-sm backdrop-blur-md hover:bg-white sm:text-sm"
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-white/95 px-3.5 text-xs font-bold text-ink shadow-sm hover:bg-white sm:text-sm"
                 >
                   <Users aria-hidden="true" className="h-3.5 w-3.5 text-leaf" />
                   Order with friends
@@ -247,7 +341,7 @@ export function MenuPanel(props: MenuPanelProps) {
       )}
 
       {/* Sticky frosted white search and Veg/Jain filter bar */}
-      <div className="sticky top-14 z-20 -mx-4 mt-3 flex flex-col gap-1.5 border-b border-line bg-white/95 px-3 py-1.5 shadow-2xs backdrop-blur-md sm:mx-0 sm:rounded-t-xl sm:px-3 lg:top-16 lg:z-10 lg:flex-row lg:items-center">
+      <div className="sticky top-14 z-20 -mx-4 mt-3 flex flex-col gap-1.5 border-b border-line bg-white/95 px-3 py-1.5 shadow-2xs sm:mx-0 sm:rounded-t-xl sm:px-3 lg:top-16 lg:z-10 lg:flex-row lg:items-center">
         <div className="flex flex-col gap-1.5 lg:flex-1 lg:flex-row lg:items-center lg:gap-2">
           <label className="relative block lg:w-64 lg:shrink-0">
             <span className="sr-only">Search this menu</span>
@@ -268,7 +362,7 @@ export function MenuPanel(props: MenuPanelProps) {
       </div>
 
       {names.length > 1 && (
-        <nav aria-label="Menu sections" className="-mx-4 flex border-b border-line bg-white/95 backdrop-blur-md sm:mx-0 sm:rounded-b-xl lg:sticky lg:top-[7.35rem] lg:z-10">
+        <nav aria-label="Menu sections" className="-mx-4 flex border-b border-line bg-white/95 sm:mx-0 sm:rounded-b-xl lg:sticky lg:top-[7.35rem] lg:z-10">
           <button
             type="button"
             aria-label="Go to the menu search"
@@ -323,7 +417,7 @@ export function MenuPanel(props: MenuPanelProps) {
 
       <div ref={body} className="mt-3 space-y-5">
         {names.map((name) => {
-          const group = dishes.filter((d) => baseName(d.name) === name).sort((a, b) => a.price - b.price);
+          const group = groupedDishes.get(name) ?? [];
           const autoShowAll = Boolean(wanted) || filters.length > 0 || names.length === 1;
           const isExpanded = expandedGroups.includes(name);
           const listId = `menu-group-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
@@ -331,8 +425,7 @@ export function MenuPanel(props: MenuPanelProps) {
             group.length <= 3 || autoShowAll || isExpanded
               ? group
               : group.filter(
-                  (d, idx) =>
-                    idx < 3 || (cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity ?? 0) > 0
+                  (d, idx) => idx < 3 || (cartQtyMap.get(d.dish_id) ?? 0) > 0
                 );
           const canToggle = !autoShowAll && group.length > 3 && (isExpanded || visible.length < group.length);
           const toggleGroup = () =>
@@ -357,12 +450,9 @@ export function MenuPanel(props: MenuPanelProps) {
                     photo
                     dish={d}
                     restaurant={restaurant.name}
-                    inCart={cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity ?? 0}
+                    inCart={cartQtyMap.get(d.dish_id) ?? 0}
                     busy={addingDish === d.dish_id || !restaurant.is_open}
-                    onChange={(quantity) => {
-                      if (!isExpanded && !group.slice(0, 3).includes(d)) toggleGroup();
-                      onDishQuantity(d.dish_id, quantity);
-                    }}
+                    onChange={handleDishChange}
                   />
                 ))}
               </ul>
