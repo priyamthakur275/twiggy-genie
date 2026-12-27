@@ -308,9 +308,9 @@ npm test
 
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
-Latest verified result on local PostgreSQL 16 (without needing any LLM API key), on `f063512`:
-- `npm test`: **32 test files, 370 passed (370)** (includes group-order, Genie, quick-reply, chat-limit, grounding, language-detection, provider, and resilience edge-case tests).
-- `npm run build`: main entry chunk **`471.42 kB`** (`assets/index-HjYas3uC.js`, zero `>500 kB` warnings; lazy chunks for `ConnectPanel`, `GroupPanel`, `OrdersPanel`, `ProfileDialog`, and `HelpPanel`).
+Latest verified result on local PostgreSQL 16 (without needing any LLM API key), on `67d998f`:
+- `npm test`: **32 test files, 377 passed (377)** (includes group-order, Genie, quick-reply, chat-limit, grounding, language-detection, provider, and resilience edge-case tests).
+- `npm run build`: main entry chunk **`277.27 kB`** (`assets/index-CZCMsyG4.js`, zero `>500 kB` warnings; lazy chunks for `ConnectPanel`, `GroupPanel`, `OrdersPanel`, `ProfileDialog`, and `HelpPanel`).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -327,7 +327,7 @@ Latest verified result: **65 passed** locally and **65 passed** on the live Rend
 
 ### Browser tests (`tests/browser/`)
 
-Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, consumer-copy jargon checks, the 3-step Connect flow, the Help page, and `axe-core` accessibility (no serious or critical violations across Home, Menu, Cart, Orders, Connect, Help, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest local results, on `f063512`: **82 passed** in Chrome, **82 passed** in Firefox, and **79 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
+Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, consumer-copy jargon checks, the 3-step Connect flow, the Help page, and `axe-core` accessibility (no serious or critical violations across Home, Menu, Cart, Orders, Connect, Help, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest local results, on `67d998f`: **84 passed** in Chrome, **84 passed** in Firefox, and **81 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 
@@ -355,12 +355,14 @@ The judge reads the real cart and orders in the database, not what the AI says. 
 
 | Report | Passed | Wrong | Model errors | Rules broken | Median reply | 95th percentile | Tool calls per message | Cost at paid prices |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| [**`fecfb9d`, live site**](eval-runs/2026-12-24-fecfb9d-live/EVAL_REPORT.md) (latest) | **48 of 50** | 1 | 1 | **0** | 7.6 s | 16.0 s | 1.5 | not calculated |
+| [**`fecfb9d`, live site**](eval-runs/2026-12-24-fecfb9d-live/EVAL_REPORT.md) (latest) | **48 of 50** | 1 | 1 | **0** | 7.6 s | 16.0 s | 1.5 | $0.35 |
 | [`2fddbfd`](eval-runs/2026-12-23-2fddbfd/EVAL_REPORT.md) | 19 of 50 | 0 | 31 | 0 | 8.5 s | 21.9 s | 1.3 | $0.11 |
 | [`540d4f6`](eval-runs/2026-12-23-540d4f6/EVAL_REPORT.md) | 44 of 50 | 2 | 4 | 0 | 5.9 s | 35.6 s | 1.4 | $0.27 |
 | [`accf357`](eval-runs/2026-12-23-accf357/EVAL_REPORT.md) | 46 of 50 | 0 | 4 | 0 | 3.7 s | 11.9 s | 1.6 | $0.32 |
 | [`b3dad45`](eval-runs/2026-12-23-b3dad45/EVAL_REPORT.md) | 49 of 50 | 0 | 1 | 0 | 5.1 s | 10.4 s | 1.7 | $0.37 |
 | [`db79bce`](eval-runs/2026-12-23-db79bce/EVAL_REPORT.md) | 47 of 50 | 2 | 1 | 0 | 3.0 s | 26.7 s | 1.5 | $0.28 |
+
+The `fecfb9d` cost was calculated afterwards from the tokens saved in its eval_results.json: 1,054,255 input and 11,567 output tokens over 220 AI calls, $0.3463 in total or $0.0069 per case. The original report says "not known" because its script had no price for one backup model, gemini-3-flash-preview ($0.50 input and $3.00 output per million tokens), which answered 2 calls.
 
 "Rules broken" counts unsafe dishes, orders over the limit, skipped confirmations, closed restaurants and followed injections. The real cost was $0 on the free tier. `2fddbfd`, `540d4f6`, `accf357` and `b3dad45` used `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` as backup, and `db79bce` used them the other way round.
 
