@@ -154,11 +154,13 @@ Response:
 
 ### Option 2 — Signup / API Token
 
-Sign up via the web UI or `POST /api/auth/signup`, or generate an MCP token on the **Connect** page (**Create a token**, calling `POST /api/auth/tokens`). That page also writes the setup text for Claude Desktop, Cursor and other assistants. Raw bearer tokens are never stored in PostgreSQL — only SHA-256 digests (`api_tokens.token_hash`).
+Sign up via the web UI or `POST /api/auth/signup`, or generate an MCP token on the **Connect** page (**Create a key**, calling `POST /api/auth/tokens`). That page also writes the setup text for Claude Desktop, Cursor and other assistants. Raw bearer tokens are never stored in PostgreSQL — only SHA-256 digests (`api_tokens.token_hash`).
 
 ---
 
 ## Connecting a Real MCP Client (`/mcp`)
+
+Most people can use the **Connect** page in the web app instead of editing config files by hand. Pick Claude Desktop, Cursor or another app, create a private key, and copy the setup in three steps.
 
 - **Endpoint:** `http://localhost:3001/mcp` (or `<live-url>/mcp`)
 - **Transport:** Streamable HTTP (stateless mode: `POST` only; `GET`/`DELETE` return `405` with `Allow: POST`)
