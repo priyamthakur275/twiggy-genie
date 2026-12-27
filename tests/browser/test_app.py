@@ -1159,3 +1159,16 @@ def test_dish_cards_are_the_dishes_that_genie_names(person):
     p.page.keyboard.press("Enter")
     cards.first.wait_for()
     assert names() == ["Schezwan Fried Rice (Special)", "Pav Bhaji (Special)"]
+    # Two searches, and the reply names a dish of each.
+    p.page.unroute("**/api/chat")
+    events = [("session", {"session_id": "00000000-0000-0000-0000-000000000001"})]
+    for n, data in (("1", found), ("2", {"total": 0, "restaurants": [], "alternatives": [{"name": "Urban Junction 109", "dishes": [dish(5, "Pav Bhaji (Special)")]}]})):
+        events += [("tool_call", {"id": n, "name": "search_restaurants", "args": {}}), ("tool_result", {"id": n, "name": "search_restaurants", "is_error": False, "data": data})]
+    says = "1. **Rasmalai (Large)** from Biryani Express 31 – ₹101\n2. **Pav Bhaji (Special)** from Urban Junction 109 – ₹105"
+    events += [("text", {"delta": says}), ("done", {"message": says, "tool_calls": 2, "latency_ms": 1, "usage": []})]
+    body = "".join(f"event: {name}\ndata: {json.dumps(data)}\n\n" for name, data in events)
+    p.page.route("**/api/chat", lambda route: route.fulfill(status=200, content_type="text/event-stream", body=body))
+    p.page.fill("#chat-input", "a light breakfast")
+    p.page.keyboard.press("Enter")
+    p.page.wait_for_function("document.querySelector(\"ul[aria-label='Dishes that Genie found'] > li\")?.innerText.startsWith('Rasmalai')")
+    assert names() == ["Rasmalai (Large)", "Pav Bhaji (Special)"]

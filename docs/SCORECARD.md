@@ -6,9 +6,10 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
-**Dish cards show only the dishes that Genie names, 26 December** (the commit after `2f50765`). Checked on a local production build, not yet live when this was written:
+**Dish cards show the dishes that Genie names, 27 December** (the two commits after `2f50765`). Checked on a local production build, not yet live when this was written:
 
 - Found live on `2f50765`: Genie named "Schezwan Fried Rice (Special)" and the cards also showed the plain one, which pushed a named dish out
+- Also found there: Genie searched twice for "A light breakfast under ₹200" and named three dishes, but only one had a card
 - `npm test` 363 passed, `tests/contract/` 65 passed, Chrome browser tests 80 passed. The 50 AI cases were not run again
 
 **Genie's own suggestions no longer start with "nothing fits", 26 December** (`2f50765`). Live with the real AI: the spicy, filling lunch, quick and crispy snack suggestions all found food. The last reply was cut short because the AI model was busy, and Genie said so:
