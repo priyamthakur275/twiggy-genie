@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, House, MessageSquare, Package, ReceiptText, Store } from "lucide-react";
+import { House, MessageSquare, Package, ReceiptText, Store } from "lucide-react";
 import { isGuestEmail, type PublicProfile, type PublicUser } from "@twiggy/shared";
 import {
   api,
@@ -17,13 +17,14 @@ import { BrowsePanel } from "./components/BrowsePanel";
 import { CartPanel } from "./components/CartPanel";
 import { CartSide } from "./components/CartSide";
 import { ChatPanel, startersFor } from "./components/ChatPanel";
+import { FloatingCartBar } from "./components/FloatingCartBar";
 import { Genie } from "./components/Genie";
 import { Header } from "./components/Header";
 import { HomePanel, type BrowseStart } from "./components/HomePanel";
 import { MenuPanel, type MenuStart } from "./components/MenuPanel";
 import { STATUS_TEXT } from "./components/OrderTrack";
 import { TwiggyLogo } from "./components/TwiggyLogo";
-import { page, primaryButton, quietButton, rupees } from "./components/ui";
+import { page, primaryButton, quietButton } from "./components/ui";
 
 const ConnectPanel = lazy(() => import("./components/ConnectPanel").then((m) => ({ default: m.ConnectPanel })));
 const GroupPanel = lazy(() => import("./components/GroupPanel").then((m) => ({ default: m.GroupPanel })));
@@ -405,7 +406,7 @@ export function App() {
         : view === "orders" && isMovingNow
           ? ["Where is my order?", "When will it arrive?", "Order my usual"]
           : startersFor(orders, new Date().getHours()).slice(0, 3);
-  const cartBar = count > 0 && !beside && !["cart", "genie", "group"].includes(view);
+  const cartBar = count > 0 && !beside && ["home", "browse", "menu"].includes(view);
   const hasSlip = WITH_SLIP.includes(view) && !(view === "cart" && count === 0);
   // The panel has its own cart line, so the slip steps aside, except on the cart page itself.
   const withSlip = hasSlip && (!beside || view === "cart");
@@ -419,7 +420,7 @@ export function App() {
   };
 
   return (
-    <div className={`flex min-h-dvh flex-col ${cartBar ? "pb-[calc(11.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"} lg:pb-0`}>
+    <div className={`flex min-h-dvh flex-col ${cartBar ? "pb-[calc(11.5rem+env(safe-area-inset-bottom))] lg:pb-24" : "pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-0"}`}>
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -695,23 +696,7 @@ export function App() {
         </footer>
       )}
 
-      {cartBar && (
-        <button
-          type="button"
-          onClick={() => go("cart")}
-          className="rise num fixed inset-x-3 bottom-[calc(5.85rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-14 max-w-xl items-center gap-3 rounded-2xl bg-rating py-2 pr-2.5 pl-4 text-left font-bold text-white shadow-[0_10px_28px_rgba(22,101,52,0.35)] hover:brightness-95 lg:hidden"
-        >
-          <ReceiptText aria-hidden="true" className="h-5 w-5 shrink-0" />
-          <span key={cart!.version} className="pop min-w-0 flex-1 truncate text-sm">
-            {count} {count === 1 ? "item" : "items"} · {rupees(cart!.total_amount)}
-            <span className="block truncate text-xs font-medium text-white">{cart!.restaurant?.name}</span>
-          </span>
-          <span className="flex shrink-0 items-center gap-0.5 rounded-xl bg-white py-1.5 pr-2 pl-3 text-sm font-extrabold text-rating">
-            View cart
-            <ChevronRight aria-hidden="true" className="h-4 w-4" />
-          </span>
-        </button>
-      )}
+      {cartBar && cart && <FloatingCartBar cart={cart} onOpenCart={() => go("cart")} />}
 
       <nav
         aria-label="Main"

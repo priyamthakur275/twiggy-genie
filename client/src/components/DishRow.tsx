@@ -67,7 +67,7 @@ export function DishRow({ dish, restaurant, restaurantName, inCart, busy, listNa
       </div>
       {photo ? (
         <div className="relative w-32 shrink-0 pb-4">
-          <div className="overflow-hidden rounded-2xl bg-steel shadow-[0_3px_12px_rgba(2,6,12,0.08)]">
+          <div className="shimmer h-[116px] w-32 overflow-hidden rounded-2xl bg-steel shadow-[0_3px_12px_rgba(2,6,12,0.08)]">
             <DishPic name={dish.name} big restaurant={restaurant ?? restaurantName} className="h-[116px] w-32" />
           </div>
           <div className="absolute right-2 bottom-0 left-2">

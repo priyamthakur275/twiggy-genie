@@ -190,8 +190,19 @@ export function HomePanel(props: HomePanelProps) {
 
   const question = mealNow(new Date());
   const open = all?.restaurants ?? [];
-  const best = [...open].sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes);
+  const topRatedCandidates = open.filter((r) => r.rating >= 4.3);
+  const topRated = [...(topRatedCandidates.length > 0 ? topRatedCandidates : open)]
+    .sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes)
+    .slice(0, 8);
   const fastest = [...open].sort((a, b) => a.eta_minutes - b.eta_minutes || b.rating - a.rating).slice(0, 8);
+  const pocketFriendly = open
+    .filter((r) => r.min_dish_price <= 200)
+    .sort((a, b) => a.min_dish_price - b.min_dish_price || b.rating - a.rating)
+    .slice(0, 8);
+  const jainKitchens = open
+    .filter((r) => r.matching_dishes.some((d) => d.veg_type === "veg" && d.jain_friendly))
+    .sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes)
+    .slice(0, 8);
 
   const heroPhoto = profile.diet === "veg" || profile.diet === "jain" ? "Paneer Biryani" : "Hyderabadi Chicken Biryani";
 
@@ -208,9 +219,9 @@ export function HomePanel(props: HomePanelProps) {
   const saved = open.filter((r) => favourites.includes(r.restaurant_id) && !past.some((o) => o.restaurant_id === r.restaurant_id));
   const moving = orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
 
-  const shelf = (title: string, restaurants: typeof open) =>
+  const shelf = (title: string, restaurants: typeof open, onSeeAll?: () => void) =>
     restaurants.length > 0 && (
-      <Rail title={title}>
+      <Rail title={title} onSeeAll={onSeeAll}>
         {restaurants.map((r) => (
           <RestaurantCard
             key={r.restaurant_id}
@@ -293,13 +304,13 @@ export function HomePanel(props: HomePanelProps) {
           <div aria-hidden="true" className="relative hidden lg:block">
             <div className="pointer-events-none absolute -inset-4 rounded-[2rem] bg-radial from-brand-bright/20 via-brand-bright/5 to-transparent blur-xl" />
             <div className="relative overflow-hidden rounded-3xl border border-white bg-white p-2 shadow-[0_24px_56px_-18px_rgba(40,44,63,0.24)] ring-1 ring-line/70">
-              <DishPic name={heroPhoto} big now className="aspect-[4/3] w-full rounded-2xl" />
+              <DishPic name={heroPhoto} big now priority="high" className="aspect-[4/3] w-full rounded-2xl" />
             </div>
           </div>
         </div>
       </section>
 
-      <div className={`${page} space-y-9 pt-7 pb-14`}>
+      <div className={`${page} space-y-10 pt-8 pb-16`}>
         {/* Swiggy-inspired borderless circular "What's on your mind?" strip + single-row filter pills */}
         <div className="space-y-5">
           <section aria-label="What's on your mind?">
@@ -312,8 +323,8 @@ export function HomePanel(props: HomePanelProps) {
                     onClick={() => onBrowse(start)}
                     className="card flex w-22 flex-col items-center rounded-2xl px-1 pt-1 pb-1.5 text-center sm:w-26"
                   >
-                    <span className="block overflow-hidden rounded-full bg-steel shadow-[0_4px_14px_rgba(2,6,12,0.08)]">
-                      <DishPic name={photo} big className="zoom h-18 w-18 rounded-full sm:h-22 sm:w-22" />
+                    <span className="shimmer block overflow-hidden rounded-full bg-steel shadow-[0_4px_14px_rgba(2,6,12,0.08)]">
+                      <DishPic name={photo} big className="zoom aspect-square h-18 w-18 rounded-full sm:h-22 sm:w-22" />
                     </span>
                     <span className="mt-2.5 text-xs leading-tight font-bold text-ink sm:text-sm">{label}</span>
                   </button>
@@ -430,7 +441,7 @@ export function HomePanel(props: HomePanelProps) {
           </Rail>
         )}
 
-        {shelf(`Top rated in ${profile.city}`, best.slice(0, 8))}
+        {shelf(`Top rated in ${profile.city}`, topRated, () => onBrowse({ min_rating: "4.3" }))}
 
         {cheapDishes.length > 0 && (
           <div className="rounded-3xl bg-cream px-4 py-6 sm:px-7 sm:py-7">
@@ -449,7 +460,11 @@ export function HomePanel(props: HomePanelProps) {
           </div>
         )}
 
-        {shelf("Quickest to reach you", fastest)}
+        {shelf("Fastest to your door", fastest, () => onBrowse({ sort: "time" }))}
+
+        {shelf("Pocket-friendly picks", pocketFriendly, () => onBrowse({ max_price: "200" }))}
+
+        {shelf("Pure Veg & Jain kitchens", jainKitchens, () => onBrowse({ diet: "jain" }))}
 
         {open.length > 0 && (
           <button type="button" onClick={() => onBrowse({})} className={`${quietButton} min-h-12 w-full text-base sm:w-auto sm:px-7`}>

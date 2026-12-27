@@ -60,7 +60,19 @@ export function Rating({ value }: { value: number }) {
 }
 
 /** A row of cards that slides sideways, by finger on a phone and by arrows on a computer. */
-export function Rail({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+export function Rail({
+  title,
+  note,
+  onSeeAll,
+  seeAllLabel = "See all",
+  children,
+}: {
+  title: string;
+  note?: string;
+  onSeeAll?: () => void;
+  seeAllLabel?: string;
+  children: ReactNode;
+}) {
   const row = useRef<HTMLUListElement>(null);
   const [can, setCan] = useState({ back: false, on: false });
 
@@ -83,18 +95,33 @@ export function Rail({ title, note, children }: { title: string; note?: string; 
   return (
     <section aria-label={title}>
       <div className="flex items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h3 className="sign text-xl sm:text-2xl">{title}</h3>
           {note && <p className="mt-0.5 text-[0.95rem] text-soft">{note}</p>}
         </div>
-        {(can.back || can.on) && (
-          <div className="hidden shrink-0 gap-2 sm:flex">
-            <button type="button" disabled={!can.back} onClick={() => slide(-1)} aria-label={`Back in ${title}`} className={arrow}>
-              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-            </button>
-            <button type="button" disabled={!can.on} onClick={() => slide(1)} aria-label={`More in ${title}`} className={arrow}>
-              <ChevronRight aria-hidden="true" className="h-4 w-4" />
-            </button>
+        {(onSeeAll || can.back || can.on) && (
+          <div className="flex shrink-0 items-center gap-2">
+            {onSeeAll && (
+              <button
+                type="button"
+                onClick={onSeeAll}
+                aria-label={`See all in ${title}`}
+                className="inline-flex min-h-10 items-center gap-0.5 rounded-full px-2.5 text-sm font-bold text-leaf hover:bg-leaf-pale hover:text-leaf-dark"
+              >
+                {seeAllLabel}
+                <ChevronRight aria-hidden="true" className="h-4 w-4" />
+              </button>
+            )}
+            {(can.back || can.on) && (
+              <div className="hidden shrink-0 gap-2 sm:flex">
+                <button type="button" disabled={!can.back} onClick={() => slide(-1)} aria-label={`Back in ${title}`} className={arrow}>
+                  <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+                </button>
+                <button type="button" disabled={!can.on} onClick={() => slide(1)} aria-label={`More in ${title}`} className={arrow}>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

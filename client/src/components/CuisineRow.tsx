@@ -30,7 +30,7 @@ export function CuisineRow({ counts, selected, onPick }: CuisineRowProps) {
             >
               <DishPic
                 name={CUISINE_DISH[c] ?? ""}
-                className={`zoom rounded-full ${small ? "h-16 w-16 sm:h-18 sm:w-18" : "h-22 w-22 sm:h-24 sm:w-24"}`}
+                className={`zoom aspect-square rounded-full ${small ? "h-16 w-16 sm:h-18 sm:w-18" : "h-22 w-22 sm:h-24 sm:w-24"}`}
               />
             </span>
             <span

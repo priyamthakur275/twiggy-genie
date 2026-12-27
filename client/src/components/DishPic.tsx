@@ -1,6 +1,6 @@
 /**
  * Real photos of each kind of food, by the people named on /photos.html.
- * They are examples: the restaurants come from the contest dataset, which has no photos.
+ * They are examples: the restaurants come from the sample dataset, which has no photos.
  */
 const FILES = import.meta.glob<string>("../photos/*.webp", { eager: true, query: "?url", import: "default" });
 
@@ -21,6 +21,16 @@ export const baseName = (dish: string) => dish.replace(/ \(.*/, "");
 
 const slug = (dish: string) => baseName(dish).toLowerCase().replaceAll(" ", "-");
 
+/** Deterministic non-negative hash so cover choices stay diverse across adjacent cards and stable across pages. */
+export function deterministicHash(seed: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
 /** Some foods have two photos. The name of the restaurant decides, because every page knows it, so one restaurant always shows the same one. */
 function pickVariant(key: string, restaurant?: string): string {
   const second = FILES[`../photos/${key}-2-s.webp`];
@@ -35,25 +45,29 @@ export function DishPic({
   name,
   big = false,
   now = false,
+  priority,
   restaurant,
   className = "",
 }: {
   name: string;
   big?: boolean;
   now?: boolean;
+  priority?: "high" | "low";
   restaurant?: string;
   className?: string;
 }) {
   const key = pickVariant(slug(name), restaurant);
   const small = FILES[`../photos/${key}-s.webp`];
   if (!small) return <span aria-hidden="true" className={`block bg-steel ${className}`} />;
+  const eager = now || priority === "high";
   return (
     <img
       src={big ? FILES[`../photos/${key}.webp`] : small}
       alt=""
-      loading={now ? "eager" : "lazy"}
+      loading={eager ? "eager" : "lazy"}
+      fetchPriority={priority === "high" ? "high" : priority === "low" ? "low" : undefined}
       decoding="async"
-      className={`block bg-steel object-cover ${className}`}
+      className={`shimmer block bg-steel object-cover object-center ${className}`}
     />
   );
 }

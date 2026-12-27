@@ -54,17 +54,17 @@ const POPULAR_PICKS: Record<PublicProfile["city"], PopularPick[]> = {
 };
 
 const SORTS: Record<string, [label: string, order: (a: RestaurantData, b: RestaurantData) => number]> = {
-  rating: ["Best rated", (a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes],
-  time: ["Quickest", (a, b) => a.eta_minutes - b.eta_minutes],
-  price: ["Cheapest", (a, b) => a.min_dish_price - b.min_dish_price],
-  distance: ["Nearest", (a, b) => a.distance_km - b.distance_km],
+  rating: ["Rating: High to Low", (a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes],
+  time: ["Delivery time", (a, b) => a.eta_minutes - b.eta_minutes],
+  price: ["Price: Low to High", (a, b) => a.min_dish_price - b.min_dish_price],
+  distance: ["Nearest first", (a, b) => a.distance_km - b.distance_km],
 };
 
 /** Stricter diets than your own. The server never lets a filter relax the saved diet. */
 const STRICTER: Record<PublicProfile["diet"], Array<[diet: string, label: string]>> = {
-  nonveg: [["veg", "Veg only"], ["eggetarian", "Veg + egg"], ["jain", "Jain only"]],
-  eggetarian: [["veg", "Veg only"], ["jain", "Jain only"]],
-  veg: [["jain", "Jain only"]],
+  nonveg: [["veg", "Pure Veg"], ["eggetarian", "Veg + egg"], ["jain", "Jain"]],
+  eggetarian: [["veg", "Pure Veg"], ["jain", "Jain"]],
+  veg: [["jain", "Jain"]],
   jain: [],
 };
 
@@ -225,15 +225,39 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
 
       <div role="group" aria-label="Filters" className="no-bar sticky top-14 z-10 -mx-4 mt-1.5 flex gap-2 overflow-x-auto border-b border-line bg-ivory/95 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-16 lg:mx-0 lg:flex-wrap lg:gap-1.5 lg:px-0">
         <PillSelect label="Sort restaurants" value={sort} on={false} onChange={setSort} options={Object.entries(SORTS).map(([value, [label]]) => [value, label])} />
-        {pill("cuisine", "Any cuisine", CUISINES.map((c) => [c, c]))}
         <button type="button" aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)} className={chip(openOnly)}>
           Open now
+        </button>
+        <button
+          type="button"
+          aria-pressed={filters.min_rating === "4.3"}
+          onClick={() => toggle("min_rating", "4.3")}
+          className={chip(filters.min_rating === "4.3")}
+        >
+          Top rated 4.3+
+        </button>
+        <button
+          type="button"
+          aria-pressed={sort === "time"}
+          onClick={() => setSort(sort === "time" ? "rating" : "time")}
+          className={chip(sort === "time")}
+        >
+          Fastest
+        </button>
+        <button
+          type="button"
+          aria-pressed={filters.max_price === "200"}
+          onClick={() => toggle("max_price", "200")}
+          className={chip(filters.max_price === "200")}
+        >
+          Under ₹200
         </button>
         {STRICTER[profile.diet].map(([diet, label]) => (
           <button key={diet} type="button" aria-pressed={filters.diet === diet} onClick={() => toggle("diet", diet)} className={chip(filters.diet === diet)}>
             {label}
           </button>
         ))}
+        {pill("cuisine", "Any cuisine", CUISINES.map((c) => [c, c]))}
         {pill("max_eta_minutes", "Any time", [["30", "Within 30 min"], ["45", "Within 45 min"], ["60", "Within 60 min"]])}
         {pill("max_price", "Any price", [["150", "Up to ₹150"], ["200", "Up to ₹200"], ["250", "Up to ₹250"], ["400", "Up to ₹400"]])}
         {pill("min_rating", "Any rating", [["4", "Rated 4+"], ["4.3", "Rated 4.3+"], ["4.5", "Rated 4.5+"]])}
@@ -253,7 +277,7 @@ export function BrowsePanel({ start, profile, favourites, onToggleFavourite, onO
           <>
             <p className="num mb-3 flex min-h-9 items-center gap-4 text-sm text-soft">
               <span role="status" className="font-semibold text-ink">
-                {shown.length} {shown.length === 1 ? "restaurant" : "restaurants"}
+                {shown.length} {shown.length === 1 ? "restaurant" : "restaurants"} in {profile.city}
               </span>
               {filtered && (
                 <button type="button" onClick={clearAll} className="min-h-9 font-semibold text-leaf underline underline-offset-4 hover:text-leaf-dark">

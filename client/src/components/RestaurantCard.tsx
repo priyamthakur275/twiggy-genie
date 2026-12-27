@@ -1,6 +1,6 @@
 import { Heart, Star } from "lucide-react";
 import type { RestaurantData } from "../api";
-import { baseName, CUISINE_DISH, DishPic } from "./DishPic";
+import { baseName, CUISINE_DISH, deterministicHash, DishPic } from "./DishPic";
 import { rupees } from "./ui";
 
 export function FavouriteButton({ name, saved, onToggle, className = "" }: { name: string; saved: boolean; onToggle: () => void; className?: string }) {
@@ -27,13 +27,13 @@ interface RestaurantCardProps {
 
 /** Swiggy-inspired borderless photo-forward restaurant card. */
 export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, className = "" }: RestaurantCardProps) {
-  const names = [...new Set(r.matching_dishes.map((d) => baseName(d.name)))];
-  // Kitchens of one cuisine cook the same dishes, so each card starts from another one.
-  const cover = names[Number(r.restaurant_id.slice(1)) % names.length] ?? CUISINE_DISH[r.cuisine] ?? "";
+  const names = [...new Set(r.matching_dishes.map((d) => baseName(d.name)))].sort();
+  // Kitchens of one cuisine cook the same dishes, so hash the restaurant identity for diverse adjacent covers.
+  const cover = names.length > 0 ? names[deterministicHash(`${r.restaurant_id}:${r.name}`) % names.length]! : (CUISINE_DISH[r.cuisine] ?? "");
   return (
     <li className={`card relative flex flex-col ${className}`}>
-      <div className={`card-media relative overflow-hidden rounded-2xl bg-steel shadow-[0_2px_10px_rgba(2,6,12,0.08)] ${r.is_open ? "" : "opacity-65 grayscale"}`}>
-        <DishPic name={cover} big restaurant={r.name} className="zoom aspect-[16/10] w-full" />
+      <div className={`card-media relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-steel shimmer shadow-[0_2px_10px_rgba(2,6,12,0.08)] ${r.is_open ? "" : "opacity-65 grayscale"}`}>
+        <DishPic name={cover} big restaurant={r.name} className="zoom h-full w-full" />
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/85 via-black/30 to-transparent" />
         <p className="num absolute bottom-2.5 left-3.5 text-sm font-black tracking-tight text-white uppercase drop-shadow-xs sm:text-[0.95rem]">
           From {rupees(r.min_dish_price)}

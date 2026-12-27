@@ -156,7 +156,7 @@ export function MenuPanel(props: MenuPanelProps) {
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
         <div className="relative h-[15.5rem] overflow-hidden rounded-2xl bg-obsidian text-white sm:col-span-2 sm:h-[13rem]">
           <div aria-hidden="true" className={`absolute inset-0 ${restaurant.is_open ? "" : "grayscale"}`}>
-            <DishPic name={mainPic} big now restaurant={restaurant.name} className="h-full w-full" />
+            <DishPic name={mainPic} big now priority="high" restaurant={restaurant.name} className="h-full w-full" />
           </div>
           <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/90 via-black/65 to-black/20" />
 
@@ -268,7 +268,7 @@ export function MenuPanel(props: MenuPanelProps) {
       </div>
 
       {names.length > 1 && (
-        <nav aria-label="Menu sections" className="-mx-4 flex border-b border-line bg-white/95 backdrop-blur-md sm:mx-0 sm:rounded-b-xl lg:sticky lg:top-[7.5rem] lg:z-10">
+        <nav aria-label="Menu sections" className="-mx-4 flex border-b border-line bg-white/95 backdrop-blur-md sm:mx-0 sm:rounded-b-xl lg:sticky lg:top-[7.35rem] lg:z-10">
           <button
             type="button"
             aria-label="Go to the menu search"
@@ -284,17 +284,21 @@ export function MenuPanel(props: MenuPanelProps) {
           <ul ref={tabs} className="no-bar relative flex min-w-0 flex-1 gap-1 overflow-x-auto px-2">
             {names.map((name) => {
               const here = (section || names[0]) === name;
+              const categoryCount = dishes.filter((d) => baseName(d.name) === name).length;
               return (
                 <li key={name} aria-current={here} className="shrink-0">
                   <button
                     type="button"
                     onClick={() => body.current?.querySelector(`[aria-label="${name}"]`)?.scrollIntoView({ behavior: "smooth" })}
                     className={`flex min-h-11 items-center gap-2 border-b-[3px] px-2.5 text-sm font-bold ${
-                      here ? "border-brand-bright text-leaf" : "border-transparent text-soft hover:text-ink"
+                      here ? "border-brand-bright bg-leaf-pale/60 text-leaf" : "border-transparent text-soft hover:text-ink"
                     }`}
                   >
-                    <DishPic name={name} restaurant={restaurant.name} className="h-7 w-7 rounded-full" />
-                    {name}
+                    <DishPic name={name} restaurant={restaurant.name} className="aspect-square h-7 w-7 rounded-full" />
+                    <span>{name}</span>
+                    <span className={`num rounded-full px-1.5 py-0.5 text-[0.7rem] leading-none font-bold ${here ? "bg-leaf/15 text-leaf" : "bg-steel text-soft"}`}>
+                      {categoryCount}
+                    </span>
                   </button>
                 </li>
               );
