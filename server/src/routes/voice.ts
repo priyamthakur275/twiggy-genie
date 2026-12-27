@@ -4,6 +4,7 @@ import { streamText, type LanguageModel } from "ai";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
+  detectSpeechLanguage,
   isGuestEmail,
   MAX_SPEAK_CHARS,
   normalizeTextForSpeech,
@@ -299,7 +300,10 @@ export function createVoiceRouter(
       }
 
       const mediaType = normalizeMime(baseMimeType(req.headers["content-type"]));
-      const languageHint = parsedLang.data === "hi-IN" ? "Hindi (Devanagari script) or Hinglish" : "English (Indian accent) or Hinglish";
+      const languageHint =
+        parsedLang.data === "hi-IN"
+          ? "Hindi written strictly in Devanagari script. Do not translate or change the meaning."
+          : "English. Do not translate or change the meaning.";
 
       try {
         const model = resolveLanguageModel(appEnv, modelOverride);
@@ -369,7 +373,8 @@ export function createVoiceRouter(
         return;
       }
 
-      const cleaned = trimSpeechText(cleanTextForSpeech(parsed.data.text, parsed.data.lang), MAX_SPEAK_CHARS);
+      const spokenLang = detectSpeechLanguage(parsed.data.text);
+      const cleaned = trimSpeechText(cleanTextForSpeech(parsed.data.text, spokenLang), MAX_SPEAK_CHARS);
       if (!cleaned) {
         res.status(400).json({
           error: "VALIDATION_ERROR",
@@ -391,7 +396,7 @@ export function createVoiceRouter(
         return;
       }
 
-      const cacheKey = ttsCacheKey(parsed.data.lang, cleaned);
+      const cacheKey = ttsCacheKey(spokenLang, cleaned);
       const cached = ttsCache.get(cacheKey);
       if (cached) {
         ttsCache.delete(cacheKey);

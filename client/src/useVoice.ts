@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api";
 import {
+  detectSpeechLanguage,
   fetchSpeechAudio,
   forSpeech,
   pickBestFemaleVoice,
@@ -290,13 +291,21 @@ export function useVoice(onHeard: (text: string, isFinal: boolean) => void) {
     }
 
     const voice = pickBestFemaleVoice(voices, lang);
+    // Never read Hindi with an English voice.
+    if (lang === "hi-IN" && !voice) {
+      setProblem("No Hindi voice is installed in this browser, so this reply cannot be read aloud.");
+      setSpeaking(false);
+      return;
+    }
+
+    const utteranceLang = voice?.lang || lang;
     try {
       window.speechSynthesis.cancel();
       sentences.forEach((sentence, idx) => {
         const speech = new SpeechSynthesisUtterance(sentence);
-        speech.lang = voice?.lang || lang;
-        speech.rate = 1.03;
-        speech.pitch = 1.05;
+        speech.lang = utteranceLang;
+        speech.rate = 1.0;
+        speech.pitch = 1.0;
         if (voice) speech.voice = voice;
         if (idx === sentences.length - 1) {
           speech.onend = () => {
@@ -313,10 +322,11 @@ export function useVoice(onHeard: (text: string, isFinal: boolean) => void) {
     }
   }
 
-  async function speak(text: string, language: VoiceLanguage) {
+  async function speak(text: string, _selectedLanguage: VoiceLanguage) {
     stopSpeaking();
     const seq = speakSeqRef.current;
-    const lang: VoiceLanguage = /[\u0900-\u097F]/.test(text) ? "hi-IN" : language;
+    // Always decide spoken language from the reply text itself, never the "Speak in" menu.
+    const lang: VoiceLanguage = detectSpeechLanguage(text);
     const cleaned = trimForSpeakApi(text, lang);
     if (!cleaned) return;
 

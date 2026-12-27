@@ -1,12 +1,12 @@
-import { MAX_SPEAK_CHARS, normalizeTextForSpeech, trimSpeechText } from "@twiggy/shared";
+import { detectSpeechLanguage, MAX_SPEAK_CHARS, normalizeTextForSpeech, trimSpeechText } from "@twiggy/shared";
 import { api, ApiError } from "../api";
 
 export type VoiceLanguage = "en-IN" | "hi-IN";
 
-export { MAX_SPEAK_CHARS };
+export { detectSpeechLanguage, MAX_SPEAK_CHARS };
 const TTS_CACHE_LIMIT = 8;
 
-/** Ranked crisp female voices for English (en-IN / English fallback). */
+/** Ranked crisp female voices for English (en-IN / English only — Hindi voices like Lekha excluded). */
 export const ENGLISH_FEMALE_PREFERENCE = [
   "google uk english female",
   "google us english",
@@ -19,8 +19,6 @@ export const ENGLISH_FEMALE_PREFERENCE = [
   "moira",
   "veena (enhanced)",
   "veena",
-  "lekha (enhanced)",
-  "lekha",
   "isha (enhanced)",
   "isha",
   "ava",
@@ -77,23 +75,42 @@ function isSkippedVoice(name: string): boolean {
   return SKIPPED_VOICES.some((bad) => lower.includes(bad));
 }
 
+function isHindiVoice(v: SpeechSynthesisVoice): boolean {
+  const name = v.name.toLowerCase();
+  const locale = v.lang.replace("_", "-").toLowerCase();
+  return locale.startsWith("hi") || name.includes("lekha") || name.includes("swara") || name.includes("हिन्दी");
+}
+
 export function pickBestFemaleVoice(
   voices: SpeechSynthesisVoice[],
   lang: VoiceLanguage
 ): SpeechSynthesisVoice | undefined {
   const usable = voices.filter((v) => !isSkippedVoice(v.name));
-  const preferredList = lang === "hi-IN" ? HINDI_FEMALE_PREFERENCE : ENGLISH_FEMALE_PREFERENCE;
 
-  for (const target of preferredList) {
-    const match = usable.find((v) => v.name.toLowerCase().includes(target));
+  if (lang === "hi-IN") {
+    // Never fall back from Hindi to an English voice.
+    const hindiVoices = usable.filter(isHindiVoice);
+    for (const target of HINDI_FEMALE_PREFERENCE) {
+      const match = hindiVoices.find((v) => v.name.toLowerCase().includes(target));
+      if (match) return match;
+    }
+    return hindiVoices.find((v) => v.lang.replace("_", "-").toLowerCase() === "hi-in") ?? hindiVoices[0];
+  }
+
+  // English: never pick a Hindi voice (e.g. Lekha).
+  const englishCandidates = usable.filter((v) => !isHindiVoice(v));
+  for (const target of ENGLISH_FEMALE_PREFERENCE) {
+    const match = englishCandidates.find((v) => v.name.toLowerCase().includes(target));
     if (match) return match;
   }
 
-  // Fallback: exact locale match, then base language match, preferring non-skipped voices.
-  const exact = usable.find((v) => v.lang.replace("_", "-").toLowerCase() === lang.toLowerCase());
+  // Fallback: exact locale match, then base English match.
+  const exact = englishCandidates.find((v) => v.lang.replace("_", "-").toLowerCase() === lang.toLowerCase());
   if (exact) return exact;
-  const baseLang = lang.split("-")[0]!.toLowerCase();
-  return usable.find((v) => v.lang.toLowerCase().startsWith(baseLang)) ?? usable.find((v) => v.lang.toLowerCase().startsWith("en"));
+  return (
+    englishCandidates.find((v) => v.lang.toLowerCase().startsWith("en-in")) ??
+    englishCandidates.find((v) => v.lang.toLowerCase().startsWith("en"))
+  );
 }
 
 export function waitForVoices(): Promise<SpeechSynthesisVoice[]> {
@@ -114,9 +131,9 @@ export function waitForVoices(): Promise<SpeechSynthesisVoice[]> {
   });
 }
 
-/** Genie's reply as sentences to say aloud: normalized prices/order IDs, no markdown, URLs, pipes, IDs, or emojis. */
-export function forSpeech(text: string, language: VoiceLanguage): string[] {
-  const normalized = normalizeTextForSpeech(text, language);
+/** Genie's reply as sentences to say aloud: language decided from the reply text itself. */
+export function forSpeech(text: string, _language?: VoiceLanguage): string[] {
+  const normalized = normalizeTextForSpeech(text);
   if (!normalized) return [];
   return normalized
     .split(/(?<=[.!?।])\s+/)
@@ -124,8 +141,19 @@ export function forSpeech(text: string, language: VoiceLanguage): string[] {
     .filter((line) => /[\p{L}\p{N}]/u.test(line));
 }
 
-export function trimForSpeakApi(text: string, language: VoiceLanguage): string {
-  return trimSpeechText(normalizeTextForSpeech(text, language), MAX_SPEAK_CHARS);
+export function trimForSpeakApi(text: string, _language?: VoiceLanguage): string {
+  return trimSpeechText(normalizeTextForSpeech(text), MAX_SPEAK_CHARS);
+}
+
+/** Remembered for the current visit so later replies switch to browser voice immediately. */
+let serverTtsUnavailable = false;
+
+export function isServerTtsUnavailable(): boolean {
+  return serverTtsUnavailable;
+}
+
+export function resetServerTtsAvailability(): void {
+  serverTtsUnavailable = false;
 }
 
 /** In-memory 8-entry LRU cache of synthesized audio blobs for instant replay. */
@@ -145,15 +173,21 @@ export async function fetchSpeechAudio(
     return cached;
   }
 
+  if (serverTtsUnavailable) return null;
+
   let blob: Blob;
   try {
     blob = await api.speakVoice(cleanedText, lang, signal);
   } catch (err) {
     if (signal?.aborted) throw err;
+    serverTtsUnavailable = true;
     if (err instanceof ApiError && err.status === 503) return null;
     return null;
   }
-  if (blob.size === 0) return null;
+  if (blob.size === 0) {
+    serverTtsUnavailable = true;
+    return null;
+  }
 
   ttsCache.set(key, blob);
   if (ttsCache.size > TTS_CACHE_LIMIT) {

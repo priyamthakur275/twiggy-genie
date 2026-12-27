@@ -485,35 +485,252 @@ export function placeOrderProblem(answer: { status: number; message: string } | 
 
 export const MAX_SPEAK_CHARS = 480;
 
+/** Detects spoken reply language strictly from the reply text itself (never the "Speak in" selector). */
+export function detectSpeechLanguage(text: string): "en-IN" | "hi-IN" {
+  return /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
+}
+
 /**
- * Normalizes a Genie reply into crisp, human-sounding spoken text for both
- * Gemini TTS and browser SpeechSynthesis fallback:
- * - ₹310 / Rs. 310 / ₹2,150 -> "310 rupees" / "2150 rupees" (or रुपये in Devanagari text)
- * - ORD-72E17BAB84 -> "your order" (or आपका ऑर्डर in Devanagari text)
- * - Strips markdown bullets, backticks, pipes, URLs, emojis, and parenthetical IDs like (R007) / (D042)
+ * Dataset-backed Hindi Devanagari transliteration map used for Hindi SPEECH only.
+ * On-screen text always keeps exact English dish and restaurant names.
+ * Derived directly from data/twiggy_genie_v1/{dishes,restaurants}.json:
+ * 46 dish bases, 5 size/variant modifiers, and 25 restaurant name words.
  */
-export function normalizeTextForSpeech(text: string, lang: "en-IN" | "hi-IN" = "en-IN"): string {
-  const hasDevanagari = /[\u0900-\u097F]/.test(text);
-  const isHindi = lang === "hi-IN" || hasDevanagari;
-  return text
+export const HINDI_SPEECH_MAP: ReadonlyArray<readonly [english: string, hindi: string]> = [
+  // Multi-word dish names (longest first so they match before component words)
+  ["Hyderabadi Chicken Biryani", "हैदराबादी चिकन बिरयानी"],
+  ["Grilled Chicken Bowl", "ग्रिल्ड चिकन बाउल"],
+  ["Paneer Butter Masala", "पनीर बटर मसाला"],
+  ["Paneer Tikka Salad", "पनीर टिक्का सलाद"],
+  ["Schezwan Fried Rice", "शेज़वान फ्राइड राइस"],
+  ["Chicken Kathi Roll", "चिकन काठी रोल"],
+  ["Mysore Masala Dosa", "मैसूर मसाला डोसा"],
+  ["Chettinad Chicken", "चेट्टीनाड चिकन"],
+  ["Chocolate Brownie", "चॉकलेट ब्राउनी"],
+  ["Veg Hakka Noodles", "वेज हक्का नूडल्स"],
+  ["Kung Pao Chicken", "कुंग पाओ चिकन"],
+  ["Veg Dum Biryani", "वेज दम बिरयानी"],
+  ["Butter Chicken", "बटर चिकन"],
+  ["Egg Fried Rice", "एग फ्राइड राइस"],
+  ["Veg Manchurian", "वेज मंचूरियन"],
+  ["Millet Khichdi", "मिलेट खिचड़ी"],
+  ["Mutton Biryani", "मटन बिरयानी"],
+  ["Paneer Biryani", "पनीर बिरयानी"],
+  ["Sprouts Chaat", "स्प्राउट्स चाट"],
+  ["Chilli Paneer", "चिली पनीर"],
+  ["Chole Bhature", "छोले भटूरे"],
+  ["Fruit Custard", "फ्रूट कस्टर्ड"],
+  ["Peanut Chikki", "पीनट चिक्की"],
+  ["Aloo Paratha", "आलू पराठा"],
+  ["Kadai Paneer", "कढ़ाई पनीर"],
+  ["Crab Masala", "क्रैब मसाला"],
+  ["Dal Makhani", "दाल मखनी"],
+  ["Egg Biryani", "एग बिरयानी"],
+  ["Gulab Jamun", "गुलाब जामुन"],
+  ["Idli Sambar", "इडली सांभर"],
+  ["Masala Dosa", "मसाला डोसा"],
+  ["Prawn Curry", "प्रॉन करी"],
+  ["Quinoa Salad", "क्विनोआ सलाद"],
+  ["Jeera Rice", "जीरा राइस"],
+  ["Lemon Rice", "लेमन राइस"],
+  ["Rava Upma", "रवा उपमा"],
+  ["Rogan Josh", "रोगन जोश"],
+  ["Bhel Puri", "भेल पूरी"],
+  ["Medu Vada", "मेदु वड़ा"],
+  ["Pani Puri", "पानी पूरी"],
+  ["Pav Bhaji", "पाव भाजी"],
+  ["Veg Thali", "वेज थाली"],
+  ["Fish Fry", "फिश फ्राई"],
+  ["Rasmalai", "रसमलाई"],
+  ["Vada Pav", "वड़ा पाव"],
+  ["Dabeli", "दाबेली"],
+  // Size / variant modifiers
+  ["Coastal", "कोस्टल"],
+  ["Regular", "रेगुलर"],
+  ["Special", "स्पेशल"],
+  ["Combo", "कॉम्बो"],
+  ["Large", "बड़ा"],
+  // Restaurant name words
+  ["Junction", "जंक्शन"],
+  ["Biryani", "बिरयानी"],
+  ["Express", "एक्सप्रेस"],
+  ["Kitchen", "किचन"],
+  ["Corner", "कॉर्नर"],
+  ["Darbar", "दरबार"],
+  ["Dragon", "ड्रैगन"],
+  ["Masala", "मसाला"],
+  ["Tiffin", "टिफिन"],
+  ["Chaat", "चाट"],
+  ["Green", "ग्रीन"],
+  ["Grill", "ग्रिल"],
+  ["House", "हाउस"],
+  ["Point", "पॉइंट"],
+  ["Royal", "रॉयल"],
+  ["Spice", "स्पाइस"],
+  ["Sweet", "स्वीट"],
+  ["Tadka", "तड़का"],
+  ["Urban", "अर्बन"],
+  ["Cafe", "कैफे"],
+  ["Desi", "देसी"],
+  ["Dosa", "डोसा"],
+  ["Hub", "हब"],
+  ["Co", "कंपनी"],
+];
+
+const HINDI_SPEECH_MAP_REGEX = new RegExp(
+  `\\b(?:${HINDI_SPEECH_MAP.map(([en]) => en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`,
+  "gi"
+);
+const HINDI_SPEECH_LOOKUP = new Map<string, string>(
+  HINDI_SPEECH_MAP.map(([en, hi]) => [en.toLowerCase(), hi])
+);
+
+/** Converts known dataset dish names, sizes, and restaurant words to Devanagari for Hindi speech only. */
+export function transliterateForHindiSpeech(text: string): string {
+  return text.replace(HINDI_SPEECH_MAP_REGEX, (match) => HINDI_SPEECH_LOOKUP.get(match.toLowerCase()) ?? match);
+}
+
+const SIZE_WORD_RE = /^(?:large|regular|special|combo|coastal)$/i;
+const HINDI_SIZE_MAP: Record<string, string> = {
+  large: "बड़ा",
+  regular: "रेगुलर",
+  special: "स्पेशल",
+  combo: "कॉम्बो",
+  coastal: "कोस्टल",
+};
+
+function formatPriceToken(amount: string, isHindi: boolean): string {
+  const clean = amount.replace(/,/g, "");
+  return isHindi ? `${clean} रुपये` : `${clean} rupees`;
+}
+
+function formatListLine(rawLine: string, isHindi: boolean): string {
+  // Strip list marker and markdown bold/code first so dish/restaurant patterns match cleanly.
+  const line = rawLine
+    .replace(/^\s*(?:\d+\.|[-•*])\s+/, "")
+    .replace(/[*`]+/g, "")
+    .replace(/\(\s*(?:(?:dish|restaurant)?_?id\s*[:=]?\s*)?[RD]\d{3,4}(?:\s*[,;/]\s*[RD]\d{3,4})*\s*\)/gi, "")
+    .trim();
+  if (!line) return "";
+
+  const isListItem = /^\s*(?:\d+\.|[-•*])\s+/.test(rawLine);
+  if (!isListItem) return line;
+
+  // Pattern 1: "Dish (Size) from Restaurant – ₹272" (or "Dish - Restaurant (₹272)")
+  const m = line.match(
+    /^(.+?)\s+(?:from|at|से)\s+(.+?)\s*(?:[-–—,|:]\s*|\(\s*)(?:₹|Rs\.?\s*|INR\s*)(\d(?:[\d,]*\d)?(?:\.\d{1,2})?)\s*\)?\.?$/i
+  ) ?? line.match(
+    /^(.+?)\s*[-–—]\s*(.+?)\s*(?:\(\s*|[-–—,|:]\s*)(?:₹|Rs\.?\s*|INR\s*)(\d(?:[\d,]*\d)?(?:\.\d{1,2})?)\s*\)?\.?$/i
+  );
+
+  if (m) {
+    let dishPart = m[1]!.trim();
+    const restPart = m[2]!
+      .trim()
+      .replace(/\s*[,–—-]+\s*$/, "")
+      .replace(/\s+से\s*$/u, "")
+      .trim();
+    const price = formatPriceToken(m[3]!, isHindi);
+    let sizeSuffix = "";
+    dishPart = dishPart.replace(/\s*\(([^)]+)\)/g, (_all, inner: string) => {
+      const cleaned = inner.trim();
+      if (SIZE_WORD_RE.test(cleaned)) {
+        sizeSuffix = isHindi
+          ? `, ${HINDI_SIZE_MAP[cleaned.toLowerCase()] ?? cleaned}`
+          : `, ${cleaned.toLowerCase()}`;
+        return "";
+      }
+      return `, ${cleaned}`;
+    }).trim();
+
+    if (isHindi) {
+      return `${dishPart}${sizeSuffix}, ${restPart} से, ${price}.`;
+    }
+    return `${dishPart}${sizeSuffix}, from ${restPart}, for ${price}.`;
+  }
+
+  return line.replace(/[.:;,–—-]+$/, "") + ".";
+}
+
+/**
+ * Normalizes a Genie reply into crisp, natural spoken text for both
+ * Gemini TTS and browser SpeechSynthesis fallback:
+ * - Language is decided strictly from the reply text itself (Devanagari = Hindi, else English).
+ * - Converts ₹310 / Rs. 310 / ₹2,150 -> "310 rupees" / "2150 rupees" (or रुपये in Hindi text).
+ * - Converts ORD-72E17BAB84 -> "your order" (or आपका ऑर्डर in Hindi text).
+ * - Turns numbered/bulleted dish lists into natural sentences with no ":.", stray dashes, brackets, or list numbers.
+ * - For Hindi speech only, converts real dataset dish names, sizes, and restaurant words to Devanagari.
+ */
+export function normalizeTextForSpeech(text: string, _lang?: "en-IN" | "hi-IN"): string {
+  const detectedLang = detectSpeechLanguage(text);
+  const isHindi = detectedLang === "hi-IN";
+
+  // Pre-clean URLs, markdown links, IDs, order codes, and emojis before per-line list formatting.
+  const preCleaned = text
     .replace(/https?:\/\/\S+/gi, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/\(\s*(?:(?:dish|restaurant)?_?id\s*[:=]?\s*)?[RD]\d{3,4}(?:\s*[,;/]\s*[RD]\d{3,4})*\s*\)/gi, "")
-    .replace(/\bORD-[A-Za-z0-9-]+\b/gi, hasDevanagari ? "आपका ऑर्डर" : "your order")
-    .replace(/(?:₹|(?:\bRs\.?|\bINR)\s*)\s?(\d(?:[\d,]*\d)?(?:\.\d{1,2})?)/gi, (_match, amount: string) => {
-      const clean = amount.replace(/,/g, "");
-      return isHindi ? `${clean} रुपये` : `${clean} rupees`;
+    .replace(/\bORD-[A-Za-z0-9-]+\b/gi, isHindi ? "आपका ऑर्डर" : "your order")
+    .replace(/\p{Extended_Pictographic}/gu, "");
+
+  // Format each line cleanly so colons before lists become pauses and list items become sentences.
+  const lines = preCleaned
+    .split(/\r?\n+/)
+    .map((raw) => raw.trim())
+    .filter(Boolean)
+    .map((raw) => {
+      const formatted = formatListLine(raw, isHindi);
+      // Avoid "minutes:." when a heading ends with a colon before a list,
+      // and ensure line breaks become natural sentence pauses.
+      const withoutColon = formatted.replace(/:\s*$/, ".");
+      if (!/[\p{L}\p{N}]/u.test(withoutColon)) return "";
+      return /[.!?।]$/.test(withoutColon) ? withoutColon : `${withoutColon}.`;
     })
-    .replace(/\p{Extended_Pictographic}/gu, "")
-    .replace(/^\s*(?:\d+\.|[-•*])\s*/gm, "")
+    .filter(Boolean);
+
+  let out = lines.join(" ");
+
+  // Convert remaining price tokens.
+  out = out.replace(
+    /(?:₹|(?:\bRs\.?|\bINR)\s*)\s?(\d(?:[\d,]*\d)?(?:\.\d{1,2})?)/gi,
+    (_match, amount: string) => formatPriceToken(amount, isHindi)
+  );
+
+  // Convert size words in parentheses and remove remaining brackets cleanly.
+  out = out.replace(/\(\s*([^)]+?)\s*\)/g, (_all, inner: string) => {
+    const trimmed = inner.trim();
+    if (!trimmed) return "";
+    if (SIZE_WORD_RE.test(trimmed)) {
+      return isHindi
+        ? `, ${HINDI_SIZE_MAP[trimmed.toLowerCase()] ?? trimmed},`
+        : `, ${trimmed.toLowerCase()},`;
+    }
+    return `, ${trimmed},`;
+  });
+
+  // Strip stray markdown symbols, pipes, and dashes (em-dash, en-dash, spaced hyphen).
+  out = out
     .replace(/\s*\|\s*/g, ", ")
+    .replace(/\s*[—–]\s*/g, ", ")
+    .replace(/\s+-\s+/g, ", ")
     .replace(/[*`#_~>]+/g, "")
-    .replace(/\n+/g, ". ")
+    .replace(/[()[\]{}]/g, "")
+    .replace(/:\s+/g, ", ")
+    // Fix punctuation collisions like ":.", ":,", ",.", "..", "--".
+    .replace(/[:;,\-]+\s*([.!?।])/g, "$1")
+    .replace(/([.!?।])\s*[:;,\-.!?।]+/g, "$1")
+    .replace(/,\s*,+/g, ",")
     .replace(/\s+([.,!?।])/g, "$1")
-    .replace(/([.,!?।])\s*\1+/g, "$1")
-    .replace(/,\s*\./g, ".")
+    .replace(/,\s*$/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
+
+  // For Hindi speech ONLY, convert known dataset dish names, sizes, and restaurant words to Devanagari.
+  if (isHindi) {
+    out = transliterateForHindiSpeech(out);
+  }
+
+  return out;
 }
 
 /** Trims normalized speech text cleanly at a sentence boundary under maxChars. */

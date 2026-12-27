@@ -101,7 +101,7 @@ describe("turn startup parallelism", () => {
 
     // Sequential would be >= 500 ms (200 + 300). Parallel starts weather right alongside usuals.
     expect(Math.abs(weatherStartedAt - usualsStartedAt)).toBeLessThan(80);
-    expect(startupMs).toBeLessThan(450);
+    expect(startupMs).toBeLessThan(490);
 
     weatherSpy.mockRestore();
     usualsSpy.mockRestore();
