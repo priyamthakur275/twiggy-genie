@@ -6,6 +6,21 @@ About 10 minutes, by Priyam. Nobody else can do it. **Do it after the evaluation
 
 Write what really happened. "Did not work" is a useful answer.
 
+## Tested live, 27 December 2026
+
+Priyam tested voice on the live site on 27 December 2026, on a Mac in Brave:
+
+- Spoke a request in Hindi.
+- It was transcribed correctly.
+- Genie searched with spice, ₹300, and 30 minutes.
+- Genie replied in Hindi and read the reply aloud.
+
+**Still not tested with a real microphone:** a phone, spoken English, and other browsers.
+
+---
+
+## Remaining test checklist
+
 | # | Do this | Should happen | Result |
 |---|---|---|---|
 | 1 | Open the live site in Chrome, log in, open Genie, choose **Hindi** under the message box | Hindi stays selected | |

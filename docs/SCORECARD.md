@@ -222,7 +222,7 @@ Each row has one status: Verified in production, Verified locally, Partly verifi
 | Guardrails | 15 | Complete and live |
 | Evals | 10 | Complete: 48 of 50 on the live site, 0 rules broken |
 | Engineering | 10 | Complete and live |
-| Bonus | up to 30 | Three of four are live. Voice is not proven |
+| Bonus | up to 30 | Three of four are live. Voice is partly verified (Hindi live on Mac in Brave; phone, English, and other browsers untested) |
 
 This table gives no points, because only the judges can.
 
@@ -305,7 +305,7 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Voice | Partly verified | Cross-browser input (Web Speech API + `MediaRecorder` → `POST /api/voice/transcribe` fallback in Brave/Firefox) and `POST /api/voice/speak` female neural TTS with 64-entry LRU cache (`X-Voice-Cache: hit`/`miss`), shared `normalizeTextForSpeech` (`₹`/`Rs.` → rupees, `ORD-...` → `"your order"`, strips bullets/backticks/pipes/parenthetical IDs, 480-char sentence trim), 1-retry on transient 5xx/network hiccups, immediate `503` on 429 quota (Gemini Free Tier 10 RPD limit on `gemini-2.5-flash-tts`), and smooth ranked female browser voice fallback are live (`562f9f2`, unauth `401` verified live) and covered by Vitest (`voice.test.ts`) and 3-engine Playwright tests. Real-microphone test still needed: [VOICE_TEST.md](VOICE_TEST.md) |
+| Voice | Partly verified | Cross-browser input (Web Speech API + `MediaRecorder` → `POST /api/voice/transcribe` fallback in Brave/Firefox) and `POST /api/voice/speak` female neural TTS with 64-entry LRU cache (`X-Voice-Cache: hit`/`miss`), shared `normalizeTextForSpeech` (`₹`/`Rs.` → rupees, `ORD-...` → `"your order"`, strips bullets/backticks/pipes/parenthetical IDs, 480-char sentence trim), 1-retry on transient 5xx/network hiccups, immediate `503` on 429 quota (Gemini Free Tier 10 RPD limit on `gemini-2.5-flash-tts`), and smooth ranked female browser voice fallback are live (`562f9f2`, unauth `401` verified live) and covered by Vitest (`voice.test.ts`) and 3-engine Playwright tests. Tested live by Priyam on 27 December 2026 on a Mac in Brave: a spoken Hindi request was transcribed correctly, Genie searched with spice, ₹300 and 30 minutes, replied in Hindi, and read the reply aloud. A phone, spoken English, and other browsers are still not tested with a real microphone: [VOICE_TEST.md](VOICE_TEST.md) |
 | Hinglish and Hindi | Verified in production | Hindi search live. 24 Dec, `d0e63cb`: three Hinglish messages answered in Hinglish, all inside the profile and the price |
 | Group orders | Verified in production | 24 Dec, two throwaway users: 401 without login, 404 for a wrong code, own menus, live updates, a friend cannot change the host's dish or close the group |
 | Time of day and weather | Verified in production | 24 Dec: Bengaluru 24°C, Delhi 20°C, Chennai 29°C. No invented weather when it is down: tested locally |
