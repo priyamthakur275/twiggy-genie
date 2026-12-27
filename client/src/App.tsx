@@ -62,6 +62,17 @@ type View = (typeof VIEWS)[number][0] | "menu" | "group" | "connect" | "help";
 /** On a phone Genie sits in the middle, under the thumb. */
 const PHONE_ORDER = [VIEWS[0], VIEWS[2], VIEWS[1], VIEWS[3], VIEWS[4]];
 
+/** True when the hash in the address bar names a real view. */
+function isKnownHash(hash: string): boolean {
+  if (!hash || hash === "#") return true;
+  const match = hash.match(/^#(\w+)(?:=([\w-]+))?$/);
+  if (!match) return false;
+  const [, name = "", id = ""] = match;
+  if ((name === "menu" || name === "group") && id) return true;
+  if (name === "connect" || name === "help") return true;
+  return !id && VIEWS.some(([v]) => v === name);
+}
+
 /** The page in the address bar. A group link looks like /#group=CODE and a menu like /#menu=ID. */
 function readAddress(): { view: View; id: string } {
   const [, name = "", id = ""] = window.location.hash.match(/^#(\w+)(?:=([\w-]+))?$/) ?? [];
@@ -159,11 +170,18 @@ export function App() {
   }, [refresh]);
 
   useEffect(() => {
+    const normalizeHash = () => {
+      if (window.location.hash && !isKnownHash(window.location.hash)) {
+        window.history.replaceState(null, "", "#home");
+      }
+    };
     const onHash = () => {
+      normalizeHash();
       const next = readAddress();
       setPlace(next);
       if (next.view === "group") setGroupCode(next.id);
     };
+    normalizeHash();
     const onScroll = () => {
       scrolls.current.set(placeOnScreen.current, window.scrollY);
     };
@@ -248,6 +266,52 @@ export function App() {
   useEffect(() => {
     if (view === "genie" || view === "home") setGenieOpen(false);
   }, [view]);
+
+  // Global keyboard shortcuts: `/` focuses search, `Escape` closes the floating Genie drawer.
+  useEffect(() => {
+    if (!user) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (genieOpen && !document.querySelector("dialog[open]")) {
+          e.preventDefault();
+          setGenieOpen(false);
+          setTimeout(() => launcher.current?.focus());
+        }
+        return;
+      }
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const candidates = [
+        "#menu-search",
+        'section[aria-labelledby="browse-title"] input[type="search"]',
+        "#header-search-input",
+        'section[aria-labelledby="home-title"] input',
+      ];
+      for (const selector of candidates) {
+        const el = document.querySelector<HTMLInputElement>(selector);
+        if (el && el.offsetParent !== null) {
+          e.preventDefault();
+          el.focus();
+          return;
+        }
+      }
+      e.preventDefault();
+      window.location.hash = "#browse";
+      setTimeout(() => document.querySelector<HTMLInputElement>('section[aria-labelledby="browse-title"] input[type="search"]')?.focus(), 100);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [user, genieOpen]);
 
   function browse(start: BrowseStart | null) {
     setBrowseStart(start);

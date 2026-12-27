@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   ALLERGEN_DISCLAIMER,
   MAX_ITEM_QUANTITY,
@@ -515,12 +515,15 @@ async function buildOrderViewTx(
   tx: DbOrTx,
   orderRow: typeof orders.$inferSelect,
   restaurant: { id: string; name: string; city: City },
-  nextStageAt: Date | null
+  nextStageAt: Date | null,
+  preloadedItems?: Array<typeof orderItems.$inferSelect>
 ): Promise<OrderView> {
-  const items = await tx
-    .select()
-    .from(orderItems)
-    .where(eq(orderItems.orderId, orderRow.id));
+  const items =
+    preloadedItems ??
+    (await tx
+      .select()
+      .from(orderItems)
+      .where(eq(orderItems.orderId, orderRow.id)));
 
   return {
     order_id: orderRow.id,
@@ -661,11 +664,36 @@ export async function listOrders(
       .orderBy(desc(orders.placedAt))
       .for("update", { of: orders });
 
+    if (rows.length === 0) return [];
+
+    // Fetch all order items in one batched query instead of N+1 per order.
+    const allItems = await tx
+      .select()
+      .from(orderItems)
+      .where(
+        inArray(
+          orderItems.orderId,
+          rows.map((r) => r.order.id)
+        )
+      );
+    const itemsByOrder = new Map<string, typeof allItems>();
+    for (const item of allItems) {
+      const bucket = itemsByOrder.get(item.orderId);
+      if (bucket) bucket.push(item);
+      else itemsByOrder.set(item.orderId, [item]);
+    }
+
     const views: OrderView[] = [];
     for (const row of rows) {
       const synced = await syncOrderLifecycle(tx, row.order, config, now);
       views.push(
-        await buildOrderViewTx(tx, synced.order, row.restaurant, synced.nextStageAt)
+        await buildOrderViewTx(
+          tx,
+          synced.order,
+          row.restaurant,
+          synced.nextStageAt,
+          itemsByOrder.get(synced.order.id) ?? []
+        )
       );
     }
     return views;

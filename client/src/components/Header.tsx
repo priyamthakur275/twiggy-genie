@@ -60,6 +60,7 @@ export function Header({ name, profile, cart, links, onGo, onSearch, onOpenGenie
         >
           <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-soft" />
           <input
+            id="header-search-input"
             type="search"
             aria-label="Search dishes or restaurants"
             value={navQuery}
