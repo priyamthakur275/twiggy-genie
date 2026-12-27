@@ -9,8 +9,8 @@ const TOOLS: Array<[name: string, does: string]> = [
   ["get_menu", "Reads one menu, without the dishes that do not fit you"],
   ["add_to_cart", "Puts a dish in your cart, or changes how many"],
   ["view_cart", "Shows your cart and its total"],
-  ["preview_order", "Checks everything and shows the summary you say yes to"],
-  ["place_order", "Orders, and only after your yes"],
+  ["preview_order", "Checks everything and creates a one-time confirmation code"],
+  ["place_order", "Places the order with your one-time confirmation code"],
   ["track_order", "Tells you where your order is"],
   ["cancel_order", "Cancels an order while that is still possible"],
 ];
@@ -405,7 +405,7 @@ export function ConnectPanel() {
           “Find me a dosa under ₹300 and show me the order summary.”
         </p>
         <p className="mt-2 text-xs text-soft">
-          Nothing is ordered until you say yes, and the order shows up in your Orders tab too.
+          These apps are instructed to ask you before ordering, and the order shows up in your Orders tab too.
         </p>
       </section>
 

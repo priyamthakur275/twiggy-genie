@@ -628,7 +628,7 @@ export function ChatPanel(props: ChatPanelProps) {
               {isGuest ? "What do you feel like eating?" : `${firstName}, what do you feel like eating?`}
             </h2>
             <p className="mt-1 max-w-[52ch] text-sm text-stone-300 sm:mt-2 sm:text-base">
-              Ask in English, Hindi or Hinglish. Nothing is ordered until you say yes.
+              Ask in English, Hindi or Hinglish. Genie shows the summary and waits for your reply.
             </p>
             <ul className={`grid w-full gap-2 sm:gap-2.5 ${beside ? "mt-4" : "mt-3.5 sm:mt-6 sm:grid-cols-2"}`}>
               {(beside ? pageAsks : startersFor(orders, new Date().getHours())).map((text) => (

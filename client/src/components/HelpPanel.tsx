@@ -14,7 +14,7 @@ const HELP_ITEMS: ReadonlyArray<{ question: string; answer: string }> = [
   {
     question: "Will it order without asking me?",
     answer:
-      "No. Twiggy always shows the full bill, delivery time and address first, and waits for your yes. Each summary holds for 10 minutes, and if your cart, address, diet or allergies change, you get a fresh summary. If the total is above ₹2,000 or over your saved budget, it asks you twice.",
+      "No. Genie on our site always shows the full bill, delivery time and address first and waits for your reply before ordering. External apps like Claude or Cursor are instructed to ask you first, though we cannot see their chat window. Every order still checks your diet, listed allergies, budget, opening hours and a one-time confirmation code that holds for 10 minutes — and totals above ₹2,000 or your saved budget need a second confirmation.",
   },
   {
     question: "How are my allergies checked?",

@@ -4,10 +4,10 @@
 
 | Page | What it says |
 |---|---|
-| [Rules](https://acciojob.com/aiopen/rules.html) | "26 Dec, 11:59 PM: Round 2 submission, then a short AI walkthrough" |
+| [Rules](https://acciojob.com/aiopen/rules.html) | Earlier rules page said "26 Dec, 11:59 PM" |
 | [Contest home page](https://acciojob.com/aiopen/) | Round 2, submit and walkthrough: 21 to 27 December |
 
-So the **walkthrough may have to be finished by 27 December**. Priyam checks both dates in the portal after logging in, or asks contactus@acciojob.com. Until then, plan both for the 26th.
+Final working cutoff used for submission: **27 December 2026, 11:59 PM IST**. Check the portal after logging in for any walkthrough scheduling update.
 
 Only Priyam submits.
 
@@ -15,7 +15,11 @@ Only Priyam submits.
 
 - Repository: https://github.com/priyamthakur275/twiggy-genie
 - Live link: https://twiggy-genie-l5l6.onrender.com
-- Three lines about the project: Use the text in the portal.
+- Three lines about the project:
+
+> Twiggy Genie lets people order food by asking, on our website or in any MCP assistant such as Claude Desktop.
+> It pairs a PostgreSQL commerce backend, an 8-tool MCP server, and Genie, a streaming web chat built on those same tools.
+> Diet, listed allergens, budget, opening hours, and a one-time confirmation ID are enforced in the backend; Genie waits for your reply before ordering, while external assistants are instructed to ask first.
 
 ## Done
 
@@ -34,7 +38,7 @@ Only Priyam submits.
 - [ ] Voice test in Chrome, [VOICE_TEST.md](VOICE_TEST.md). If it fails, the README says so
 - [ ] `tests/human-check/SHEET.md` filled in by Priyam, or left out of every answer
 - [ ] Two practice interviews
-- [x] Final docs synced with `f95e249` verified numbers and pushed to `main` (27 December); no further code changes after this point
+- [x] Final surgical fix round verified locally (27 December, pending push): Vitest **32 files / 370 passed** (`54.89s`), bundle `index-HjYas3uC.js` **`471.42 kB`** (zero `>500 kB` warnings), local contract **65/65** (`5.61s`), `selftest_evals.py` **9/9**, Playwright **82 Chrome / 82 Firefox / 79 WebKit (3 skipped)**; live Render remains `f95e249` until pushed
 
 ## After submitting
 

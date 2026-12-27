@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/priyamthakur275/twiggy-genie/actions/workflows/ci.yml/badge.svg)](https://github.com/priyamthakur275/twiggy-genie/actions/workflows/ci.yml)
 
-**Order food by asking for it.** Say "something spicy under ₹300 in 30 minutes, no peanuts, I'm vegetarian" on our website, or in Claude, Cursor or any assistant that supports the Model Context Protocol (MCP). Twiggy finds dishes that fit, shows the full order, and places it only after you say yes.
+**Order food by asking for it.** Say "something spicy under ₹300 in 30 minutes, no peanuts, I'm vegetarian" on our website, or in Claude, Cursor or any assistant that supports the Model Context Protocol (MCP). Twiggy finds dishes that fit and shows the full order first (Genie waits for your reply; external assistants are instructed to ask first).
 
 India AI Open 2026, Round 2, AI Engineer (Build)
 
@@ -34,7 +34,7 @@ Food apps now take orders from AI assistants. An assistant can invent a dish, ta
 
 ## The main idea
 
-**The AI understands the words. The code decides what is allowed.** Diet, listed allergens, budget, opening hours and a one-time confirmation ID are checked in the backend. Genie also cannot place an order in the same message as its summary. An external assistant's server calls do not show whether the user said yes, so that part relies on the assistant. Our own chat, Genie, uses the same 8 MCP tools as every other assistant.
+**The AI understands the words. The code decides what is allowed.** Diet, listed allergens, budget, opening hours, and a one-time confirmation ID are enforced in the backend; Genie on our website cannot place an order in the same message as its summary and waits for your reply; with an external assistant (like Claude Desktop), the assistant is instructed to ask first, though the server itself cannot see the assistant's chat window to verify whether the user said yes. Our own chat, Genie, uses the same 8 MCP tools as every other assistant.
 
 | Part | What it does | Built with |
 |---|---|---|
@@ -308,9 +308,9 @@ npm test
 
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
-Latest verified result on local PostgreSQL 16 (without needing any LLM API key), on `f95e249`:
-- `npm test`: **32 test files, 369 passed (369)** (includes group-order, Genie, quick-reply, chat-limit, grounding, provider, and resilience edge-case tests).
-- `npm run build`: main entry chunk **`471.63 kB`** (`assets/index-BHhYBYdE.js`, zero `>500 kB` warnings; lazy chunks for `ConnectPanel`, `GroupPanel`, `OrdersPanel`, `ProfileDialog`, and `HelpPanel`).
+Latest verified result on local PostgreSQL 16 (without needing any LLM API key), on the final surgical fix round (not yet pushed):
+- `npm test`: **32 test files, 370 passed (370)** (includes group-order, Genie, quick-reply, chat-limit, grounding, language-detection, provider, and resilience edge-case tests).
+- `npm run build`: main entry chunk **`471.42 kB`** (`assets/index-HjYas3uC.js`, zero `>500 kB` warnings; lazy chunks for `ConnectPanel`, `GroupPanel`, `OrdersPanel`, `ProfileDialog`, and `HelpPanel`).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -327,7 +327,7 @@ Latest verified result: **65 passed** locally and **65 passed** on the live Rend
 
 ### Browser tests (`tests/browser/`)
 
-Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, consumer-copy jargon checks, the 3-step Connect flow, the Help page, and `axe-core` accessibility (no serious or critical violations across Home, Menu, Cart, Orders, Connect, Help, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results, on `f95e249`: **82 passed** in Chrome, **82 passed** in Firefox, and **79 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
+Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, consumer-copy jargon checks, the 3-step Connect flow, the Help page, and `axe-core` accessibility (no serious or critical violations across Home, Menu, Cart, Orders, Connect, Help, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest local results (final surgical fix round): **82 passed** in Chrome, **82 passed** in Firefox, and **79 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 

@@ -87,6 +87,41 @@ it("enforces Roman Hinglish script-matching so Latin messages never trigger Deva
   expect(buildLatestLanguageInstruction("यार वेज डिनर 350 के अंदर बताओ")).toContain("Devanagari");
 });
 
+it("treats short Indian-English food queries with ₹, Rs., and dish names as English (never Hinglish)", () => {
+  for (const query of [
+    "Veg dinner under ₹350",
+    "Show me biryani under Rs 300",
+    "Jain options open now",
+    "Something quick, in 30 mins",
+    "Paneer chaat under ₹200",
+    "Spicy dosa under ₹250",
+    "Veg thali under Rs. 400",
+  ]) {
+    const rule = buildLatestLanguageInstruction(query);
+    expect(rule, query).toContain("It is in English. Reply in English");
+    expect(rule, query).toContain("Latin script only");
+    expect(rule, query).toContain("NEVER output Devanagari script");
+  }
+
+  for (const hinglish of [
+    "Yaar kuch meetha chahiye under 250",
+    "Yaar veg dinner under 350 batao",
+    "Bhai biryani mangwa do",
+    "Kuch teekha khana batao",
+  ]) {
+    const rule = buildLatestLanguageInstruction(hinglish);
+    expect(rule, hinglish).toContain("Romanized Hinglish");
+    expect(rule, hinglish).toContain("Latin script only");
+    expect(rule, hinglish).toContain("NEVER output Devanagari script");
+  }
+
+  expect(buildLatestLanguageInstruction("कुछ मीठा चाहिए 250 के अंदर")).toContain("Devanagari");
+  // Ensure Rule 14 no longer uses "veg dinner under 350" as a Hinglish example.
+  const prompt = buildGenieSystemPrompt(profile, "MCP rules", [], new Date(), null, "Veg dinner under ₹350");
+  expect(prompt).not.toContain("Yaar veg dinner under 350 batao");
+  expect(prompt).toContain("Veg dinner under ₹350");
+});
+
 it("sends the language rule to the model after a Hindi exchange", async () => {
   const testEnv = { ...loadEnv(), NODE_ENV: "test" as const, EVAL_TOKEN_RATE_LIMIT_MAX: 10_000 };
   await runMigrations(testEnv.TEST_DATABASE_URL);

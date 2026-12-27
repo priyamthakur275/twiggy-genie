@@ -147,7 +147,7 @@ export function CartPanel({
           It is empty. Ask Genie for something, or add a dish from any restaurant.
         </p>
         <ul className="mt-4 space-y-2 border-t border-dashed border-line py-4 text-sm text-soft">
-          {["Your diet and allergies are checked", "The full price is shown before you order", "Nothing is ordered until you say yes"].map((promise) => (
+          {["Your diet and allergies are checked", "The full price is shown before you order", "Genie shows the summary and waits for your reply"].map((promise) => (
             <li key={promise} className="flex items-start gap-2">
               <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-jain" />
               {promise}

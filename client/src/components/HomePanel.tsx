@@ -64,7 +64,7 @@ const CHEAP = 150;
 const STEPS = [
   ["Say it your way", "English, Hindi, or Hinglish. Type or speak with Genie."],
   ["We check it for you", "Your diet, allergies, budget and the restaurant's opening hours."],
-  ["Order on your yes", "You see the full bill, delivery time and address first."],
+  ["Wait for your reply", "You see the full bill, delivery time and address first."],
 ];
 
 /** The greeting headline for the time of day in India. */
@@ -276,7 +276,7 @@ export function HomePanel(props: HomePanelProps) {
                   </a>
                 </>
               ) : (
-                "Only dishes that fit your diet. Nothing is ordered until you say yes."
+                "Only dishes that fit your diet. Genie shows the summary and waits for your reply."
               )}
             </p>
 
