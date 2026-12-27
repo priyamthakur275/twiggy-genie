@@ -34,7 +34,7 @@ Food apps now take orders from AI assistants. An assistant can invent a dish, ta
 
 ## The main idea
 
-**The AI understands the words. The code decides what is allowed.** Diet, allergies, budget, opening and the final yes are checked in the backend, so no assistant and no hidden instruction in a menu can get around them. Our own chat, Genie, uses the same 8 MCP tools as every other assistant.
+**The AI understands the words. The code decides what is allowed.** Diet, listed allergens, budget, opening hours and a one-time confirmation ID are checked in the backend. Genie also cannot place an order in the same message as its summary. An external assistant's server calls do not show whether the user said yes, so that part relies on the assistant. Our own chat, Genie, uses the same 8 MCP tools as every other assistant.
 
 | Part | What it does | Built with |
 |---|---|---|

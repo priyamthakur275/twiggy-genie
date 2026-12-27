@@ -1,6 +1,6 @@
 # Final submission checklist
 
-**Submit by 26 December 2026, 11:59 PM IST. Late work is not scored.** Read on 24 December:
+**Submit by 27 December 2026, 11:59 PM IST. Late work is not scored.** Read on 24 December:
 
 | Page | What it says |
 |---|---|
@@ -15,11 +15,7 @@ Only Priyam submits.
 
 - Repository: https://github.com/priyamthakur275/twiggy-genie
 - Live link: https://twiggy-genie-l5l6.onrender.com
-- Three lines about the project:
-
-> Twiggy Genie lets people order food by asking, on our website or in any assistant that supports MCP, such as Claude Desktop.
-> It has a commerce backend, an MCP server with 8 tools, and Genie, a web chat that uses those same tools.
-> Diet, allergies, budget and the final yes are checked in code, so a wrong or tricked AI cannot place an unsafe order.
+- Three lines about the project: Use the text in the portal.
 
 ## Done
 
