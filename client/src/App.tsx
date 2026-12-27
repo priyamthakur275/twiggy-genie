@@ -27,6 +27,7 @@ import { page, primaryButton, quietButton, rupees } from "./components/ui";
 
 const ConnectPanel = lazy(() => import("./components/ConnectPanel").then((m) => ({ default: m.ConnectPanel })));
 const GroupPanel = lazy(() => import("./components/GroupPanel").then((m) => ({ default: m.GroupPanel })));
+const HelpPanel = lazy(() => import("./components/HelpPanel").then((m) => ({ default: m.HelpPanel })));
 const OrdersPanel = lazy(() => import("./components/OrdersPanel").then((m) => ({ default: m.OrdersPanel })));
 const ProfileDialog = lazy(() => import("./components/ProfileDialog").then((m) => ({ default: m.ProfileDialog })));
 
@@ -56,7 +57,7 @@ const VIEWS = [
   ["cart", "Cart", ReceiptText],
   ["orders", "Orders", Package],
 ] as const;
-type View = (typeof VIEWS)[number][0] | "menu" | "group" | "connect";
+type View = (typeof VIEWS)[number][0] | "menu" | "group" | "connect" | "help";
 /** On a phone Genie sits in the middle, under the thumb. */
 const PHONE_ORDER = [VIEWS[0], VIEWS[2], VIEWS[1], VIEWS[3], VIEWS[4]];
 
@@ -64,7 +65,7 @@ const PHONE_ORDER = [VIEWS[0], VIEWS[2], VIEWS[1], VIEWS[3], VIEWS[4]];
 function readAddress(): { view: View; id: string } {
   const [, name = "", id = ""] = window.location.hash.match(/^#(\w+)(?:=([\w-]+))?$/) ?? [];
   if ((name === "menu" || name === "group") && id) return { view: name, id };
-  if (name === "connect") return { view: "connect", id: "" };
+  if (name === "connect" || name === "help") return { view: name, id: "" };
   return { view: VIEWS.find(([v]) => v === name)?.[0] ?? "home", id: "" };
 }
 
@@ -225,7 +226,7 @@ export function App() {
   }, [orderNews]);
 
   useEffect(() => {
-    const name = view === "menu" ? "Menu" : view === "group" ? "Group order" : view === "connect" ? "Connect an assistant" : VIEWS.find(([id]) => id === view)![1];
+    const name = view === "menu" ? "Menu" : view === "group" ? "Group order" : view === "connect" ? "Connect an assistant" : view === "help" ? "Help" : VIEWS.find(([id]) => id === view)![1];
     document.title = user && view !== "home" ? `${name} - Twiggy Genie` : "Twiggy Genie: order food by asking";
   }, [view, user]);
 
@@ -571,6 +572,11 @@ export function App() {
                 <ConnectPanel />
               </Suspense>
             )}
+            {view === "help" && (
+              <Suspense fallback={<SectionSkeleton label="Loading help…" rows={3} />}>
+                <HelpPanel onBrowse={() => browse(null)} onConnect={() => go("connect")} />
+              </Suspense>
+            )}
           </div>
           <aside
             aria-label="Cart"
@@ -596,7 +602,7 @@ export function App() {
       </main>
 
       {/* Hide duplicate floating Ask Genie pill on Home, Genie dock, Cart, Connect, Group, and populated Orders */}
-      {!["home", "genie", "cart", "connect", "group"].includes(view) && !(view === "orders" && orders.length > 0) && !beside && (
+      {!["home", "genie", "cart", "connect", "group", "help"].includes(view) && !(view === "orders" && orders.length > 0) && !beside && (
         <button
           ref={launcher}
           type="button"
@@ -656,6 +662,7 @@ export function App() {
                     ["browse", "Restaurants"],
                     ["orders", "Orders"],
                     ["connect", "Connect"],
+                    ["help", "Help"],
                   ] as const).map(([target, label]) => (
                     <li key={target}>
                       <button

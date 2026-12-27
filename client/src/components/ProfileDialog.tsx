@@ -216,7 +216,7 @@ export function ProfileDialog({ open, user, profile, onClose, onSaved, onConnect
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={onConnect} className={`${quietButton} min-h-10 px-3 text-sm`}>
             <Plug aria-hidden="true" className="h-4 w-4" />
-            Connect an assistant
+            Connect
           </button>
           <button type="button" onClick={onLogout} className={`${quietButton} min-h-10 px-3 text-sm`}>
             <LogOut aria-hidden="true" className="h-4 w-4" />

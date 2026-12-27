@@ -620,23 +620,23 @@ export function ChatPanel(props: ChatPanelProps) {
           </div>
         )}
         {messages.length === 0 ? (
-          <div className={`mx-auto flex min-h-full max-w-3xl flex-col justify-start py-2 sm:justify-center sm:py-6 ${!beside ? "sm:items-center sm:text-center" : ""}`}>
-            <span aria-hidden="true" className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15">
-              <Genie bare className="h-6 w-6" />
+          <div className={`mx-auto flex min-h-full max-w-3xl flex-col justify-start py-1.5 sm:justify-center sm:py-6 ${!beside ? "sm:items-center sm:text-center" : ""}`}>
+            <span aria-hidden="true" className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 sm:mb-3 sm:h-12 sm:w-12">
+              <Genie bare className="h-5 w-5 sm:h-6 sm:w-6" />
             </span>
-            <h2 className={`sign max-w-[18ch] text-white ${beside ? "text-2xl" : "text-[clamp(1.6rem,4vw,2.6rem)]"}`}>
+            <h2 className={`sign max-w-[18ch] text-white ${beside ? "text-2xl" : "text-[clamp(1.45rem,4vw,2.6rem)]"}`}>
               {isGuest ? "What do you feel like eating?" : `${firstName}, what do you feel like eating?`}
             </h2>
-            <p className="mt-1.5 max-w-[52ch] text-sm text-stone-300 sm:mt-2 sm:text-base">
+            <p className="mt-1 max-w-[52ch] text-sm text-stone-300 sm:mt-2 sm:text-base">
               Ask in English, Hindi or Hinglish. Nothing is ordered until you say yes.
             </p>
-            <ul className={`grid w-full gap-2 sm:gap-2.5 ${beside ? "mt-4" : "mt-5 sm:mt-6 sm:grid-cols-2"}`}>
+            <ul className={`grid w-full gap-2 sm:gap-2.5 ${beside ? "mt-4" : "mt-3.5 sm:mt-6 sm:grid-cols-2"}`}>
               {(beside ? pageAsks : startersFor(orders, new Date().getHours())).map((text) => (
                 <li key={text} className={beside ? "" : "last:odd:sm:col-span-2"}>
                   <button
                     type="button"
                     onClick={() => void sendMessage(text)}
-                    className="flex h-full min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 py-2.5 text-left text-sm leading-snug font-semibold text-stone-100 hover:border-orange-400/60 hover:bg-white/[0.11] sm:min-h-14 sm:px-4 sm:py-3 sm:text-[0.95rem]"
+                    className="flex h-full min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 py-2 text-left text-sm leading-snug font-semibold text-stone-100 hover:border-orange-400/60 hover:bg-white/[0.11] sm:min-h-14 sm:px-4 sm:py-3 sm:text-[0.95rem]"
                   >
                     <span className="min-w-0">
                       {!beside && (
