@@ -108,6 +108,8 @@ it("treats short Indian-English food queries with ₹, Rs., and dish names as En
     "Yaar veg dinner under 350 batao",
     "Bhai biryani mangwa do",
     "Kuch teekha khana batao",
+    "jaldi dosa mangao under 200",
+    "bhook lagi, dinner dikha do under 300",
   ]) {
     const rule = buildLatestLanguageInstruction(hinglish);
     expect(rule, hinglish).toContain("Romanized Hinglish");

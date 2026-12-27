@@ -5,7 +5,7 @@ import { describeIndianTime, type UsualDish } from "./habits.js";
 // Words that are also Hinglish, such as "is", "the", "me", "to" and "do", are left out of the first list.
 const ENGLISH_WORDS = /\b(?:you|your|my|it|for|can|with|and|but|not|what|please|have|want|that|this|which|how|any)\b/gi;
 const HINGLISH_WORDS =
-  /\b(?:kya|hai|hain|mera|meri|mere|mujhe|muje|dikhao|chahiye|batao|karo|kar|karke|kardo|ka|ki|ke|ko|se|mein|nahi|haan|aur|wala|wali|kuch|koi|bhi|accha|achha|theek|khana|khane|bhej|bhejo|dedo|yeh|isko|usko|ek|yaar|bhai|mangwa|mangwao|meetha|mithai|teekha|teekhi|tikha|sasta|sasti|andar)\b/i;
+  /\b(?:kya|hai|hain|mera|meri|mere|mujhe|muje|dikha|dikhao|dikhado|chahiye|bata|batao|batado|bataiye|karo|kar|karke|kardo|ka|ki|ke|ko|se|mein|nahi|haan|aur|wala|wali|kuch|koi|bhi|accha|achha|theek|khana|khane|khilao|bhej|bhejo|dedo|dijiye|yeh|isko|usko|ek|yaar|bhai|bhaiya|dost|mangwa|mangwao|mangao|laao|bhook|bhookh|lagi|jaldi|fatafat|abhi|aaj|subah|dopahar|shaam|raat|nashta|meetha|mithai|teekha|teekhi|tikha|chatpata|halka|garam|thanda|thandi|sasta|sasti|andar)\b/i;
 
 // Short Indian-English food queries (e.g. "Veg dinner under ₹350", "Show me biryani under Rs 300")
 // contain English meal/budget/filter words with zero Hinglish words. Indian currency symbols (₹, Rs.)
