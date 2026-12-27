@@ -6,6 +6,12 @@ Most earlier live checks, and the 50-case eval, were made on 24 December on `fec
 
 ### Checks after each release
 
+**After `a57b054`, 27 December.** Checked on a local production build, not yet live when this was written. Pages only:
+
+- Home had a row called "Pure Veg & Jain kitchens". All 120 restaurants in the dataset also sell egg or non-veg dishes, so that was untrue. The row is gone, and the "Pure Veg" filter says "Veg only" again
+- Photos no longer run a loading animation behind them after they have loaded
+- `npm test` 369 passed, `tests/contract/` 65 passed, Chrome browser tests 82 passed. Firefox and WebKit were not run on this commit
+
 **`f95e249`, 27 December.** Phases 1–6 human-site redesign (`f14428b..f95e249`: consumer copy rewrite, 3-step `ConnectPanel` with closed `"For developers"` disclosure, lazy `HelpPanel`, diverse photography, 4 Home discovery rails, Browse Sort & Filter bar, `FloatingCartBar`, Menu category jump bar, batched `listOrders` SQL query, `resilience-edge-cases.test.ts`, `/` & `Escape` shortcuts, unknown `#hash` → `#home`, refreshed `docs/images/{home,genie-beside-menu,menu-phone}.jpg` with `claude-desktop.png` untouched):
 
 - Bundle split (`vite build`): **zero `>500 kB` chunk warnings** — main entry `index-BHhYBYdE.js` `471.63 kB`, `icons` `29.48 kB`, `ConnectPanel` `16.61 kB`, `GroupPanel` `9.58 kB`, `OrdersPanel` `7.62 kB`, `ProfileDialog` `5.77 kB`, `react` `4.21 kB`, `HelpPanel` `4.05 kB`

@@ -32,7 +32,7 @@ export function RestaurantCard({ restaurant: r, saved, onOpen, onToggleSaved, cl
   const cover = names.length > 0 ? names[deterministicHash(`${r.restaurant_id}:${r.name}`) % names.length]! : (CUISINE_DISH[r.cuisine] ?? "");
   return (
     <li className={`card relative flex flex-col ${className}`}>
-      <div className={`card-media relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-steel shimmer shadow-[0_2px_10px_rgba(2,6,12,0.08)] ${r.is_open ? "" : "opacity-65 grayscale"}`}>
+      <div className={`card-media relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-steel shadow-[0_2px_10px_rgba(2,6,12,0.08)] ${r.is_open ? "" : "opacity-65 grayscale"}`}>
         <DishPic name={cover} big restaurant={r.name} className="zoom h-full w-full" />
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/85 via-black/30 to-transparent" />
         <p className="num absolute bottom-2.5 left-3.5 text-sm font-black tracking-tight text-white uppercase drop-shadow-xs sm:text-[0.95rem]">

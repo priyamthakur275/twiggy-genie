@@ -62,8 +62,8 @@ const SORTS: Record<string, [label: string, order: (a: RestaurantData, b: Restau
 
 /** Stricter diets than your own. The server never lets a filter relax the saved diet. */
 const STRICTER: Record<PublicProfile["diet"], Array<[diet: string, label: string]>> = {
-  nonveg: [["veg", "Pure Veg"], ["eggetarian", "Veg + egg"], ["jain", "Jain"]],
-  eggetarian: [["veg", "Pure Veg"], ["jain", "Jain"]],
+  nonveg: [["veg", "Veg only"], ["eggetarian", "Veg + egg"], ["jain", "Jain"]],
+  eggetarian: [["veg", "Veg only"], ["jain", "Jain"]],
   veg: [["jain", "Jain"]],
   jain: [],
 };

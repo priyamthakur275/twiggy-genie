@@ -67,7 +67,7 @@ export function DishPic({
       loading={eager ? "eager" : "lazy"}
       fetchPriority={priority === "high" ? "high" : priority === "low" ? "low" : undefined}
       decoding="async"
-      className={`shimmer block bg-steel object-cover object-center ${className}`}
+      className={`block bg-steel object-cover object-center ${className}`}
     />
   );
 }

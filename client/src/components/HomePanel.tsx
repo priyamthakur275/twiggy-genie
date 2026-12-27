@@ -199,10 +199,6 @@ export function HomePanel(props: HomePanelProps) {
     .filter((r) => r.min_dish_price <= 200)
     .sort((a, b) => a.min_dish_price - b.min_dish_price || b.rating - a.rating)
     .slice(0, 8);
-  const jainKitchens = open
-    .filter((r) => r.matching_dishes.some((d) => d.veg_type === "veg" && d.jain_friendly))
-    .sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes)
-    .slice(0, 8);
 
   const heroPhoto = profile.diet === "veg" || profile.diet === "jain" ? "Paneer Biryani" : "Hyderabadi Chicken Biryani";
 
@@ -323,7 +319,7 @@ export function HomePanel(props: HomePanelProps) {
                     onClick={() => onBrowse(start)}
                     className="card flex w-22 flex-col items-center rounded-2xl px-1 pt-1 pb-1.5 text-center sm:w-26"
                   >
-                    <span className="shimmer block overflow-hidden rounded-full bg-steel shadow-[0_4px_14px_rgba(2,6,12,0.08)]">
+                    <span className="block overflow-hidden rounded-full bg-steel shadow-[0_4px_14px_rgba(2,6,12,0.08)]">
                       <DishPic name={photo} big className="zoom aspect-square h-18 w-18 rounded-full sm:h-22 sm:w-22" />
                     </span>
                     <span className="mt-2.5 text-xs leading-tight font-bold text-ink sm:text-sm">{label}</span>
@@ -359,7 +355,7 @@ export function HomePanel(props: HomePanelProps) {
               }`}
             >
               <Leaf aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-veg" />
-              Pure Veg
+              Veg only
             </button>
           </div>
         </div>
@@ -463,8 +459,6 @@ export function HomePanel(props: HomePanelProps) {
         {shelf("Fastest to your door", fastest, () => onBrowse({ sort: "time" }))}
 
         {shelf("Pocket-friendly picks", pocketFriendly, () => onBrowse({ max_price: "200" }))}
-
-        {shelf("Pure Veg & Jain kitchens", jainKitchens, () => onBrowse({ diet: "jain" }))}
 
         {open.length > 0 && (
           <button type="button" onClick={() => onBrowse({})} className={`${quietButton} min-h-12 w-full text-base sm:w-auto sm:px-7`}>
