@@ -3,13 +3,12 @@
 India AI Open 2026, Round 2, AI Engineer (Build). Solo entry by Priyam.
 Goal: a live, correct, safe food-ordering MCP server plus the Genie web agent using the same eight tools.
 
-**Submit by 26 Dec 2026, 11:59 PM IST.** Keep the live app up until 31 Jan 2027.
+**Submit by 27 Dec 2026, 11:59 PM IST.** Keep the live app up until 31 Jan 2027.
 
 ## Who does what
 
 - **Priyam** owns the project, approves every change, and pushes/deploys.
 - **Antigravity** built the first version and the weakness-fix batches in `../twiggy-genie-fix` (branch `fix/weaknesses`).
-- **Claude** reviews each batch independently, fixes real issues in its own commit, and maintains the outside test suites.
 
 Current docs live in the root and `docs/` (`PROJECT_STATE.md`, `CHANGELOG.md`, `SCORECARD.md`, `VOICE_TEST.md`, `FINAL_SUBMISSION_CHECKLIST.md`). Early working notes are archived in `docs/history/`.
 

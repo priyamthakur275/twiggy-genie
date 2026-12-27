@@ -1,6 +1,6 @@
 # Scorecard: every official requirement
 
-Checked on 27 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `f95e249`, serving `assets/index-BHhYBYdE.js`, `471.63 kB`). Earlier live checks on 24–26 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, `20ab08b`, `c6f870e`, `562f9f2`, `8a84eca`, and `2f50765`.
+Checked on 27 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `67d998f`, serving `assets/index-CZCMsyG4.js`, `277.27 kB`). Earlier live checks on 24–26 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, `20ab08b`, `c6f870e`, `562f9f2`, `8a84eca`, and `2f50765`.
 
 Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25–27 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, `20ab08b`, `562f9f2`, and `f95e249`.
 
