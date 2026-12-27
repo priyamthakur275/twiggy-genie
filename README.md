@@ -304,8 +304,9 @@ npm test
 
 Build before testing: one test opens the built website (`client/dist`) and fails without it. The tests use `TEST_DATABASE_URL` and set up its tables themselves.
 
-Latest verified result on local PostgreSQL 16 (without needing any LLM API key):
-- `npm test`: **31 test files, 363 passed (363)** (includes group-order, Genie, quick-reply, chat-limit, grounding, and provider tests).
+Latest verified result on local PostgreSQL 16 (without needing any LLM API key), on `f95e249`:
+- `npm test`: **32 test files, 369 passed (369)** (includes group-order, Genie, quick-reply, chat-limit, grounding, provider, and resilience edge-case tests).
+- `npm run build`: main entry chunk **`471.63 kB`** (`assets/index-BHhYBYdE.js`, zero `>500 kB` warnings; lazy chunks for `ConnectPanel`, `GroupPanel`, `OrdersPanel`, `ProfileDialog`, and `HelpPanel`).
 
 ### 2. External MCP Contract Suite (`tests/contract/`)
 
@@ -318,11 +319,11 @@ pip install -r tests/contract/requirements.txt
 TWIGGY_BASE_URL=http://localhost:3001 python -m pytest tests/contract -q
 ```
 
-Latest verified result: **65 passed** (`tests/contract/` untouched).
+Latest verified result: **65 passed** locally and **65 passed** on the live Render URL (`tests/contract/` untouched).
 
 ### Browser tests (`tests/browser/`)
 
-Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, and `axe-core` accessibility (no serious or critical violations on home, menu, cart, orders, Connect, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results, on `912f0a1`: **78 passed** in Chrome, **78 passed** in Firefox, and **75 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
+Automated browser tests run in Chrome, Firefox, and Safari's engine (WebKit) in an automated test, checking three different people, a whole order, screen sizes, keyboard navigation, offline handling, consumer-copy jargon checks, the 3-step Connect flow, the Help page, and `axe-core` accessibility (no serious or critical violations across Home, Menu, Cart, Orders, Connect, Help, Genie, and Genie beside a menu at 375 px and 1440 px). No AI is called. Latest results, on `f95e249`: **82 passed** in Chrome, **82 passed** in Firefox, and **79 passed, 3 skipped** in WebKit. See [tests/browser/README.md](tests/browser/README.md).
 
 ### Menu check (`tests/data/`)
 

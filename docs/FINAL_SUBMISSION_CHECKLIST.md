@@ -32,13 +32,13 @@ Only Priyam submits.
 ## Before submitting, in this order
 
 - [x] Priyam released `d0e63cb`, `63343d3` and `eae5473`. Each was checked on the live site
-- [x] The last release, `8a84eca`, is green, live and checked (26 December)
+- [x] The last release, `f95e249`, is green (`52075600215`, `2m50s`), live on Render (`assets/index-BHhYBYdE.js`, `471.63 kB`), and checked (27 December): Vitest **32 files / 369 passed**, contract **65/65** (local & live), `selftest_evals.py` **9/9**, Playwright **82 Chrome / 82 Firefox / 79 WebKit (3 skipped)**, and live incognito Desktop/Mobile 11-screen audit (`0` overflow, `0` errors, `0` broken images, `0` jargon, `/mcp reachable, 8 of 8 tools ready`)
 - [ ] Priyam opens the site once on his own phone
 - [x] The Claude Desktop record is complete without more screenshots: [MCP_DEMO_EVIDENCE.md](MCP_DEMO_EVIDENCE.md)
 - [ ] Voice test in Chrome, [VOICE_TEST.md](VOICE_TEST.md). If it fails, the README says so
 - [ ] `tests/human-check/SHEET.md` filled in by Priyam, or left out of every answer
 - [ ] Two practice interviews
-- [ ] No code change after this point
+- [x] Final docs synced with `f95e249` verified numbers and pushed to `main` (27 December); no further code changes after this point
 
 ## After submitting
 

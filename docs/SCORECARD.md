@@ -1,10 +1,22 @@
 # Scorecard: every official requirement
 
-Checked on 25 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `562f9f2`, serving `assets/index-C0YDjOje.js`). Earlier live checks on 24–25 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, `20ab08b`, and `c6f870e`.
+Checked on 27 December 2026 on https://twiggy-genie-l5l6.onrender.com (live commit `f95e249`, serving `assets/index-BHhYBYdE.js`, `471.63 kB`). Earlier live checks on 24–26 December covered `d0e63cb`, `63343d3`, `eae5473`, `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, `20ab08b`, `c6f870e`, `562f9f2`, `8a84eca`, and `2f50765`.
 
-Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, `20ab08b`, and `562f9f2`.
+Most earlier live checks, and the 50-case eval, were made on 24 December on `fecfb9d`. Other commits are named in their row. The whole 65-test contract suite passed on the live link on 25–27 December at `dd7ee5a`, `bb8a56b`, `2a683e0`, `8482076`, `b4b47b8`, `7566e17`, `de04577`, `9bf6590`, `20ab08b`, `562f9f2`, and `f95e249`.
 
 ### Checks after each release
+
+**`f95e249`, 27 December.** Phases 1–6 human-site redesign (`f14428b..f95e249`: consumer copy rewrite, 3-step `ConnectPanel` with closed `"For developers"` disclosure, lazy `HelpPanel`, diverse photography, 4 Home discovery rails, Browse Sort & Filter bar, `FloatingCartBar`, Menu category jump bar, batched `listOrders` SQL query, `resilience-edge-cases.test.ts`, `/` & `Escape` shortcuts, unknown `#hash` → `#home`, refreshed `docs/images/{home,genie-beside-menu,menu-phone}.jpg` with `claude-desktop.png` untouched):
+
+- Bundle split (`vite build`): **zero `>500 kB` chunk warnings** — main entry `index-BHhYBYdE.js` `471.63 kB`, `icons` `29.48 kB`, `ConnectPanel` `16.61 kB`, `GroupPanel` `9.58 kB`, `OrdersPanel` `7.62 kB`, `ProfileDialog` `5.77 kB`, `react` `4.21 kB`, `HelpPanel` `4.05 kB`
+- Local checks: `npm run typecheck`, `npm run build`, Vitest `32 files / 369 passed` (`49.46s`), local contract `65/65` (`4.52s`), `tests/evals/selftest_evals.py` (`9/9`: honest `50/50`, all 8 broken caught), clean secret & sparkle scan (`adf8545..f95e249`), protected paths untouched
+- 10-route × 4-viewport (`320×740`, `375×812`, `768×1024`, `1440×900`) local Playwright + `axe-core` audit: `40/40 passed` (`0` broken visible images, `0` overflow, `0` axe violations, `0` errors)
+- Cross-browser Playwright (`tests/browser/` including `axe-core` at 375 px & 1440 px): Chrome `82 passed` (`145.31s`), Firefox `82 passed` (`162.43s`), WebKit `79 passed, 3 skipped` (`145.75s`)
+- GitHub Actions CI run `52075600215`: green (`2m50s`). Render serves `assets/index-BHhYBYdE.js`
+- Live `/api/health`: `status: "ok"`, `database: "connected"`, `120` restaurants, `3,000` dishes, `ai_configured: true`
+- Live contract suite (`tests/contract/`): `65 passed` (`71.20s`)
+- Live incognito Chrome Desktop (`1440×900`) and Mobile (`375×812`) across all 11 screens (Login, Home, Browse, Menu `R085`, Genie, Cart, Orders, Group, Connect closed+open, Help, Profile dialog): `0` horizontal overflow, `0` console/page errors, `0` broken visible images (`120` desktop / `117` mobile checked), `0` banned consumer jargon, `FloatingCartBar` visible with `0` overlap on Home/Browse/Menu, and Connect `"For developers"` → `"Check connection"` confirmed `/mcp reachable, 8 of 8 tools ready` (`HTTP 200, 73 ms` desktop / `75 ms` mobile, `8` `Live` badges). Zero live AI/TTS requests fired
+- Not re-run/tested: 50-case live AI eval remains `fecfb9d`; real microphone, physical phone, screen reader, and Cursor were not tested.
 
 **Dish cards show the dishes that Genie names, 27 December** (the two commits after `2f50765`). Checked on a local production build, not yet live when this was written:
 
@@ -260,10 +272,10 @@ This table gives no points, because only the judges can.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Public repository, live link, CI | Verified in production | CI green on `562f9f2` (run `51799179323`, `3m16s`); Render serves `assets/index-C0YDjOje.js` (`467.59 kB`, zero `>500 kB` chunk warnings) |
-| No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. None |
-| README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `562f9f2` |
-| Tests | Verified locally | `562f9f2`: Vitest `340/340`, local contract `65/65`, eval selftest `9/9` (`honest 50/50`), Chrome `74/74`, Firefox `74/74`, WebKit `71 passed, 3 skipped` |
+| Public repository, live link, CI | Verified in production | CI green on `f95e249` (run `52075600215`, `2m50s`); Render serves `assets/index-BHhYBYdE.js` (`471.63 kB`, zero `>500 kB` chunk warnings) |
+| No secrets in the repository | Verified locally | 24 Dec: whole Git history scanned for keys, tokens and database passwords. 27 Dec: `adf8545..f95e249` clean |
+| README, ARCHITECTURE with a diagram, SECURITY | Verified in production | On GitHub in `f95e249` |
+| Tests | Verified locally | `f95e249`: Vitest `32 files / 369 passed`, local contract `65/65`, live contract `65/65`, eval selftest `9/9` (`honest 50/50`), Chrome `82/82`, Firefox `82/82`, WebKit `79 passed, 3 skipped` |
 | Many users at once | Verified locally | 24 Dec, by Antigravity on a laptop, not on Render: 50 users for 60 seconds, 55,516 requests, 0 errors, half within 49 ms and 95% within 85 ms. 20 confirmations at the same moment made one order. `tests/load/load.mjs` |
 | Accessibility | Verified locally | axe finds nothing serious on seven views at 375 and 1440 px. No screen reader was used |
 | Commits across the days | Partly verified | 22, 23, 24 and 25 December |
