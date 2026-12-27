@@ -63,7 +63,7 @@ There are no real payments, restaurants, riders or maps. Deliveries are simulate
 | **Bonus** Hindi and Hinglish | Live | Genie replies in the language and script of the message |
 | **Bonus** Time of day and weather | Live | Suggestions that fit the hour in India and the real weather in the city |
 | **Bonus** Voice | Built | Works across Chrome, Edge, Safari, Brave, and Firefox: Web Speech API where supported, automatic `MediaRecorder` → `POST /api/voice/transcribe` fallback in Brave/Firefox, and `POST /api/voice/speak` female neural TTS with ranked natural female browser voice fallback. Tested across 3 browser engines with mocked audio; **not proven yet** with a real microphone |
-| Website extras | Live | Favourites, one-tap reorder, sorting, a link for every menu, and a **Connect** page that sets up other assistants. The dataset has no photos, so the 46 food photos are free ones from Wikimedia Commons, shown as examples, with [credits](client/public/photos.html) |
+| Website extras | Live | Favourites, one-tap reorder, sorting & filter bar, Home city discovery rails, Floating Cart Bar, a link for every menu, a lazy **Help page (`#help`)**, and a 3-step **Connect** page (with collapsible `"For developers"` MCP details) that sets up other assistants. The dataset has no photos, so the 46 food photos are free ones from Wikimedia Commons, shown as examples, with [credits](client/public/photos.html) |
 | Genie on every page | Live | It opens beside menus, the cart and orders, gets the name of the open restaurant, and offers the next step |
 
 <img src="docs/images/menu-phone.jpg" width="300" alt="A restaurant menu on a phone: sticky search and diet pills, split dish cards with elevated white ADD buttons, and the floating cart bar">
