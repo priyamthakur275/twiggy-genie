@@ -8,6 +8,10 @@ India AI Open 2026, Round 2, AI Engineer (Build)
 
 **[Open the live site](https://twiggy-genie-l5l6.onrender.com)** and press **Try the demo** to get a private guest session with no sign-up. It runs on free hosting, so the first visit can take up to a minute to wake up. The MCP endpoint is `https://twiggy-genie-l5l6.onrender.com/mcp`.
 
+![53-second walkthrough of the live site: guest login, Bengaluru home shelves, restaurant menu and category jump bar, Floating Cart Bar, Cart safety checks, Connect developer check (8/8 tools live), and Help FAQs](docs/images/demo-walkthrough.gif)
+
+*53-second automated walkthrough of the live site (no AI chat calls, no real orders, no keys created).*
+
 ![The Twiggy Genie home page: frosted navbar with the custom cloche-pin logo, Ask Genie box, open dishes, and circular craving tiles](docs/images/home.jpg)
 
 Genie opens beside every page and knows which restaurant you are looking at:
